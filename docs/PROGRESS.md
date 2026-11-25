@@ -1,5 +1,17 @@
 # Development Progress Log
 
+## 2026-11-25 antigravity plan-parity-selfimprove Phase 2: Core Upgrades for Small Local Models (status: done)
+- **What changed**:
+  - **T-P2-01 (Local-Only Provider Layer)**: Updated `buildProviderRegistry()` (`packages/cli/src/ui/adapter-factory.ts`) to skip registering cloud adapters (`gemini`, `mistral`) when `localOnly: true`.
+  - **T-P2-03 (Tool-Call Repair Pipeline)**: Added `repairToolName()` (dot-to-underscore normalization, common aliases, Levenshtein ≤ 3 matching), `extractJsonObject()` (trailing-text stripping), and `ToolValidator.repairArguments()` (pre-parsing double-encoded JSON for object/array schema fields) in `packages/core/src/tools/validator.ts`.
+  - **T-P2-06 (Context Handoff — Minimal §2.3)**: Implemented `packages/core/src/context/handoff.ts` (`HandoffPacket`, `shouldTriggerHandoff()` at 70% ctx, `buildDeterministicSnapshot()`, `buildHandoffPacket()` via CPU Qwen compactor with deterministic fallback, `formatHandoffSeedMessages()` preserving needle facts and failed approaches).
+  - **T-P2-07 (Model Scheduler & Bake-Off Alignment)**: Updated `config/models.toml` and `DEFAULT_BUDGETS['4b']` (`packages/core/src/context/budget.ts`) to `numCtx = 8192` for `qwen3.5:4b` per Phase 0 bake-off; added `stepDownNumCtx()` (`8192 -> 6144 -> 4096 -> 2048`), `getEffectiveNumCtx()`, and CPU-model concurrent execution bypass in `ModelScheduler` (`packages/core/src/models/scheduler.ts`).
+  - **T-P2-09 (Sampling Profiles)**: Added `SAMPLING_PROFILES` & `getSamplingProfile()` (`assistant`, `coder`, `router`, `compactor`, `judge` with deterministic `seed`) in `packages/core/src/models/sampling.ts`.
+  - **T-P2-10 (Stuck / Loop Detection)**: Added `StuckDetector` in `packages/core/src/loop/stuck-detector.ts` detecting identical call loops (`reread` → `replan` → `stop`), oscillating edits (`narrow_scope`), and consecutive error streaks.
+  - **Tests added**: `packages/core/src/__tests__/p2-core-upgrades.test.ts` (5 tests).
+- **Tests run + results**:
+  - `pnpm build && pnpm run ci`: **81 passed (81 files), 412 passed | 2 skipped (414 tests)**, `tsc -b` 0 errors, `eslint .` 0 errors, `cargo check` clean.
+
 ## 2026-11-25 antigravity plan-parity-selfimprove Phase 1: Refactor & Optimization (status: done)
 - **What changed**:
   - **T-P1-01 & T-P1-03 (Boundaries & Error Taxonomy)**: Enforced package layering in `eslint.config.js` (`no-restricted-imports` for `shared`, `mcp-host`, `core`), enabled `no-empty` banning empty `catch` blocks, verified `madge --circular` = **0 cycles** across 337 TS files, and added `retryable`, `userMessage`, and `cause` to `FamError` (`packages/shared/src/errors/index.ts`).

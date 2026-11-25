@@ -17,7 +17,7 @@ maxCtx = 8192
 provider = "ollama"
 model = "qwen3.5:4b"
 placement = "gpu"
-numCtx = 4096
+numCtx = 8192
 keepAlive = "10m"
 temperature = 0.1
 
@@ -26,7 +26,7 @@ tools = true
 parallelTools = true
 vision = true
 jsonSchemaFormat = true
-maxCtx = 4096
+maxCtx = 8192
 
 [models."ollama:qwen2.5:1.5b"]
 provider = "ollama"

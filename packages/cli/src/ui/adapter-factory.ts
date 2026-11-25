@@ -31,7 +31,7 @@ export function buildProviderRegistry(config: FamConfig, options?: { localOnly?:
     }),
   );
 
-  if (config.providers?.gemini?.enabled !== false) {
+  if (!options?.localOnly && config.providers?.gemini?.enabled !== false) {
     const geminiEnv = config.providers?.gemini?.apiKeyEnv || 'GEMINI_API_KEY';
     registry.register(
       new GeminiProviderAdapter({
@@ -43,7 +43,7 @@ export function buildProviderRegistry(config: FamConfig, options?: { localOnly?:
     );
   }
 
-  if (config.providers?.mistral?.enabled !== false) {
+  if (!options?.localOnly && config.providers?.mistral?.enabled !== false) {
     const mistralEnv = config.providers?.mistral?.apiKeyEnv || 'MISTRAL_API_KEY';
     registry.register(
       new MistralProviderAdapter({

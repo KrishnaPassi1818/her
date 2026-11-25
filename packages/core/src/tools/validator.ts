@@ -361,6 +361,101 @@ export class ToolValidator {
 
     return Object.keys(example).length > 0 ? example : null;
   }
+
+  /**
+   * Attempts to repair double-encoded JSON string arguments and trailing text.
+   */
+  public repairArguments(
+    rawArgs: Record<string, unknown>,
+    schema: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const properties = (schema['properties'] || {}) as Record<string, Record<string, unknown>>;
+    const preParsed: Record<string, unknown> = { ...rawArgs };
+    for (const [k, v] of Object.entries(preParsed)) {
+      const expectedType = properties[k]?.['type'];
+      if (typeof v === 'string' && (expectedType === 'object' || expectedType === 'array')) {
+        const extracted = extractJsonObject(v);
+        if (extracted !== null) {
+          preParsed[k] = extracted;
+        }
+      }
+    }
+    return this.coerce(preParsed, schema);
+  }
+}
+
+export function extractJsonObject(text: string): unknown | null {
+  const trimmed = text.trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const startObj = trimmed.indexOf('{');
+    const startArr = trimmed.indexOf('[');
+    const start =
+      startObj === -1 ? startArr : startArr === -1 ? startObj : Math.min(startObj, startArr);
+    if (start === -1) return null;
+    const endChar = trimmed[start] === '{' ? '}' : ']';
+    const end = trimmed.lastIndexOf(endChar);
+    if (end <= start) return null;
+    try {
+      return JSON.parse(trimmed.slice(start, end + 1));
+    } catch {
+      return null;
+    }
+  }
+}
+
+function levenshtein(a: string, b: string): number {
+  const dp: number[][] = Array.from({ length: a.length + 1 }, (_, i) =>
+    Array.from({ length: b.length + 1 }, (__, j) => (i === 0 ? j : j === 0 ? i : 0)),
+  );
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i]![j] = Math.min(
+        dp[i - 1]![j]! + 1,
+        dp[i]![j - 1]! + 1,
+        dp[i - 1]![j - 1]! + cost,
+      );
+    }
+  }
+  return dp[a.length]![b.length]!;
+}
+
+/**
+ * Maps hallucinated or slightly misspelled tool names to the nearest registered tool.
+ */
+export function repairToolName(name: string, availableTools: string[]): string | null {
+  if (availableTools.includes(name)) return name;
+  const norm = name.toLowerCase().replace(/\./g, '_').trim();
+  for (const t of availableTools) {
+    if (t.toLowerCase().replace(/\./g, '_') === norm) return t;
+  }
+  const commonAliases: Record<string, string[]> = {
+    bash: ['sandbox_run_command', 'shell_run'],
+    shell: ['sandbox_run_command', 'shell_run'],
+    read_file: ['fs_read_file'],
+    write_file: ['fs_write_file'],
+    edit_file: ['fs_apply_edit', 'fs_edit'],
+    grep: ['fs_grep', 'search_grep'],
+    find_files: ['fs_glob'],
+  };
+  const candidates = commonAliases[norm];
+  if (candidates) {
+    for (const c of candidates) {
+      if (availableTools.includes(c)) return c;
+    }
+  }
+  let best: string | null = null;
+  let bestDist = Infinity;
+  for (const t of availableTools) {
+    const d = levenshtein(norm, t.toLowerCase());
+    if (d < bestDist && d <= 3) {
+      bestDist = d;
+      best = t;
+    }
+  }
+  return best;
 }
 
 export const toolValidator = new ToolValidator();
