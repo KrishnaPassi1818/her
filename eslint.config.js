@@ -21,6 +21,25 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       '@typescript-eslint/no-explicit-any': 'error',
+      'no-empty': ['error', { allowEmptyCatch: false }],
+    },
+  },
+  {
+    files: ['packages/shared/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: ['@fam/*'] }],
+    },
+  },
+  {
+    files: ['packages/mcp-host/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: ['@fam/core', '@fam/cli', '@fam/evals'] }],
+    },
+  },
+  {
+    files: ['packages/core/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: ['@fam/cli', '@fam/evals'] }],
     },
   },
 );

@@ -10,7 +10,7 @@ if (fs.existsSync('.env')) {
   }
 }
 import { Command } from 'commander';
-import { VERSION, type ProviderId, type ProviderMode } from '@fam/shared';
+import { VERSION, type ProviderMode } from '@fam/shared';
 import {
   loadConfig,
   Tracer,
@@ -26,9 +26,12 @@ import {
 } from '@fam/core';
 import { McpHost } from '@fam/mcp-host';
 import { runDoctor, formatDoctorTable } from '../doctor/index.js';
-import { listServers, testServer, saveServerConfig, removeServerConfig } from '../mcp/index.js';
 import { loadAllTasks, EvalRunner, saveEvalReport, formatMarkdownReport } from '@fam/evals';
-import { createAdapter, buildProviderRegistry, launchRatatuiTui, runHeadlessBridge } from '../ui/index.js';
+import { createAdapter, launchRatatuiTui, runHeadlessBridge } from '../ui/index.js';
+import { registerMcpCommands } from '../commands/mcp.js';
+import { registerMemoryCommands } from '../commands/memory.js';
+import { registerProviderCommands } from '../commands/providers.js';
+import { registerConfigCommands } from '../commands/config.js';
 
 const program = new Command();
 
@@ -205,256 +208,10 @@ program
     }
   });
 
-const mcpCmd = program.command('mcp').description('Manage and inspect configured MCP servers');
-
-mcpCmd
-  .command('list')
-  .description('List configured MCP servers and their transport status')
-  .option('--json', 'Output list in JSON format')
-  .action((options: { json?: boolean }) => {
-    try {
-      const config = loadConfig();
-      const servers = listServers(config);
-      if (options.json) {
-        process.stdout.write(JSON.stringify(servers, null, 2) + '\n');
-      } else {
-        process.stdout.write('Configured MCP Servers:\n');
-        process.stdout.write(`${'NAME'.padEnd(16)} | ${'TRANSPORT'.padEnd(10)} | ${'AUTOSTART'.padEnd(10)} | COMMAND/URL\n`);
-        process.stdout.write('-'.repeat(70) + '\n');
-        for (const s of servers) {
-          const autoStr = s.autoStart ? 'yes' : 'no';
-          process.stdout.write(
-            `${s.name.padEnd(16)} | ${s.transport.padEnd(10)} | ${autoStr.padEnd(10)} | ${s.commandOrUrl}\n`,
-          );
-        }
-      }
-    } catch (err) {
-      process.stderr.write(`Failed to list MCP servers: ${err}\n`);
-      process.exit(1);
-    }
-  });
-
-mcpCmd
-  .command('test <name>')
-  .description('Connect to an MCP server, query its tools, and test responsiveness')
-  .action(async (name: string) => {
-    try {
-      const config = loadConfig();
-      process.stdout.write(`Testing MCP server '${name}'...\n`);
-      const res = await testServer(name, config);
-      if (res.success) {
-        process.stdout.write(`✓ Server '${name}' responded in ${res.durationMs}ms\n`);
-        process.stdout.write(`  Found ${res.toolCount} tool(s): ${res.tools.join(', ')}\n`);
-      } else {
-        process.stderr.write(`✖ Server '${name}' test failed: ${res.error}\n`);
-        process.exit(1);
-      }
-    } catch (err) {
-      process.stderr.write(`Failed to test MCP server: ${err}\n`);
-      process.exit(1);
-    }
-  });
-
-mcpCmd
-  .command('add <name> [command] [args...]')
-  .description('Register a new MCP server configuration')
-  .option('--transport <type>', 'Transport type (stdio or http)', 'stdio')
-  .option('--url <url>', 'URL for http transport')
-  .option('--auto-start', 'Automatically start server at harness initialization', false)
-  .action((name: string, command: string | undefined, args: string[], options: {
-    transport?: 'stdio' | 'http';
-    url?: string;
-    autoStart?: boolean;
-  }) => {
-    try {
-      saveServerConfig(name, {
-        transport: options.transport,
-        command,
-        args,
-        url: options.url,
-        autoStart: options.autoStart,
-        enabled: true,
-      });
-      process.stdout.write(`Added MCP server '${name}' to ~/.fam/servers.toml\n`);
-    } catch (err) {
-      process.stderr.write(`Failed to add MCP server: ${err}\n`);
-      process.exit(1);
-    }
-  });
-
-mcpCmd
-  .command('remove <name>')
-  .description('Remove an MCP server configuration')
-  .action((name: string) => {
-    try {
-      const removed = removeServerConfig(name);
-      if (removed) {
-        process.stdout.write(`Removed MCP server '${name}' from ~/.fam/servers.toml\n`);
-      } else {
-        process.stdout.write(`Server '${name}' not found in ~/.fam/servers.toml\n`);
-      }
-    } catch (err) {
-      process.stderr.write(`Failed to remove MCP server: ${err}\n`);
-      process.exit(1);
-    }
-  });
-
-const memoryCmd = program.command('memory').description('Inspect and manage persistent long-term memory');
-
-memoryCmd
-  .command('list')
-  .description('List stored memories')
-  .option('--project', 'Show only current project memories')
-  .action((options: { project?: boolean }) => {
-    try {
-      const memService = new MemoryService();
-      const items = memService.list(options.project ? { scope: memService.getProjectScope() } : {});
-      if (items.length === 0) {
-        process.stdout.write('No memories found.\n');
-        return;
-      }
-      for (const item of items) {
-        process.stdout.write(`- [${item.id}] (${item.kind}, ${item.scope}, ${item.privacy}): ${item.text}\n`);
-      }
-    } catch (err) {
-      process.stderr.write(`Failed to list memories: ${err}\n`);
-      process.exit(1);
-    }
-  });
-
-memoryCmd
-  .command('search <query>')
-  .description('Search stored memories using vector similarity')
-  .action(async (query: string) => {
-    try {
-      const memService = new MemoryService();
-      const results = await memService.retrieve(query, { limit: 10 });
-      if (results.length === 0) {
-        process.stdout.write(`No memories matched query "${query}".\n`);
-        return;
-      }
-      process.stdout.write(`Found ${results.length} relevant memories:\n`);
-      for (const r of results) {
-        process.stdout.write(`- (score: ${r.finalScore.toFixed(3)}) [${r.memory.id}]: ${r.memory.text}\n`);
-      }
-    } catch (err) {
-      process.stderr.write(`Failed to search memories: ${err}\n`);
-      process.exit(1);
-    }
-  });
-
-memoryCmd
-  .command('forget <id>')
-  .description('Delete a specific memory by its ID')
-  .action((id: string) => {
-    try {
-      const memService = new MemoryService();
-      const deleted = memService.forget(id);
-      if (deleted) {
-        process.stdout.write(`Deleted memory '${id}'.\n`);
-      } else {
-        process.stdout.write(`Memory '${id}' not found.\n`);
-      }
-    } catch (err) {
-      process.stderr.write(`Failed to delete memory: ${err}\n`);
-      process.exit(1);
-    }
-  });
-
-memoryCmd
-  .command('wipe')
-  .description('Wipe all stored memories and sessions from ~/.fam/db/memory.sqlite')
-  .action(() => {
-    try {
-      const memService = new MemoryService();
-      memService.wipe();
-      process.stdout.write('Wiped all memories and session records.\n');
-    } catch (err) {
-      process.stderr.write(`Failed to wipe memory: ${err}\n`);
-      process.exit(1);
-    }
-  });
-
-const providersCmd = program.command('providers').description('Manage and test model providers');
-
-providersCmd
-  .command('list')
-  .description('List registered providers, key status, and reachability')
-  .option('--json', 'Output JSON')
-  .action(async (options: { json?: boolean }) => {
-    const config = loadConfig();
-    const registry = buildProviderRegistry(config);
-    const results = await Promise.all(
-      registry.list().map(async (p) => {
-        const health = await p.health().catch((err) => ({
-          ok: false,
-          provider: p.id,
-          reachable: false,
-          error: err instanceof Error ? err.message : String(err),
-        }));
-        return {
-          id: p.id,
-          kind: p.kind,
-          ...health,
-        };
-      }),
-    );
-
-    if (options.json) {
-      console.log(JSON.stringify(results, null, 2));
-      return;
-    }
-
-    for (const r of results) {
-      const badge = r.kind === 'local' ? '⌂' : '☁';
-      const status = r.ok ? 'OK' : `FAIL (${r.error || 'unreachable'})`;
-      const modelsCount =
-        'modelsAvailable' in r && r.modelsAvailable ? ` · ${r.modelsAvailable.length} models` : '';
-      console.log(`${badge} ${r.id.padEnd(8)} [${r.kind}] ${status}${modelsCount}`);
-    }
-  });
-
-providersCmd
-  .command('test')
-  .description('Run connectivity, model list, and 1-token chat smoke test against a provider')
-  .argument('<provider>', 'Provider id (ollama | gemini | mistral)')
-  .option('--model <model>', 'Specific model to test')
-  .action(async (providerArg: string, options: { model?: string }) => {
-    const config = loadConfig();
-    const registry = buildProviderRegistry(config);
-    const id = providerArg as ProviderId;
-    const provider = registry.get(id);
-    if (!provider) {
-      process.stderr.write(`Unknown provider '${providerArg}'. Expected: ollama, gemini, mistral.\n`);
-      process.exit(1);
-    }
-
-    const health = await provider.health(options.model);
-    console.log(`Health [${id}]: ok=${health.ok} reachable=${health.reachable}${health.error ? ` error=${health.error}` : ''}`);
-    if (!health.ok) {
-      process.exit(1);
-    }
-
-    const targetModel =
-      options.model ||
-      (id === 'mistral'
-        ? config.routing.mistral?.assistant || 'mistral-small-latest'
-        : id === 'gemini'
-          ? 'gemini-2.5-flash'
-          : config.general.defaultModel.replace(/^ollama:/, ''));
-
-    const cleanModel = targetModel.replace(/^(ollama|gemini|mistral):/, '');
-    process.stdout.write(`Testing 1-token chat on ${id}:${cleanModel}... `);
-    let out = '';
-    for await (const chunk of provider.chat({
-      model: cleanModel,
-      messages: [{ role: 'user', content: 'Reply with OK.' }],
-      maxTokens: 8,
-    })) {
-      out += chunk.delta;
-    }
-    console.log(`passed (${JSON.stringify(out.trim())})`);
-  });
+registerMcpCommands(program);
+registerMemoryCommands(program);
+registerProviderCommands(program);
+registerConfigCommands(program);
 
 program
   .argument('[prompt]', 'One-shot prompt to execute')

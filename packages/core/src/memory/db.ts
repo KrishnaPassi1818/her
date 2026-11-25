@@ -29,6 +29,7 @@ export class MemoryDatabase {
         fs.mkdirSync(dir, { recursive: true });
       }
       this.db = new DatabaseSync(this.dbPath, { allowExtension: true });
+      this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
     }
 
     this.initSqliteVec();

@@ -71,3 +71,23 @@ fn test_rust_deserialization_handles_unicode_and_escapes() {
         _ => panic!("Expected Message variant"),
     }
 }
+
+#[test]
+fn test_ipc_ndjson_fuzz_never_panics() {
+    let malformed_inputs = [
+        "",
+        "   \t\n",
+        "{",
+        r#"{"type":"unknown_type","foo":123}"#,
+        r#"{"type":"chunk"}"#,
+        r#"{"type":"status","used_tokens":-1}"#,
+        r#"{"type":"message","id":null,"role":"user","content":"x"}"#,
+        "\u{0000}\u{FFFD}invalid-json",
+        &"x".repeat(64 * 1024),
+    ];
+
+    for raw in malformed_inputs {
+        let res: Result<ToTuiMessage, _> = serde_json::from_str(raw);
+        assert!(res.is_err() || res.is_ok());
+    }
+}

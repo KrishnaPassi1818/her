@@ -39,6 +39,7 @@ export const ensureHarnessDirs = ensureFamDirs;
 export interface LoadConfigOptions {
   configDir?: string; // Bundled defaults directory
   dataDir?: string;   // User data directory (e.g. ~/.fam)
+  projectDir?: string; // Project root containing optional .fam/ overrides
   env?: Record<string, string | undefined>;
 }
 
@@ -66,7 +67,11 @@ function tryReadToml(filePath: string): Record<string, unknown> | null {
     const parsed = parse(content) as Record<string, unknown>;
     return expandEnvVars(parsed) as Record<string, unknown>;
   } catch (err) {
-    throw new Error(`Failed to parse TOML file at ${filePath}: ${err instanceof Error ? err.message : String(err)}`);
+    const loc =
+      err && typeof err === 'object' && 'line' in err
+        ? ` (line ${String((err as { line?: unknown }).line)}${'column' in err ? `:${String((err as { column?: unknown }).column)}` : ''})`
+        : '';
+    throw new Error(`Failed to parse TOML file at ${filePath}${loc}: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -94,15 +99,34 @@ export function loadConfig(options: LoadConfigOptions = {}): FamConfig {
   ];
   const merged: Record<string, unknown> = {};
 
+  const projectFamDir = path.join(resolvePath(options.projectDir || process.cwd()), '.fam');
+  const mergeTomlInto = (parsed: Record<string, unknown> | null) => {
+    if (!parsed) return;
+    for (const [key, val] of Object.entries(parsed)) {
+      if (
+        typeof val === 'object' &&
+        val !== null &&
+        !Array.isArray(val) &&
+        typeof merged[key] === 'object' &&
+        merged[key] !== null
+      ) {
+        merged[key] = { ...(merged[key] as Record<string, unknown>), ...val };
+      } else {
+        merged[key] = val;
+      }
+    }
+  };
+
   for (const file of files) {
     const userFile = path.join(dataDir, file);
     const bundledFile = path.join(bundledDir, file);
+    const projectFile = path.join(projectFamDir, file);
 
-    let parsed: Record<string, unknown> | null = null;
+    let baseParsed: Record<string, unknown> | null = null;
     if (fs.existsSync(userFile)) {
-      parsed = tryReadToml(userFile);
+      baseParsed = tryReadToml(userFile);
     } else if (fs.existsSync(bundledFile)) {
-      parsed = tryReadToml(bundledFile);
+      baseParsed = tryReadToml(bundledFile);
       // Copy default to user dataDir if not present
       try {
         fs.copyFileSync(bundledFile, userFile);
@@ -110,15 +134,10 @@ export function loadConfig(options: LoadConfigOptions = {}): FamConfig {
         // best effort copy
       }
     }
+    mergeTomlInto(baseParsed);
 
-    if (parsed) {
-      for (const [key, val] of Object.entries(parsed)) {
-        if (typeof val === 'object' && val !== null && !Array.isArray(val) && typeof merged[key] === 'object' && merged[key] !== null) {
-          merged[key] = { ...(merged[key] as Record<string, unknown>), ...val };
-        } else {
-          merged[key] = val;
-        }
-      }
+    if (projectFamDir !== dataDir && fs.existsSync(projectFile)) {
+      mergeTomlInto(tryReadToml(projectFile));
     }
   }
 
