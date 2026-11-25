@@ -53,7 +53,7 @@ export class PrivilegeBroker {
   public static redactSecrets(text: string, secrets: string[] = []): string {
     let sanitized = text;
     // General credential redaction for prompt outputs e.g. "Password: xxx" or "sudo: xxx"
-    sanitized = sanitized.replace(/(?:\[sudo\]\s+password\s+for\s+[\w\-]+:\s*)[^\n]+/gi, '[REDACTED_AUTH_OUTPUT]');
+    sanitized = sanitized.replace(/(?:\[sudo\]\s+password\s+for\s+[\w-]+:\s*)[^\n]+/gi, '[REDACTED_AUTH_OUTPUT]');
     sanitized = sanitized.replace(/(?:\bpassword\s*[:=]\s*)[^\s\n]+/gi, 'password: [REDACTED_PASSWORD]');
 
     for (const secret of secrets) {

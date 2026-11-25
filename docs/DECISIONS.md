@@ -109,6 +109,17 @@
   - `ModelScheduler` GPU/CPU mutexes apply only to `kind: "local"` providers; cloud calls bypass VRAM locks.
   - `PrivacyGate` runs on the final translated payload for any `kind: "cloud"` provider, and `--local-only` disables all cloud adapters at startup.
 
+## ADR-009: Local-Only Eval Enforcement (H1) & Qwen Model Stack Selection (D1–D3)
+- **Date**: 2026-11-25
+- **Status**: Accepted
+- **Context**: `plan-parity-selfimprove.md` requires zero outbound LLM API calls in eval/improve modes (H1) and empirical selection of a local Qwen model stack fitting 6 GB VRAM (RTX 4050) without CPU spill (D1, H3).
+- **Decision**:
+  1. **H1 Network Guard**: Added `installLocalOnlyNetworkGuard()` in `packages/core/src/privacy/local-only-guard.ts` blocking `fetch` to known hosted LLM APIs (`generativelanguage.googleapis.com`, `api.mistral.ai`, `api.openai.com`, `api.anthropic.com`, etc.), enforced automatically in `fam eval` and `EvalRunner`.
+  2. **Selected Qwen Stack**: Based on the 20-case bake-off (`docs/model-bakeoff.md`), use **`ollama:qwen3.5:4b`** as the single GPU model for all generative agent roles (100% tool-call JSON validity, 90% tool selection, 51.4 tok/s, 4,665 MiB VRAM, zero CPU spill at `num_ctx=8192`), **`ollama:qwen2.5:1.5b`** on CPU for routing/compaction, and **`nomic-embed-text`** for embeddings. `qwen2.5-coder:7b` was rejected (spills to CPU and 0% native Ollama tool-call validity); `llama3.1:8b` is excluded (D3).
+- **Consequences**:
+  - Zero VRAM swap thrashing during multi-role agent runs.
+  - Any accidental cloud call in `--local-only` or eval mode throws `PrivacyBlocked`.
+
 
 
 

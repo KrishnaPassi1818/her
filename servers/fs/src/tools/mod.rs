@@ -41,10 +41,12 @@ pub fn dispatch_tool_call(
             Ok(a) => read::execute_tree(conf, a),
             Err(e) => ToolCallResult::error(format!("Invalid arguments for tree: {e}")),
         },
-        "file_info" | "get_file_metadata" | "metadata" | "file_type" | "stat" => match serde_json::from_value(args) {
-            Ok(a) => read::execute_file_info(conf, a),
-            Err(e) => ToolCallResult::error(format!("Invalid arguments for file_info: {e}")),
-        },
+        "file_info" | "get_file_metadata" | "metadata" | "file_type" | "stat" => {
+            match serde_json::from_value(args) {
+                Ok(a) => read::execute_file_info(conf, a),
+                Err(e) => ToolCallResult::error(format!("Invalid arguments for file_info: {e}")),
+            }
+        }
         "exists" => match serde_json::from_value(args) {
             Ok(a) => read::execute_exists(conf, a),
             Err(e) => ToolCallResult::error(format!("Invalid arguments for exists: {e}")),
@@ -89,10 +91,14 @@ pub fn dispatch_tool_call(
             Ok(a) => edit::execute_create_file(conf, a),
             Err(e) => ToolCallResult::error(format!("Invalid arguments for create_file: {e}")),
         },
-        "create_directory" | "create_directories" | "create_dir" | "mkdir" => match serde_json::from_value(args) {
-            Ok(a) => edit::execute_create_directory(conf, a),
-            Err(e) => ToolCallResult::error(format!("Invalid arguments for create_directory: {e}")),
-        },
+        "create_directory" | "create_directories" | "create_dir" | "mkdir" => {
+            match serde_json::from_value(args) {
+                Ok(a) => edit::execute_create_directory(conf, a),
+                Err(e) => {
+                    ToolCallResult::error(format!("Invalid arguments for create_directory: {e}"))
+                }
+            }
+        }
         "append_file" => match serde_json::from_value(args) {
             Ok(a) => edit::execute_append_file(conf, a),
             Err(e) => ToolCallResult::error(format!("Invalid arguments for append_file: {e}")),
@@ -129,10 +135,12 @@ pub fn dispatch_tool_call(
             Ok(a) => edit::execute_trash(conf, a),
             Err(e) => ToolCallResult::error(format!("Invalid arguments for trash: {e}")),
         },
-        "delete" | "delete_file" | "delete_directory" | "remove" | "remove_file" | "remove_dir" => match serde_json::from_value(args) {
-            Ok(a) => edit::execute_delete(conf, a),
-            Err(e) => ToolCallResult::error(format!("Invalid arguments for delete: {e}")),
-        },
+        "delete" | "delete_file" | "delete_directory" | "remove" | "remove_file" | "remove_dir" => {
+            match serde_json::from_value(args) {
+                Ok(a) => edit::execute_delete(conf, a),
+                Err(e) => ToolCallResult::error(format!("Invalid arguments for delete: {e}")),
+            }
+        }
         "batch_operations" => match serde_json::from_value(args) {
             Ok(a) => edit::execute_batch_operations(conf, a),
             Err(e) => ToolCallResult::error(format!("Invalid arguments for batch_operations: {e}")),

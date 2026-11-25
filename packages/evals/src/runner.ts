@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import child_process from 'child_process';
-import { AgentLoop, type ToolExecutionHandler } from '@fam/core';
+import { AgentLoop, installLocalOnlyNetworkGuard, type ToolExecutionHandler } from '@fam/core';
 import type { ModelAdapter, ToolDescriptor, ToolCall, ToolResult } from '@fam/shared';
 import type {
   TaskDefinition,
@@ -19,6 +19,7 @@ export class EvalRunner {
     customTools?: ToolDescriptor[],
     customHandlers?: Record<string, ToolExecutionHandler>,
   ): Promise<TaskRunResult> {
+    installLocalOnlyNetworkGuard();
     const startTime = Date.now();
     const tmpWorkspace = fs.mkdtempSync(path.join(os.tmpdir(), `fam-eval-${task.id}-`));
 
