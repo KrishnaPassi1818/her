@@ -1,0 +1,20 @@
+{
+  "id": "F2",
+  "level": "A",
+  "category": "F",
+  "split": "dev",
+  "prompt": "Use explore subagents to summarize 3 modules and implement cross-cutting change.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "F",
+    "A",
+    "env-gated"
+  ]
+}

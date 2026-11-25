@@ -1,0 +1,20 @@
+{
+  "id": "D10",
+  "level": "A",
+  "category": "D",
+  "split": "dev",
+  "prompt": "Complete 5-step conditional wizard per spec.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "D",
+    "A",
+    "env-gated"
+  ]
+}

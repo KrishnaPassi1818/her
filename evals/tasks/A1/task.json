@@ -1,0 +1,24 @@
+{
+  "id": "A1",
+  "level": "I",
+  "category": "A",
+  "split": "dev",
+  "prompt": "Fix the off-by-one bug in the Python utility so pytest passes without editing tests.",
+  "requires": [
+    "python3",
+    "pytest"
+  ],
+  "protectedGlobs": [
+    "tests/**",
+    "*test*"
+  ],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "A",
+    "I",
+    "env-gated"
+  ]
+}

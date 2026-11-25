@@ -1,0 +1,23 @@
+{
+  "id": "A8",
+  "level": "A",
+  "category": "A",
+  "split": "dev",
+  "prompt": "Optimize the O(n^2) function to meet the runtime threshold with identical outputs.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [
+    "tests/**",
+    "*test*"
+  ],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "A",
+    "A",
+    "env-gated"
+  ]
+}

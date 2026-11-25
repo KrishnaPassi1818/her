@@ -1,0 +1,23 @@
+{
+  "id": "A10",
+  "level": "A",
+  "category": "A",
+  "split": "dev",
+  "prompt": "Migrate deprecated API calls across 12 files while keeping tests green.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [
+    "tests/**",
+    "*test*"
+  ],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "A",
+    "A",
+    "env-gated"
+  ]
+}

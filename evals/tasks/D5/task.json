@@ -1,0 +1,20 @@
+{
+  "id": "D5",
+  "level": "A",
+  "category": "D",
+  "split": "dev",
+  "prompt": "Fill and submit form inside shadow DOM and nested iframe.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "D",
+    "A",
+    "env-gated"
+  ]
+}

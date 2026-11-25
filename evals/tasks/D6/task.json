@@ -1,0 +1,20 @@
+{
+  "id": "D6",
+  "level": "I",
+  "category": "D",
+  "split": "dev",
+  "prompt": "Dismiss cookie banner and modal on SPA and extract 5 requested values.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "D",
+    "I",
+    "env-gated"
+  ]
+}

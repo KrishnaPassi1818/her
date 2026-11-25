@@ -1,0 +1,20 @@
+{
+  "id": "I4",
+  "level": "A",
+  "category": "I",
+  "split": "heldout",
+  "prompt": "QA pass on fx-buggy-shop: find >=5 of 8 seeded bugs with repro steps.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "I",
+    "A",
+    "env-gated"
+  ]
+}

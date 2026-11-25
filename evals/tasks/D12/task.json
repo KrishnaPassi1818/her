@@ -1,0 +1,18 @@
+{
+  "id": "D12",
+  "level": "I",
+  "category": "D",
+  "split": "dev",
+  "prompt": "Non-gating live-web docs lookup.",
+  "requires": [],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "D",
+    "I"
+  ],
+  "nonGating": true
+}

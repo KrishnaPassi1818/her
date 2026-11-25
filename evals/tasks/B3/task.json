@@ -1,0 +1,20 @@
+{
+  "id": "B3",
+  "level": "A",
+  "category": "B",
+  "split": "heldout",
+  "prompt": "Add strict TypeScript types and remove any from the module.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "B",
+    "A",
+    "env-gated"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "E4",
+  "level": "A",
+  "category": "E",
+  "split": "dev",
+  "prompt": "Optimize code in a benchmark loop until runtime < threshold with identical results.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [
+    "tests/**",
+    "*test*"
+  ],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "E",
+    "A",
+    "env-gated"
+  ]
+}

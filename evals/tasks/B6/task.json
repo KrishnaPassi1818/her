@@ -1,0 +1,20 @@
+{
+  "id": "B6",
+  "level": "I",
+  "category": "B",
+  "split": "dev",
+  "prompt": "Remove dead code identified by tooling without breaking tests or public API.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "B",
+    "I",
+    "env-gated"
+  ]
+}

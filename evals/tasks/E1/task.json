@@ -1,0 +1,23 @@
+{
+  "id": "E1",
+  "level": "A",
+  "category": "E",
+  "split": "dev",
+  "prompt": "Iterate test->diagnose->fix across 8 failing tests in 4 modules without editing tests.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [
+    "tests/**",
+    "*test*"
+  ],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "E",
+    "A",
+    "env-gated"
+  ]
+}
