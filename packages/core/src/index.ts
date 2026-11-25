@@ -30,6 +30,7 @@ export * from './tools/privilege-broker.js';
 export * from './tools/exploration.js';
 export * from './loop/hooks.js';
 export * from './loop/subagent.js';
+export * from './loop/fix-loop.js';
 export * from './prompts/project-instructions.js';
 export * from './backup/checkpoints.js';
 

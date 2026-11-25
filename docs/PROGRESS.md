@@ -1,5 +1,12 @@
 # Development Progress Log
 
+## 2026-11-25 antigravity plan-parity-selfimprove Phase 6: Inner Verify-Diagnose-Fix Loop (status: done)
+- **What changed**:
+  - **Inner Fix-Loop Controller (`packages/core/src/loop/fix-loop.ts`)**: Implemented `buildFailureDigest()` (≤ 400-token digest extracting failing tests, `file:line`, and error lines), `isProtectedTestPath()` (T-P6-07 test-integrity guard), `FixLoopController` (`maxIterations = 8`, 5-level stuck strategy escalation `diagnose_and_edit -> reread_diff -> revert_checkpoint -> replan_subagent -> stop_with_report`, T-P6-06 regression auto-revert via `CheckpointManager`, and scoreboard metrics).
+  - **Tests added**: `packages/core/src/__tests__/p6-fix-loop.test.ts` (4 tests).
+- **Tests run + results**:
+  - `pnpm build && pnpm run ci`: **88 passed (88 files), 433 passed | 2 skipped (435 tests)**, `tsc -b` 0 errors, `eslint .` 0 errors, `cargo check` clean.
+
 ## 2026-11-25 antigravity plan-parity-selfimprove Phase 5: 72-Task Eval Suite, Fixtures & Verifiers (status: done)
 - **What changed**:
   - **72 Tasks & Splits (`evals/splits.json`, `evals/generate-72.ts`, `evals/tasks/<id>/task.json`)**: Generated all 72 tasks across categories A–I (52 dev / 20 held-out / 12 smoke) with SHA-256 split hash verification and budget/env-gating metadata.
