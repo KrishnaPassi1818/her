@@ -1,5 +1,14 @@
 # Development Progress Log
 
+## 2026-11-25 antigravity plan-parity-selfimprove Phase 3: Tool Parity Wave 1 (status: done)
+- **What changed**:
+  - **`@fam/code` (`servers/code/`)**: New TS MCP server providing `diagnostics`, `definition`, `references`, `symbols`, `format`, `lint`, `typecheck`, `build`, structured `test_run` (vitest/pytest/cargo/go), and `test_coverage_report`, with 8 KB output caps and contract tests (`servers/code/src/__tests__/code-server.test.ts`).
+  - **`@fam/git` (`servers/git/`)**: New TS MCP server providing `status`, `diff`, `log`, `show`, `blame`, `add`, `commit`, `branch`, `switch`, `stash`, `restore`, `tag`, `merge`, `rebase`, `worktree`, `bisect`. Remote operations (`push`, `fetch`, `pull`, `remote`, `clone`) are blocked per D5 (`servers/git/src/__tests__/git-server.test.ts`).
+  - **`@fam/web` (`servers/web/`)**: Added `http_request` tool allowing localhost by default and blocking external hosts unless explicitly allow-listed (`FAM_HTTP_ALLOWLIST`), with contract test (`servers/web/src/__tests__/http-request.test.ts`).
+  - **Workspace & Registry**: Added `servers/code` and `servers/git` to `pnpm-workspace.yaml` and `config/servers.toml`.
+- **Tests run + results**:
+  - `pnpm install && pnpm build && pnpm run ci`: **84 passed (84 files), 417 passed | 2 skipped (419 tests)**, `tsc -b` 0 errors, `eslint .` 0 errors, `cargo check` clean.
+
 ## 2026-11-25 antigravity plan-parity-selfimprove Phase 2: Core Upgrades for Small Local Models (status: done)
 - **What changed**:
   - **T-P2-01 (Local-Only Provider Layer)**: Updated `buildProviderRegistry()` (`packages/cli/src/ui/adapter-factory.ts`) to skip registering cloud adapters (`gemini`, `mistral`) when `localOnly: true`.

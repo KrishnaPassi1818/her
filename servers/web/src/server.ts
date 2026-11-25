@@ -52,6 +52,23 @@ export function createWebServer(): Server {
       annotations: { readOnlyHint: true },
       category: 'web',
     },
+    {
+      name: 'http_request',
+      description:
+        'Send an HTTP request (localhost allowed by default; external domains require allowlist). Example: {"method":"GET","url":"http://127.0.0.1:3000/health"}',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'] },
+          url: { type: 'string' },
+          headers: { type: 'object' },
+          body: { type: 'string' },
+        },
+        required: ['method', 'url'],
+      },
+      annotations: { readOnlyHint: false },
+      category: 'web',
+    },
   ];
 
   server.setRequestHandler(ListToolsRequestSchema, async () => {
@@ -87,6 +104,31 @@ export function createWebServer(): Server {
               text: content,
             },
           ],
+        };
+      }
+
+      if (name === 'http_request') {
+        const method = String(args?.['method'] || 'GET').toUpperCase();
+        const urlStr = String(args?.['url'] || '');
+        const parsed = new URL(urlStr);
+        const host = parsed.hostname.toLowerCase();
+        const isLocal = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+        const allowlist = (process.env['FAM_HTTP_ALLOWLIST'] || '')
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean);
+        if (!isLocal && !allowlist.includes(host)) {
+          return {
+            content: [{ type: 'text', text: `Blocked outbound http_request to non-local host '${host}'. Set FAM_HTTP_ALLOWLIST to permit.` }],
+            isError: true,
+          };
+        }
+        const headers = (args?.['headers'] as Record<string, string> | undefined) ?? {};
+        const body = typeof args?.['body'] === 'string' ? args['body'] : undefined;
+        const res = await fetch(urlStr, { method, headers, body });
+        const text = await res.text();
+        return {
+          content: [{ type: 'text', text: JSON.stringify({ status: res.status, ok: res.ok, body: text.slice(0, 8000) }, null, 2) }],
         };
       }
 
