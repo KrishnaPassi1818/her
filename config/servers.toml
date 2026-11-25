@@ -43,3 +43,17 @@ autoStart = false
 enabled = true
 toolGroup = "desktop.apps"
 
+[servers.code]
+transport = "stdio"
+command = "node"
+args = ["servers/code/dist/index.js"]
+autoStart = true
+enabled = true
+
+[servers.git]
+transport = "stdio"
+command = "node"
+args = ["servers/git/dist/index.js"]
+autoStart = true
+enabled = true
+
