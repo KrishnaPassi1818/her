@@ -224,6 +224,11 @@ program
   .option('--local-only', 'Never use cloud providers (Gemini, Mistral) or external network models', false)
   .option('-y, --yes', 'Automatically approve all tool execution permissions', false)
   .option('--headless', 'Run fam in headless IPC bridge mode for TUI', false)
+  .option('-p, --print <prompt>', 'Run headless one-shot prompt and print output')
+  .option('--output-format <fmt>', 'Headless output format (text | json | stream-json)', 'text')
+  .option('--answers <file>', 'JSON file with scripted answers for user.ask in headless mode')
+  .option('--max-turns <n>', 'Maximum agent steps/turns in headless mode')
+  .option('--allowed-tools <tools>', 'Comma-separated allowlist of tool names')
   .action(async (promptArg: string | undefined, options: {
     provider?: ProviderMode;
     model?: string;
@@ -234,6 +239,11 @@ program
     localOnly?: boolean;
     yes?: boolean;
     headless?: boolean;
+    print?: string;
+    outputFormat?: 'text' | 'json' | 'stream-json';
+    answers?: string;
+    maxTurns?: string;
+    allowedTools?: string;
   }) => {
     try {
       if (options.localOnly) {
@@ -243,6 +253,17 @@ program
       if (options.provider) {
         config.routing.mode = options.localOnly ? 'local' : options.provider;
       }
+      if (options.maxTurns) {
+        const parsed = parseInt(options.maxTurns, 10);
+        if (!Number.isNaN(parsed) && parsed > 0) {
+          config.general.maxSteps = parsed;
+        }
+      }
+      if (options.allowedTools) {
+        config.policy.allow = options.allowedTools.split(',').map((s) => s.trim()).filter(Boolean);
+      }
+
+      const effectivePrompt = options.print || promptArg;
 
       let systemOverride = options.system;
       if (options.systemFile) {
@@ -256,7 +277,7 @@ program
         localOnly: options.localOnly,
         systemOverride,
         appendSystem: options.appendSystem,
-        initialPrompt: promptArg,
+        initialPrompt: effectivePrompt,
       };
 
       if (options.headless) {

@@ -27,6 +27,11 @@ export * from './loop/planner.js';
 export * from './loop/reasoning.js';
 export * from './tools/registry.js';
 export * from './tools/privilege-broker.js';
+export * from './tools/exploration.js';
+export * from './loop/hooks.js';
+export * from './loop/subagent.js';
+export * from './prompts/project-instructions.js';
+export * from './backup/checkpoints.js';
 
 
 

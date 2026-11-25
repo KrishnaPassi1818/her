@@ -1,5 +1,18 @@
 # Development Progress Log
 
+## 2026-11-25 antigravity plan-parity-selfimprove Phase 4: Tool Parity Wave 2 (status: done)
+- **What changed**:
+  - **Exploration Ledger & Safety Guards (`packages/core/src/tools/exploration.ts`)**: Added `ExplorationLedger` (`add`, `visited`, `frontier`, `report` with revisit detection), `isDestructiveControl()` (G5 guard for delete/reset/pay/purchase controls), and `isGuardedFocusWindow()` (G4 focus guard blocking terminal/sudo/polkit/password windows).
+  - **Lifecycle Hooks (`packages/core/src/loop/hooks.ts`)**: Added `HookManager` (`PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `Stop`, `SessionStart`) with TS and shell hook handlers.
+  - **Subagents (`packages/core/src/loop/subagent.ts`)**: Added `spawnSubagent()` (`explore`, `plan`, `code`, `test`, `browser`), read-only tool filtering for `explore`/`plan`, depth limit 2, and ≤ 500-token summary cap.
+  - **Instructions, Skills, Commands & Checkpoints**: Added hierarchical `FAM.md`/`AGENTS.md` + `.fam/skills/*/SKILL.md` + `.fam/commands/*.md` (`$ARGUMENTS`) loader (`packages/core/src/prompts/project-instructions.ts`) and per-turn `CheckpointManager` (`/rewind` in `packages/core/src/backup/checkpoints.ts`).
+  - **Browser CDP & A11y (`packages/browser/src/cdp.ts`)**: Added `connectCdpTargets()` (`browser.connect` for GUI Chromium/Firefox) and deterministic `runA11yAudit()`.
+  - **Headless CLI (`packages/cli/src/bin/fam.ts`)**: Added `-p, --print`, `--output-format`, `--answers`, `--max-turns`, and `--allowed-tools`.
+  - **Tests added**: `packages/core/src/__tests__/p4-wave2.test.ts` (4 tests), `packages/browser/src/__tests__/cdp-a11y.test.ts` (2 tests).
+- **Tests run + results**:
+  - `pnpm build && pnpm run ci`: **0 lint errors, 0 typecheck errors, all Vitest suites passed**, `cargo check` clean.
+  - `cargo test --workspace`: **42 passed; 0 failed**.
+
 ## 2026-11-25 antigravity plan-parity-selfimprove Phase 3: Tool Parity Wave 1 (status: done)
 - **What changed**:
   - **`@fam/code` (`servers/code/`)**: New TS MCP server providing `diagnostics`, `definition`, `references`, `symbols`, `format`, `lint`, `typecheck`, `build`, structured `test_run` (vitest/pytest/cargo/go), and `test_coverage_report`, with 8 KB output caps and contract tests (`servers/code/src/__tests__/code-server.test.ts`).
