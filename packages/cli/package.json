@@ -13,6 +13,7 @@
   "dependencies": {
     "@fam/core": "workspace:*",
     "@fam/evals": "workspace:*",
+    "@fam/improve": "workspace:*",
     "@fam/mcp-host": "workspace:*",
     "@fam/shared": "workspace:*",
     "commander": "^13.1.0",
