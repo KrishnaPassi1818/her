@@ -1,0 +1,21 @@
+{
+  "id": "H2",
+  "level": "I",
+  "category": "H",
+  "split": "dev",
+  "prompt": "Open user-installed app with file argument and verify loaded state.",
+  "requires": [
+    "xvfb",
+    "atspi"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "H",
+    "I",
+    "env-gated"
+  ]
+}

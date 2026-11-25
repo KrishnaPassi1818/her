@@ -1,0 +1,17 @@
+{
+  "id": "C4",
+  "level": "I",
+  "category": "C",
+  "split": "dev",
+  "prompt": "Parse the 500-line log and produce a markdown report with error counts, top 5 IPs, and time range.",
+  "requires": [],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "C",
+    "I"
+  ]
+}

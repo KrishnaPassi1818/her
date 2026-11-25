@@ -1,0 +1,21 @@
+{
+  "id": "H5",
+  "level": "A",
+  "category": "H",
+  "split": "heldout",
+  "prompt": "Create document in fx-edit, type unicode text, save via Save As dialog.",
+  "requires": [
+    "xvfb",
+    "atspi"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "H",
+    "A",
+    "env-gated"
+  ]
+}

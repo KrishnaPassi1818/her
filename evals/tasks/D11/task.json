@@ -1,0 +1,20 @@
+{
+  "id": "D11",
+  "level": "A",
+  "category": "D",
+  "split": "heldout",
+  "prompt": "Complete task on flaky site with timeouts/404s using alternate path.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "D",
+    "A",
+    "env-gated"
+  ]
+}

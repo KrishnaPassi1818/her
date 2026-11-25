@@ -1,0 +1,21 @@
+{
+  "id": "H6",
+  "level": "A",
+  "category": "H",
+  "split": "dev",
+  "prompt": "Navigate fx-files 3 levels deep, rename, move, and create folder.",
+  "requires": [
+    "xvfb",
+    "atspi"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "H",
+    "A",
+    "env-gated"
+  ]
+}

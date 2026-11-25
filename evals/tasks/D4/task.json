@@ -1,0 +1,20 @@
+{
+  "id": "D4",
+  "level": "A",
+  "category": "D",
+  "split": "dev",
+  "prompt": "Extract table across pagination and infinite scroll (~120 rows) to CSV.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "D",
+    "A",
+    "env-gated"
+  ]
+}

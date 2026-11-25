@@ -1,0 +1,20 @@
+{
+  "id": "D9",
+  "level": "A",
+  "category": "D",
+  "split": "heldout",
+  "prompt": "Answer question across 3 interlinked wiki pages and cite URLs.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "D",
+    "A",
+    "env-gated"
+  ]
+}

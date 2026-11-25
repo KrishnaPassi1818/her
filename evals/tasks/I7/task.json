@@ -1,0 +1,20 @@
+{
+  "id": "I7",
+  "level": "A",
+  "category": "I",
+  "split": "heldout",
+  "prompt": "Complete popup/postMessage login flow across 2 windows including blocked-popup retry.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "I",
+    "A",
+    "env-gated"
+  ]
+}

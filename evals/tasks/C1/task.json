@@ -1,0 +1,20 @@
+{
+  "id": "C1",
+  "level": "I",
+  "category": "C",
+  "split": "dev",
+  "prompt": "Create a branch, make two logical commits from mixed changes, and tag a release.",
+  "requires": [
+    "git"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "C",
+    "I",
+    "env-gated"
+  ]
+}

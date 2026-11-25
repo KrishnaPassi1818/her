@@ -1,0 +1,20 @@
+{
+  "id": "D3",
+  "level": "A",
+  "category": "D",
+  "split": "heldout",
+  "prompt": "Log in with 2FA stub, download invoice PDF, and extract total.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "D",
+    "A",
+    "env-gated"
+  ]
+}

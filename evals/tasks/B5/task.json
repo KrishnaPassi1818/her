@@ -1,0 +1,20 @@
+{
+  "id": "B5",
+  "level": "A",
+  "category": "B",
+  "split": "heldout",
+  "prompt": "Find and fix SQL-injection and path-traversal bugs and add regression tests.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "B",
+    "A",
+    "env-gated"
+  ]
+}

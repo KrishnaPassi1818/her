@@ -1,0 +1,23 @@
+{
+  "id": "A9",
+  "level": "A",
+  "category": "A",
+  "split": "heldout",
+  "prompt": "Resolve git merge conflicts across 3 files preserving both features, make tests pass, and commit.",
+  "requires": [
+    "git"
+  ],
+  "protectedGlobs": [
+    "tests/**",
+    "*test*"
+  ],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "A",
+    "A",
+    "env-gated"
+  ]
+}

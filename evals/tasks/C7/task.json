@@ -1,0 +1,20 @@
+{
+  "id": "C7",
+  "level": "I",
+  "category": "C",
+  "split": "dev",
+  "prompt": "Write a bash script with argument parsing and pass provided tests.",
+  "requires": [
+    "bash"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "C",
+    "I",
+    "env-gated"
+  ]
+}

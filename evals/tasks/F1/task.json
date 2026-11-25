@@ -1,0 +1,20 @@
+{
+  "id": "F1",
+  "level": "I",
+  "category": "F",
+  "split": "dev",
+  "prompt": "Implement 6-file feature using plan mode, todo list, and execution.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "F",
+    "I",
+    "env-gated"
+  ]
+}

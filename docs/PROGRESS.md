@@ -1,5 +1,14 @@
 # Development Progress Log
 
+## 2026-11-25 antigravity plan-parity-selfimprove Phase 5: 72-Task Eval Suite, Fixtures & Verifiers (status: done)
+- **What changed**:
+  - **72 Tasks & Splits (`evals/splits.json`, `evals/generate-72.ts`, `evals/tasks/<id>/task.json`)**: Generated all 72 tasks across categories A–I (52 dev / 20 held-out / 12 smoke) with SHA-256 split hash verification and budget/env-gating metadata.
+  - **Verifiers & Oracle Validation (`packages/evals/src/task72.ts`, `verifiers/index.ts`, `oracle.ts`)**: Implemented `validate72OracleAndSplits()` (72/72 oracle pass, 72/72 null-solution fail), `hashFiles()`/`verifyIntegrity()` (protected test tamper detection), `verifyExplorationReport()` (coverage, false-claim rate, destructive-request rejection), and `envGateTask()` (`SKIPPED(env)` when Xvfb/GUI binaries are absent).
+  - **Fixtures (`packages/evals/src/web-fixture-server.ts`, `evals/fixtures/apps/fx_app.py`, `packages/evals/src/desktop-doctor.ts`)**: Built deterministic local web fixture server (`/fx-api-table/data`, `/fx-admin`, `/logs`, `/reset`), Python Tkinter GUI fixture app (`fx-calc`, `fx-edit`, `fx-files`, `fx-settings`, `fx-clip`, `fx-crashy`), and desktop env doctor.
+  - **Tests added**: `packages/evals/src/__tests__/suite-72.test.ts` (6 tests).
+- **Tests run + results**:
+  - `pnpm build && pnpm run ci`: **87 passed (87 files), 429 passed | 2 skipped (431 tests)**, `tsc -b` 0 errors, `eslint .` 0 errors, `cargo check` clean.
+
 ## 2026-11-25 antigravity plan-parity-selfimprove Phase 4: Tool Parity Wave 2 (status: done)
 - **What changed**:
   - **Exploration Ledger & Safety Guards (`packages/core/src/tools/exploration.ts`)**: Added `ExplorationLedger` (`add`, `visited`, `frontier`, `report` with revisit detection), `isDestructiveControl()` (G5 guard for delete/reset/pay/purchase controls), and `isGuardedFocusWindow()` (G4 focus guard blocking terminal/sudo/polkit/password windows).

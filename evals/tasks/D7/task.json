@@ -1,0 +1,20 @@
+{
+  "id": "D7",
+  "level": "A",
+  "category": "D",
+  "split": "heldout",
+  "prompt": "Search flights with autocomplete/date picker and report cheapest confirmation code.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "D",
+    "A",
+    "env-gated"
+  ]
+}

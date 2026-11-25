@@ -1,0 +1,21 @@
+{
+  "id": "H4",
+  "level": "A",
+  "category": "H",
+  "split": "dev",
+  "prompt": "Launch 3 apps, position per spec, focus second, and close in specified order.",
+  "requires": [
+    "xvfb",
+    "wmctrl"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "H",
+    "A",
+    "env-gated"
+  ]
+}

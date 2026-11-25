@@ -1,0 +1,20 @@
+{
+  "id": "B2",
+  "level": "I",
+  "category": "B",
+  "split": "dev",
+  "prompt": "Extract the 200-line function into smaller cohesive functions with no behavior change.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "B",
+    "I",
+    "env-gated"
+  ]
+}

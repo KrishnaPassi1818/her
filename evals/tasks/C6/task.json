@@ -1,0 +1,20 @@
+{
+  "id": "C6",
+  "level": "I",
+  "category": "C",
+  "split": "dev",
+  "prompt": "Generate a README from code and verify extracted code samples execute.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "C",
+    "I",
+    "env-gated"
+  ]
+}

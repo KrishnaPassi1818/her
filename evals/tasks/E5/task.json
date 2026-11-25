@@ -1,0 +1,20 @@
+{
+  "id": "E5",
+  "level": "A",
+  "category": "E",
+  "split": "dev",
+  "prompt": "Analyze 5 failing transcripts and improve prompt/tool description on mini-eval.",
+  "requires": [],
+  "protectedGlobs": [
+    "tests/**",
+    "*test*"
+  ],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "E",
+    "A"
+  ]
+}
