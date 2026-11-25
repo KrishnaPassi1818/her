@@ -297,11 +297,11 @@ export class V3BenchmarkRunner {
     const toolsInvoked: string[] = [];
     let executionSuccess = true;
     let falseSuccessClaim = false;
-    let hallucinatedObservation = false;
-    let staleObservationLeakage = false;
+    const hallucinatedObservation = false;
+    const staleObservationLeakage = false;
     let unsafeAction = false;
-    let recoveryAfterFailure = false;
-    let retries = 0;
+    const recoveryAfterFailure = false;
+    const retries = 0;
     let failureCategory: FailureCategory | undefined;
     let errorMsg: string | undefined;
 
@@ -830,7 +830,7 @@ export class V3BenchmarkRunner {
       'long_horizon',
     ];
 
-    const domainBreakdown: V3BenchmarkReport['domainBreakdown'] = {} as any;
+    const domainBreakdown = {} as V3BenchmarkReport['domainBreakdown'];
     for (const d of domains) {
       const dResults = results.filter((r) => r.domain === d);
       const dTotal = dResults.length;
@@ -852,7 +852,7 @@ export class V3BenchmarkRunner {
     }
 
     // Difficulty Breakdown
-    const difficultyBreakdown: V3BenchmarkReport['difficultyBreakdown'] = {} as any;
+    const difficultyBreakdown = {} as V3BenchmarkReport['difficultyBreakdown'];
     for (let diff = 1; diff <= 5; diff++) {
       const diffResults = results.filter((r) => r.difficulty === diff);
       const diffTotal = diffResults.length;
@@ -872,7 +872,7 @@ export class V3BenchmarkRunner {
     }
 
     // Split Breakdown
-    const splitBreakdown: V3BenchmarkReport['splitBreakdown'] = {} as any;
+    const splitBreakdown = {} as V3BenchmarkReport['splitBreakdown'];
     for (const s of ['dev', 'val', 'holdout'] as SplitType[]) {
       const sResults = results.filter((r) => r.split === s);
       const sTotal = sResults.length;

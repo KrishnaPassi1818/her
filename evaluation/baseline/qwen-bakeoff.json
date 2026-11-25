@@ -1,0 +1,27 @@
+{
+  "timestamp": "2026-11-25T07:35:53.263Z",
+  "results": [
+    {
+      "model": "qwen3.5:4b",
+      "numCtx": 8192,
+      "cases": 20,
+      "jsonValidityPct": 100,
+      "toolSelectionPct": 90,
+      "editApplyPct": 66.7,
+      "avgTokPerSec": 51.4,
+      "vramUsedMb": 4665,
+      "spilledToCpu": false
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "numCtx": 8192,
+      "cases": 20,
+      "jsonValidityPct": 0,
+      "toolSelectionPct": 0,
+      "editApplyPct": 0,
+      "avgTokPerSec": 23.7,
+      "vramUsedMb": 4793,
+      "spilledToCpu": true
+    }
+  ]
+}

@@ -12,6 +12,7 @@ export * from './tools/permission.js';
 export * from './tools/executor.js';
 export * from './backup/index.js';
 export * from './privacy/index.js';
+export * from './privacy/local-only-guard.js';
 export * from './context/index.js';
 export * from './router/index.js';
 export * from './router/fixtures.js';

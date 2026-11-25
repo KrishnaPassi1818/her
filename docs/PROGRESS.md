@@ -1,5 +1,19 @@
 # Development Progress Log
 
+## 2026-11-25 antigravity plan-parity-selfimprove Phase 0: Audit, Safety Net, Baseline & Qwen Bake-Off (status: done)
+- **What changed**:
+  - **T-P0-01 (`docs/AUDIT.md`)**: Audited real workspace layout, LOC per module, 0 circular dependencies (`madge --circular` across 333 TS files), `cargo tree`, 18 files > 400 LOC, TODO inventory, and GPU/Ollama environment.
+  - **T-P0-02 & T-P0-08 (CI & Quality Tooling)**: Fixed 14 pre-existing ESLint errors and `cargo fmt` diffs; installed `@vitest/coverage-v8`; verified `pnpm run ci`, `cargo fmt --all -- --check`, `cargo clippy --workspace -- -D warnings`, and `cargo test --workspace`.
+  - **T-P0-03 (Characterization Tests)**: Added `packages/core/src/__tests__/characterization-golden.test.ts` covering `AgentLoop` golden transcripts, `ToolExecutor` parallel reads/serial writes, `PermissionGate`, and `ContextManager`. Measured coverage: **78.42% lines** across `packages/core/src/**` and `packages/mcp-host/src/**` (`mcp-host/src`: 71.63%).
+  - **T-P0-04 (Baseline Benchmark)**: Ran `scripts/benchmark-25-tasks.ts` with `qwen3.5:4b` (`evaluation/baseline/2026-11-25.json`): **16 / 25 passed (64.0%)**; 3 failures (Tasks 14, 20, 24) hit Ollama HTTP 400 prompt-too-long at `num_ctx=4096`.
+  - **T-P0-05 (Qwen Bake-Off & ADR-009)**: Benchmarked local Qwen candidates (`scripts/qwen-bakeoff.ts`, `docs/model-bakeoff.md`). Selected `qwen3.5:4b` @ `num_ctx=8192` (100% tool-call JSON validity, 90% tool selection, 51.4 tok/s, 4,665 MiB VRAM, no CPU spill) + `qwen2.5:1.5b` (CPU); rejected `qwen2.5-coder:7b` (0% native tool-call validity, CPU spill).
+  - **T-P0-06 (H1 Local-Only Guard)**: Implemented `packages/core/src/privacy/local-only-guard.ts`, wired into `fam eval` (`--local-only` enforced) and `EvalRunner`, with CI test `packages/core/src/__tests__/h1-local-only-guard.test.ts`.
+  - **T-P0-07 (Perf Profiling)**: Added `scripts/profile.ts`. Baseline: cold start `255.9 ms`, config load `4.98 ms`, per-turn non-model overhead `0.19 ms` p50 (`2.4 ms` p95), `fam-fs` IPC init `11.41 ms`, Ollama cold TTFT `4441.75 ms`, RSS `131.6 MB`.
+- **Tests run + results**:
+  - `pnpm run ci`: **78 passed (78 files), 401 passed | 2 skipped (403 tests)**, `tsc -b` 0 errors, `eslint .` 0 errors, `cargo check` clean.
+  - `cargo test --workspace`: **41 passed; 0 failed**.
+  - `cargo clippy --workspace -- -D warnings` & `cargo fmt --all -- --check`: clean.
+
 ## 2026-11-25 antigravity plan-mistral Phases 0-7: Mistral API Provider & Local/Cloud Switching (status: partial — T01 live key curl pending MISTRAL_API_KEY)
 - **What changed**:
   - **Phase 0**: Mapped real codebase paths into `docs/mistral-notes.md` and authored **ADR-008** ("Provider Abstraction and Cloud Switching") in `docs/DECISIONS.md`. (Live `curl` verification T01 deferred because `MISTRAL_API_KEY` is unset in this environment.)

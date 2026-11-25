@@ -21,6 +21,8 @@ import {
   isCloudProvider,
   parseModelRef,
   ProviderSwitchController,
+  installLocalOnlyNetworkGuard,
+  assertLocalOnlyMode,
 } from '@fam/core';
 import { McpHost } from '@fam/mcp-host';
 import { runDoctor, formatDoctorTable } from '../doctor/index.js';
@@ -143,28 +145,33 @@ program
   .option('--suite <name>', 'Suite filter (e.g. smoke)', 'smoke')
   .option('--task <id>', 'Run a specific task ID')
   .option('--provider <provider>', 'Provider mode (local | mistral)')
-  .option('--model <model>', 'Model to evaluate (e.g. qwen3.5:4b or mistral:mistral-small-latest)')
+  .option('--model <model>', 'Model to evaluate (e.g. qwen3.5:4b or qwen2.5-coder:7b)')
+  .option('--local-only', 'Enforce local-only execution (H1, always enabled in eval)', true)
   .option('--json', 'Output raw JSON report')
   .action(async (options: {
     suite?: string;
     task?: string;
     provider?: string;
     model?: string;
+    localOnly?: boolean;
     json?: boolean;
   }) => {
     try {
+      assertLocalOnlyMode(options.localOnly !== false, 'eval');
+      if (options.provider && options.provider !== 'local') {
+        throw new Error(`[H1] Eval mode only supports local Ollama models (got provider=${options.provider}).`);
+      }
+      installLocalOnlyNetworkGuard();
       const config = loadConfig();
-      const providerDefaultModel =
-        options.provider === 'mistral'
-          ? config.routing.mistral?.assistant || 'mistral:mistral-small-latest'
-          : undefined;
       const modelId =
         options.model ||
-        providerDefaultModel ||
         (program.opts()['model'] as string | undefined) ||
         config.general.defaultModel ||
         'qwen3.5:4b';
-      const adapter = createAdapter({ modelId, config, localOnly: false });
+      if (isCloudProvider(parseModelRef(modelId).provider)) {
+        throw new Error(`[H1] Cloud model '${modelId}' is forbidden in eval mode.`);
+      }
+      const adapter = createAdapter({ modelId, config, localOnly: true });
 
       let tasks = loadAllTasks();
       if (options.suite) {
@@ -472,6 +479,9 @@ program
     headless?: boolean;
   }) => {
     try {
+      if (options.localOnly) {
+        installLocalOnlyNetworkGuard();
+      }
       const config = loadConfig();
       if (options.provider) {
         config.routing.mode = options.localOnly ? 'local' : options.provider;

@@ -12,10 +12,10 @@ export class TaskPlanner {
     const hasConjunction = /(?:and then|and also|and execute|and run|and save|and verify|and test|then)/i.test(lower);
     const hasWorkflowKeywords = /(?:create.*(?:script|file|app|project).*and.*(?:run|execute|save|test))/i.test(lower);
     const hasCodingLifecycle = /(?:build|compile|install|refactor|benchmark|workflow|pipeline|diagnose|automate)/i.test(lower);
-    const hasMultipleSteps = (prompt.match(/\b(?:\d+\.|\-|\*)\s+/g) || []).length >= 2;
+    const hasMultipleSteps = (prompt.match(/\b(?:\d+\.|-|\*)\s+/g) || []).length >= 2;
 
     // Fast reject for simple direct requests
-    const isSimpleRead = /^(?:read|cat|view|show|display|get|check|what is|why|how)\s+(?:the\s+)?(?:file|time|date|status|content|version)?\s*[\w\.\-\/]*$/i.test(lower.trim());
+    const isSimpleRead = /^(?:read|cat|view|show|display|get|check|what is|why|how)\s+(?:the\s+)?(?:file|time|date|status|content|version)?\s*[\w.\-/]*$/i.test(lower.trim());
     if (isSimpleRead && !hasConjunction) {
       return false;
     }

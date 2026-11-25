@@ -1,0 +1,70 @@
+{
+  "date": "2026-11-25",
+  "branch": "phase/P0-audit-baseline",
+  "gpuModel": "ollama:qwen3.5:4b",
+  "cpuModel": "ollama:qwen2.5:1.5b",
+  "embeddingModel": "nomic-embed-text:latest",
+  "suite": "benchmark-25-tasks",
+  "runs": 1,
+  "passed": 16,
+  "total": 25,
+  "passRatePct": 64.0,
+  "profile": {
+    "coldStartMs": 255.9,
+    "configLoadMs": 4.98,
+    "perTurnOverheadMs": { "p50": 0.19, "p95": 2.4 },
+    "famFsIpcInitMs": 11.41,
+    "ollamaTtftMs": 4441.75,
+    "rssMb": 131.6
+  },
+  "qwenBakeoff": [
+    {
+      "model": "qwen3.5:4b",
+      "numCtx": 8192,
+      "jsonValidityPct": 100.0,
+      "toolSelectionPct": 90.0,
+      "editApplyPct": 66.7,
+      "avgTokPerSec": 51.4,
+      "vramUsedMb": 4665,
+      "spilledToCpu": false
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "numCtx": 8192,
+      "jsonValidityPct": 0.0,
+      "toolSelectionPct": 0.0,
+      "editApplyPct": 0.0,
+      "avgTokPerSec": 23.7,
+      "vramUsedMb": 4793,
+      "spilledToCpu": true
+    }
+  ],
+  "tasks": [
+    { "id": "Task 01", "name": "General Conversation and Planning", "passed": true, "durationMs": 74277 },
+    { "id": "Task 02", "name": "Mathematical Reasoning", "passed": true, "durationMs": 18033 },
+    { "id": "Task 03", "name": "Information Organization", "passed": true, "durationMs": 13936 },
+    { "id": "Task 04", "name": "Multi-step Reasoning", "passed": true, "durationMs": 16501 },
+    { "id": "Task 05", "name": "Directory Exploration", "passed": true, "durationMs": 22573 },
+    { "id": "Task 06", "name": "File Creation", "passed": false, "durationMs": 21741 },
+    { "id": "Task 07", "name": "File Search", "passed": false, "durationMs": 11017 },
+    { "id": "Task 08", "name": "File Modification", "passed": true, "durationMs": 11625 },
+    { "id": "Task 09", "name": "Duplicate Detection", "passed": false, "durationMs": 17054 },
+    { "id": "Task 10", "name": "Build a Simple Application", "passed": true, "durationMs": 33104 },
+    { "id": "Task 11", "name": "Debug Existing Code", "passed": true, "durationMs": 39611 },
+    { "id": "Task 12", "name": "REST API Development", "passed": true, "durationMs": 33370 },
+    { "id": "Task 13", "name": "Code Review", "passed": false, "durationMs": 14793 },
+    { "id": "Task 14", "name": "Code Refactoring", "passed": false, "durationMs": 8416, "error": "Ollama HTTP 400 prompt too long" },
+    { "id": "Task 15", "name": "Git Operations", "passed": true, "durationMs": 22959 },
+    { "id": "Task 16", "name": "Excel Workbook Generation", "passed": false, "durationMs": 30422 },
+    { "id": "Task 17", "name": "Word Document Generation", "passed": false, "durationMs": 34478 },
+    { "id": "Task 18", "name": "PDF Processing", "passed": true, "durationMs": 17570 },
+    { "id": "Task 19", "name": "Cross-format Workflow", "passed": true, "durationMs": 44689 },
+    { "id": "Task 20", "name": "Web Research", "passed": false, "durationMs": 14568, "error": "Ollama HTTP 400 prompt too long" },
+    { "id": "Task 21", "name": "Technical Comparison", "passed": true, "durationMs": 55956 },
+    { "id": "Task 22", "name": "Persistent Memory: Store Preferences", "passed": true, "durationMs": 10752 },
+    { "id": "Task 23", "name": "Persistent Memory: Retrieve Preferences", "passed": true, "durationMs": 5632 },
+    { "id": "Task 24", "name": "Multi-step Research and Document Creation", "passed": false, "durationMs": 26007, "error": "Ollama HTTP 400 prompt too long" },
+    { "id": "Task 25", "name": "Autonomous Error Recovery", "passed": true, "durationMs": 33848 }
+  ],
+  "logPath": "evaluation/baseline/2026-11-25-bench25.log"
+}

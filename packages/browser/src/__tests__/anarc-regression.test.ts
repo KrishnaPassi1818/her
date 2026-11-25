@@ -66,7 +66,7 @@ describe('Phase 6 — ANARC Browser 20-Operation Regression Suite', () => {
     { id: 'tab-1', url: 'about:blank', title: 'New Tab', active: true, asleep: false },
   ];
   let activeTabId = 'tab-1';
-  let historyStack = ['about:blank'];
+  const historyStack = ['about:blank'];
   let historyIndex = 0;
   let isCrashed = false;
 
