@@ -6,6 +6,8 @@ import {
   ContextManager,
   BackupService,
   MemoryService,
+  isCloudProvider,
+  parseModelRef,
   type ToolExecutionHandler,
 } from '@fam/core';
 import { McpHost } from '@fam/mcp-host';
@@ -288,6 +290,7 @@ export class SessionDriver {
             '  /undo         - Restore last pre-write change set\n' +
             '  /memory       - List/search/forget long-term memory\n' +
             '  /system       - Inspect active system prompt and layers\n' +
+            '  /provider [local|mistral|auto] - Switch provider mode\n' +
             '  /model <name> - Switch active model (e.g. /model qwen3.5:4b)\n' +
             '  /models       - List configured models and placement\n' +
             '  /role <role>  - Set active role (assistant, coder, router)\n' +
@@ -454,6 +457,53 @@ export class SessionDriver {
         break;
       }
 
+      case '/provider': {
+        if (!arg || (arg !== 'local' && arg !== 'mistral' && arg !== 'auto')) {
+          this.sendToTui({
+            type: 'message',
+            id: `prov_usage_${Date.now()}`,
+            role: 'system',
+            content: `Current provider mode: ${this.config.routing.mode ?? 'local'}. Usage: /provider <local|mistral|auto>`,
+          });
+          break;
+        }
+        if (this.localOnly && arg !== 'local') {
+          this.sendToTui({
+            type: 'message',
+            id: `prov_block_${Date.now()}`,
+            role: 'system',
+            content: `Blocked: --local-only is active. Cannot switch to '${arg}'.`,
+          });
+          break;
+        }
+        this.config.routing.mode = arg;
+        const targetModel =
+          arg === 'mistral'
+            ? this.config.routing.mistral?.assistant || 'mistral:mistral-small-latest'
+            : this.config.routing.local?.assistant || this.config.general.defaultModel;
+        this.model = targetModel;
+        this.initAdapter();
+        const isCloud = isCloudProvider(parseModelRef(this.model).provider);
+        this.sendToTui({
+          type: 'message',
+          id: `prov_ok_${Date.now()}`,
+          role: 'system',
+          content:
+            `Switched provider mode to '${arg}' (active model: ${this.model}).` +
+            (arg === 'mistral'
+              ? '\nNotice: Prompts and tool results will be sent to Mistral. local_only content stays blocked.'
+              : ''),
+        });
+        this.sendToTui({
+          type: 'status',
+          used_tokens: this.usedTokens,
+          model: this.model,
+          tier: this.getTier(),
+          is_local: !isCloud,
+        });
+        break;
+      }
+
       case '/model':
         if (!arg) {
           this.sendToTui({
@@ -463,20 +513,26 @@ export class SessionDriver {
             content: 'Usage: /model <name>',
           });
         } else {
-          this.model = arg;
+          const ref = parseModelRef(arg);
+          this.model = ref.provider === 'ollama' && !arg.startsWith('ollama:') ? arg : ref.raw;
           this.initAdapter();
+          const isCloud = isCloudProvider(ref.provider);
           this.sendToTui({
             type: 'message',
             id: `m_ok_${Date.now()}`,
             role: 'system',
-            content: `Switched model to '${arg}'`,
+            content:
+              `Switched model to '${this.model}'` +
+              (ref.provider === 'mistral'
+                ? '\nNotice: Prompts and tool results will be sent to Mistral. local_only content stays blocked.'
+                : ''),
           });
           this.sendToTui({
             type: 'status',
             used_tokens: this.usedTokens,
             model: this.model,
             tier: this.getTier(),
-            is_local: !this.model.startsWith('gemini'),
+            is_local: !isCloud,
           });
         }
         break;
@@ -484,8 +540,13 @@ export class SessionDriver {
       case '/models': {
         const lines = Object.entries(this.config.models.models).map(([mId, prof]) => {
           const p = prof as ModelProfile;
-          return `  - ${mId}: placement=${p.placement}, ctx=${p.numCtx}`;
+          const badge = p.provider === 'ollama' ? '⌂' : '☁';
+          return `  ${badge} ${mId}: placement=${p.placement}, ctx=${p.numCtx}`;
         });
+        lines.push('  ☁ mistral:mistral-small-latest: placement=remote, ctx=32768');
+        lines.push('  ☁ mistral:mistral-large-latest: placement=remote, ctx=128000');
+        lines.push('  ☁ mistral:codestral-latest: placement=remote, ctx=256000');
+        lines.push('  ☁ gemini:gemini-2.5-flash: placement=remote, ctx=1048576');
         this.sendToTui({
           type: 'message',
           id: `models_list_${Date.now()}`,

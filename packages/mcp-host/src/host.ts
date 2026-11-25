@@ -67,7 +67,8 @@ export class McpHost {
 
     try {
       const tools = await conn.listTools();
-      return this.registry.registerServerTools(name, tools);
+      const serverToolGroup = this.serverConfigs.get(name)?.toolGroup;
+      return this.registry.registerServerTools(name, tools, serverToolGroup);
     } catch {
       // Server might have failed to list tools
       return [];

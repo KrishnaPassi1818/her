@@ -107,6 +107,37 @@ export class MemoryDatabase {
         );
       `);
     }
+
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS memory_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+    `);
+
+    const existingModel = this.getEmbeddingModel();
+    if (!existingModel) {
+      this.db
+        .prepare(`INSERT OR IGNORE INTO memory_meta (key, value) VALUES ('embedding_model', ?)`)
+        .run('nomic-embed-text');
+    }
+  }
+
+  public getEmbeddingModel(): string | undefined {
+    const row = this.db
+      .prepare(`SELECT value FROM memory_meta WHERE key = 'embedding_model'`)
+      .get() as { value: string } | undefined;
+    return row?.value;
+  }
+
+  public assertEmbeddingModel(modelName: string): void {
+    const clean = modelName.replace(/^ollama:/, '');
+    const stored = this.getEmbeddingModel();
+    if (stored && stored !== clean) {
+      throw new Error(
+        `Embedding model mismatch: memory index uses '${stored}', refusing to mix with '${clean}'.`,
+      );
+    }
   }
 
   public insertMemory(item: MemoryItem, embedding?: number[]): void {

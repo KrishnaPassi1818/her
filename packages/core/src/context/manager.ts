@@ -1,5 +1,10 @@
-import type { Message, ToolDescriptor, ModelAdapter } from '@fam/shared';
-import { ContextBudgeter, type ModelBudgetAllocation, type ContextAccounting } from './budget.js';
+import type { Message, ToolDescriptor, ModelAdapter, ModelCapabilities } from '@fam/shared';
+import {
+  ContextBudgeter,
+  getBudgetFromCapabilities,
+  type ModelBudgetAllocation,
+  type ContextAccounting,
+} from './budget.js';
 import { BlobStore } from './blobs.js';
 import { ToolResultStubber } from './stubbing.js';
 import { TurnCompactor } from './compactor.js';
@@ -186,6 +191,54 @@ export class ContextManager {
       messages: currentMessages,
       accounting: this.budgeter.account(systemPrompt, tools, currentMessages),
       appliedStrategies: applied,
+    };
+  }
+
+  /**
+   * When switching to a model with a smaller context window than the current history
+   * (e.g. Mistral 128k -> local 4k/8k), run compaction/stubbing/truncation first.
+   */
+  public async prepareForModelSwitch(
+    targetCapsOrModel: ModelCapabilities | string,
+    systemPrompt: string,
+    tools: ToolDescriptor[],
+    messages: Message[],
+  ): Promise<{
+    messages: Message[];
+    compacted: boolean;
+    accounting: ContextAccounting;
+    appliedStrategies: string[];
+  }> {
+    const targetBudget =
+      typeof targetCapsOrModel === 'string'
+        ? new ContextBudgeter(targetCapsOrModel).getBudget()
+        : getBudgetFromCapabilities(targetCapsOrModel);
+
+    const targetManager = new ContextManager({
+      budget: targetBudget,
+      blobStore: this.blobStore,
+      stubber: this.stubber,
+      compactor: this.compactor,
+      truncator: this.truncator,
+      taskContextManager: this.taskContextManager,
+    });
+
+    const beforeAcc = targetManager.account(systemPrompt, tools, messages);
+    if (!beforeAcc.exceedsBudget) {
+      return {
+        messages,
+        compacted: false,
+        accounting: beforeAcc,
+        appliedStrategies: [],
+      };
+    }
+
+    const res = await targetManager.prepareContext(systemPrompt, tools, messages);
+    return {
+      messages: res.messages,
+      compacted: res.appliedStrategies.length > 0 || res.messages.length < messages.length,
+      accounting: res.accounting,
+      appliedStrategies: res.appliedStrategies,
     };
   }
 }

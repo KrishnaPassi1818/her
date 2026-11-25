@@ -4,6 +4,7 @@ export * from './prompts/builder.js';
 export * from './adapters/ollama.js';
 export * from './adapters/gemini.js';
 export * from './adapters/probe.js';
+export * from './providers/index.js';
 export * from './loop/index.js';
 export * from './trace/index.js';
 export * from './tools/validator.js';

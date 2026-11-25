@@ -35,3 +35,11 @@ args = ["mcp"]
 autoStart = true
 enabled = true
 
+[servers.desktop]
+transport = "stdio"
+command = "target/debug/fam-desktop"
+args = []
+autoStart = false
+enabled = true
+toolGroup = "desktop.apps"
+

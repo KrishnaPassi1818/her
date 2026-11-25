@@ -14,27 +14,37 @@ export interface PermissionGateOptions {
   policy?: Partial<PolicyRule>;
   workspace?: string;
   authorizedRoots?: string[];
+  panicLockPath?: string;
 }
 
 export class PermissionGate {
   private readonly policy: PolicyRule;
   private readonly sessionGrants = new Set<string>(); // tool names or patterns granted for session
   private approveAllTier2 = false;
+  private pauseAll = false;
+  private pauseReason?: string;
+  private tainted = false;
+  private taintReason?: string;
   private readonly workspace: string;
   private readonly authorizedRoots: string[];
+  private readonly panicLockPath: string;
 
   constructor(options?: Partial<PolicyRule> | PermissionGateOptions) {
     let policy: Partial<PolicyRule> | undefined;
     let customWorkspace: string | undefined;
     let customRoots: string[] | undefined;
 
-    if (options && ('policy' in options || 'workspace' in options || 'authorizedRoots' in options)) {
+    if (options && ('policy' in options || 'workspace' in options || 'authorizedRoots' in options || 'panicLockPath' in options)) {
       const opts = options as PermissionGateOptions;
       policy = opts.policy;
       customWorkspace = opts.workspace;
       customRoots = opts.authorizedRoots;
+      this.panicLockPath = opts.panicLockPath || PermissionGate.defaultPanicLockPath();
     } else if (options) {
       policy = options as Partial<PolicyRule>;
+      this.panicLockPath = PermissionGate.defaultPanicLockPath();
+    } else {
+      this.panicLockPath = PermissionGate.defaultPanicLockPath();
     }
 
     this.policy = {
@@ -92,8 +102,41 @@ export class PermissionGate {
     this.authorizedRoots = Array.from(roots);
   }
 
+  public static defaultPanicLockPath(): string {
+    const dataDir = process.env['FAM_DATA_DIR'] || path.join(os.homedir(), '.fam');
+    return path.join(dataDir, 'panic.lock');
+  }
+
   public setApproveAllTier2(enabled: boolean): void {
     this.approveAllTier2 = enabled;
+  }
+
+  public setPauseAll(paused: boolean, reason?: string): void {
+    this.pauseAll = paused;
+    this.pauseReason = paused ? (reason || 'Execution paused by panic kill switch (pause_all)') : undefined;
+  }
+
+  public isPaused(): boolean {
+    if (this.pauseAll) return true;
+    if (process.env['FAM_PAUSE_ALL'] === '1') return true;
+    try {
+      return fs.existsSync(this.panicLockPath);
+    } catch {
+      return false;
+    }
+  }
+
+  public setTainted(tainted: boolean, reason?: string): void {
+    this.tainted = tainted;
+    this.taintReason = tainted ? (reason || 'untrusted context') : undefined;
+  }
+
+  public isTainted(): boolean {
+    return this.tainted;
+  }
+
+  public getTaintReason(): string | undefined {
+    return this.taintReason;
   }
 
   public grantSession(toolName: string): void {
@@ -123,6 +166,16 @@ export class PermissionGate {
     initialTier: ToolTier,
     args: Record<string, unknown> = {},
   ): PermissionCheckResult {
+    // 0. Global kill switch (pause_all / fam panic)
+    if (this.isPaused()) {
+      return {
+        granted: false,
+        tier: initialTier,
+        requiresPrompt: false,
+        reason: this.pauseReason || 'Execution paused by panic kill switch (pause_all)',
+      };
+    }
+
     // 1. Explicit deny rule in policy overrides everything
     for (const pattern of this.policy.deny) {
       if (this.matchesPattern(toolName, pattern)) {
@@ -157,6 +210,29 @@ export class PermissionGate {
     // 3. Tier 0 and Tier 1 are auto-approved (Tier 0 read-only, Tier 1 workspace write with auto-backup)
     if (tier === 0 || tier === 1) {
       return { granted: true, tier };
+    }
+
+    // 3b. Admin tools (tier >= 2) are never auto-approved, not even with -y or session grants (A3)
+    const isAdminTool = toolName.startsWith('admin.') || toolName.startsWith('admin_');
+    if (isAdminTool) {
+      return {
+        granted: false,
+        tier,
+        requiresPrompt: true,
+        reason: this.tainted
+          ? `Admin tool '${toolName}' (Tier ${tier}) requires explicit confirmation (tainted by: ${this.taintReason})`
+          : `Admin tool '${toolName}' (Tier ${tier}) requires explicit confirmation`,
+      };
+    }
+
+    // 3c. Taint tracking: once untrusted content enters context, Tier >= 2 actions require explicit confirmation with provenance
+    if (this.tainted) {
+      return {
+        granted: false,
+        tier,
+        requiresPrompt: true,
+        reason: `Tool '${toolName}' (Tier ${tier}) requires confirmation (triggered after reading untrusted content: ${this.taintReason})`,
+      };
     }
 
     // 4. Check session grants

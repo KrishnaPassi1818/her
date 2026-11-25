@@ -3,7 +3,9 @@ resolver = "2"
 members = [
   "servers/fs",
   "servers/sandbox",
+  "servers/desktop",
   "crates/fam-tui",
+  "crates/fam-platform",
 ]
 
 [workspace.package]

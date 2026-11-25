@@ -1,4 +1,26 @@
-import { estimateTokens, type Message, type ToolDescriptor } from '@fam/shared';
+import { estimateTokens, type Message, type ModelCapabilities, type ToolDescriptor } from '@fam/shared';
+
+export type ContextProfile = 'small' | 'large';
+
+export function getBudgetFromCapabilities(caps: ModelCapabilities): ModelBudgetAllocation {
+  const ctx = caps.contextWindow;
+  if (ctx >= 32768) {
+    const reserve = Math.min(8192, Math.max(2048, Math.floor(ctx * 0.1)));
+    const system = Math.min(4000, Math.floor(ctx * 0.05));
+    const tools = Math.min(10000, Math.floor(ctx * 0.1));
+    const memory = Math.min(4000, Math.floor(ctx * 0.05));
+    const history = Math.max(4096, ctx - reserve - system - tools - memory);
+    return { numCtx: ctx, system, tools, memory, history, reserve };
+  }
+  if (ctx >= 8192) {
+    return { ...DEFAULT_BUDGETS['8b']!, numCtx: ctx };
+  }
+  return { ...DEFAULT_BUDGETS['4b']!, numCtx: ctx };
+}
+
+export function getContextProfile(caps: ModelCapabilities): ContextProfile {
+  return caps.contextWindow >= 32768 ? 'large' : 'small';
+}
 
 export interface ModelBudgetAllocation {
   numCtx: number;
@@ -50,6 +72,14 @@ export const DEFAULT_BUDGETS: Record<string, ModelBudgetAllocation> = {
     history: 1196,
     reserve: 800,
   },
+  'mistral-small': {
+    numCtx: 32768,
+    system: 2000,
+    tools: 6000,
+    memory: 2000,
+    history: 18688,
+    reserve: 4096,
+  },
   large: {
     numCtx: 1048576,
     system: 4000,
@@ -91,8 +121,11 @@ export class ContextBudgeter {
   }
 
   private resolveBudget(modelId: string): ModelBudgetAllocation {
-    if (modelId.includes('gemini') || modelId.includes('large')) {
+    if (modelId.includes('gemini') || modelId.includes('large') || modelId.includes('codestral') || modelId.includes('devstral')) {
       return DEFAULT_BUDGETS['large']!;
+    }
+    if (modelId.includes('mistral-small') || modelId.includes('mistral:')) {
+      return DEFAULT_BUDGETS['mistral-small']!;
     }
     if (modelId.includes('1.5b')) {
       return DEFAULT_BUDGETS['1.5b']!;

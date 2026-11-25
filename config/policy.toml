@@ -88,3 +88,11 @@ commandPrefixAllowlist = [
 "browser_press_key" = 1
 "browser_execute_script" = 1
 "browser_upload_file" = 2
+
+# Desktop Tools
+"desktop.apps_list" = 0
+"desktop.apps_search" = 0
+"desktop.windows_list" = 0
+"desktop.system_info" = 0
+"desktop.open_url" = 1
+"desktop.app_open" = 2

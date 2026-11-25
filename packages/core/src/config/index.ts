@@ -83,7 +83,15 @@ export function loadConfig(options: LoadConfigOptions = {}): FamConfig {
     ? resolvePath(options.configDir)
     : path.resolve(process.cwd(), 'config');
 
-  const files = ['default.toml', 'models.toml', 'policy.toml', 'privacy.toml', 'servers.toml', 'routing.toml'];
+  const files = [
+    'default.toml',
+    'models.toml',
+    'policy.toml',
+    'privacy.toml',
+    'servers.toml',
+    'routing.toml',
+    'providers.toml',
+  ];
   const merged: Record<string, unknown> = {};
 
   for (const file of files) {
@@ -127,10 +135,85 @@ export function loadConfig(options: LoadConfigOptions = {}): FamConfig {
       privacy: rule['privacy'],
       chain: rule['chain'] ?? [],
     }));
+    const rawAuto = (r['auto'] || {}) as Record<string, unknown>;
     routingConfig = {
+      mode: r['mode'] ?? 'local',
       defaultChain: defaultChain || ['ollama:qwen3.5:4b', 'gemini:gemini-2.5-flash'],
       rules,
+      ...(r['local'] ? { local: r['local'] } : {}),
+      ...(r['mistral'] ? { mistral: r['mistral'] } : {}),
+      ...(r['auto']
+        ? {
+            auto: {
+              escalateWhen: rawAuto['escalate_when'] ?? rawAuto['escalateWhen'],
+              requireConfirmOnEscalation:
+                rawAuto['require_confirm_on_escalation'] ?? rawAuto['requireConfirmOnEscalation'],
+              fallbackToLocal: rawAuto['fallback_to_local'] ?? rawAuto['fallbackToLocal'],
+            },
+          }
+        : {}),
     };
+  }
+
+  // Normalize providers, limits, and prices sections if present
+  const rawProviders = (merged['providers'] || {}) as Record<string, Record<string, unknown>>;
+  const providersConfig = {
+    ...(rawProviders['ollama']
+      ? {
+          ollama: {
+            baseUrl: rawProviders['ollama']['base_url'] ?? rawProviders['ollama']['baseUrl'],
+            keepAlive: rawProviders['ollama']['keep_alive'] ?? rawProviders['ollama']['keepAlive'],
+          },
+        }
+      : {}),
+    ...(rawProviders['mistral']
+      ? {
+          mistral: {
+            baseUrl: rawProviders['mistral']['base_url'] ?? rawProviders['mistral']['baseUrl'],
+            apiKeyEnv: rawProviders['mistral']['api_key_env'] ?? rawProviders['mistral']['apiKeyEnv'],
+            timeoutS: rawProviders['mistral']['timeout_s'] ?? rawProviders['mistral']['timeoutS'],
+            maxRetries: rawProviders['mistral']['max_retries'] ?? rawProviders['mistral']['maxRetries'],
+            rateLimitRpm:
+              rawProviders['mistral']['rate_limit_rpm'] ?? rawProviders['mistral']['rateLimitRpm'],
+            enabled: rawProviders['mistral']['enabled'],
+          },
+        }
+      : {}),
+    ...(rawProviders['gemini']
+      ? {
+          gemini: {
+            apiKeyEnv: rawProviders['gemini']['api_key_env'] ?? rawProviders['gemini']['apiKeyEnv'],
+            requestsPerMinute:
+              rawProviders['gemini']['requests_per_minute'] ??
+              rawProviders['gemini']['requestsPerMinute'],
+            maxRetries: rawProviders['gemini']['max_retries'] ?? rawProviders['gemini']['maxRetries'],
+            enabled: rawProviders['gemini']['enabled'],
+          },
+        }
+      : {}),
+  };
+
+  const rawLimits = (merged['limits'] || {}) as Record<string, unknown>;
+  const limitsConfig =
+    Object.keys(rawLimits).length > 0
+      ? {
+          maxCloudTokensPerSession:
+            rawLimits['max_cloud_tokens_per_session'] ?? rawLimits['maxCloudTokensPerSession'],
+          maxCloudRequestsPerMinute:
+            rawLimits['max_cloud_requests_per_minute'] ?? rawLimits['maxCloudRequestsPerMinute'],
+          warnAtPercent: rawLimits['warn_at_percent'] ?? rawLimits['warnAtPercent'],
+        }
+      : undefined;
+
+  const rawPrices = (merged['prices'] || {}) as Record<string, Record<string, unknown>>;
+  const pricesConfig: Record<string, { inputPerMtok?: unknown; outputPerMtok?: unknown }> = {};
+  for (const [k, v] of Object.entries(rawPrices)) {
+    if (v && typeof v === 'object') {
+      pricesConfig[k] = {
+        inputPerMtok: v['input_per_mtok'] ?? v['inputPerMtok'],
+        outputPerMtok: v['output_per_mtok'] ?? v['outputPerMtok'],
+      };
+    }
   }
 
   // Handle section mappings if files structure directly under [general], [policy], etc.
@@ -141,6 +224,9 @@ export function loadConfig(options: LoadConfigOptions = {}): FamConfig {
     privacy: merged['privacy'] || {},
     servers: merged['servers'] ? { servers: merged['servers'] } : { servers: {} },
     routing: Object.keys(routingConfig).length > 0 ? routingConfig : undefined,
+    providers: Object.keys(providersConfig).length > 0 ? providersConfig : undefined,
+    limits: limitsConfig,
+    prices: Object.keys(pricesConfig).length > 0 ? pricesConfig : undefined,
   };
 
   // Environment overrides

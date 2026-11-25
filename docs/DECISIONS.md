@@ -80,6 +80,37 @@
   - Zero co-loading interference with `qwen2.5-coder:7b` as both cleanly fit under 6GB VRAM bounds when scheduled.
   - All test suites and prompt budget checks pass cleanly with new model defaults.
 
+## ADR-006: Tool-Group Tags, Untrusted Taint Metadata, and Global Kill Switch
+- **Date**: 2026-11-25
+- **Status**: Accepted
+- **Context**: `docs/plan-tools.md` Phase 0 introduces OS control (`desktop`), privileged helpers (`admin`), and security foundations (`toolGroup` for progressive disclosure, taint tracking on untrusted outputs, and a global `pause_all` kill switch). Per Rule 10, additions to `packages/shared` require an ADR and must remain backward compatible.
+- **Decision**:
+  1. Add optional `toolGroup?: string` and `taintedOutput?: boolean` fields to `ToolDescriptorSchema` in `packages/shared/src/types/tool.ts`, and optional `toolGroup?: string` to `ServerConfigSchema` in `packages/shared/src/types/config.ts`.
+  2. Propagate `toolGroup` and `taintedOutput` through `McpRegistryBridge` (`packages/mcp-host/src/registry.ts`) and support group-aware retrieval in `ToolRetriever`.
+  3. Add taint state (`setTainted`, `isTainted`), `admin` no-auto-approve enforcement, and `pause_all` + panic lock file checking to `PermissionGate` (`packages/core/src/tools/permission.ts`).
+- **Consequences**:
+  - Existing `ToolDescriptor` and `ServerConfig` consumers continue working unchanged because all new fields are optional.
+  - `admin` tools cannot be auto-approved by `-y` (`grantSession('*')`) or `approveAllTier2`.
+
+## ADR-008: Provider Abstraction and Cloud Switching
+- **Date**: 2026-11-25
+- **Status**: Accepted
+- **Context**: `fam` currently supports local models via `OllamaAdapter` (`packages/core/src/adapters/ollama.ts`) and cloud models via `GeminiAdapter` (`packages/core/src/adapters/gemini.ts`), both implementing `ModelAdapter` (`packages/shared/src/types/adapter.ts`) and instantiated in `createAdapter()` (`packages/cli/src/ui/adapter-factory.ts`). To support Mistral API models alongside Ollama and Gemini with runtime/per-role/auto switching, we need a unified `ProviderAdapter` abstraction, canonical `provider:model` references, provider-neutral history translation, and cloud-aware context/privacy/budget controls.
+- **Decision**:
+  1. **Switching Scope (Q1)**: Support session-level mode switching (`local` | `mistral` | `auto`) and per-role model overrides (`assistant`, `coder`, `planner`, `router`) at turn boundaries.
+  2. **Model Aliases (Q2)**: Use Mistral `-latest` aliases (`mistral-small-latest`, `mistral-large-latest`, `codestral-latest`, `devstral-latest`) in default config, rather than hardcoded versioned snapshots; verify available models at runtime via `listModels` / `fam doctor`.
+  3. **HTTP Client (Q3)**: Implement the Mistral client as a thin `fetch`-based SSE/JSON client (`mistralClient.ts`) without adding an external vendor SDK, matching `OllamaAdapter` and retaining full control over streaming, retries, `Retry-After`, and redaction.
+  4. **Embeddings (Q4)**: Keep embeddings strictly local (`nomic-embed-text`) so vector index dimensions and privacy guarantees remain invariant across chat provider switches.
+  5. **Auto Escalation (Q5)**: In `auto` mode, start with local models and escalate to Mistral only when escalation rules trigger and `PrivacyGate` permits, with confirmation enabled by default.
+  6. **Third Provider Peer (Q6)**: Keep Gemini as an equal peer behind `ProviderAdapter` alongside Ollama and Mistral.
+  7. **Backward-Compatible Contracts**: Extend `packages/shared/src/types/` with `provider.ts` (`ModelRef`, `ProviderError`, `ModelCapabilities`, `ProviderAdapter`) while keeping existing `ModelAdapter` consumers compatible during Phase 1 migration.
+- **Consequences**:
+  - All providers share one contract test suite and one canonical message history format, making mid-session switching safe.
+  - `ModelScheduler` GPU/CPU mutexes apply only to `kind: "local"` providers; cloud calls bypass VRAM locks.
+  - `PrivacyGate` runs on the final translated payload for any `kind: "cloud"` provider, and `--local-only` disables all cloud adapters at startup.
+
+
+
 
 
 

@@ -183,6 +183,18 @@ export async function runDoctor(): Promise<DoctorReport> {
     required: false,
   });
 
+  // Mistral API Key
+  const mistralKey = process.env.MISTRAL_API_KEY;
+  items.push({
+    name: 'Mistral API Key',
+    category: 'ai',
+    status: mistralKey && mistralKey.length > 10 ? 'PASS' : 'WARN',
+    details: mistralKey && mistralKey.length > 10
+      ? `Configured (present: true; run 'fam providers test mistral' to verify)`
+      : 'MISTRAL_API_KEY not set (Mistral cloud provider disabled)',
+    required: false,
+  });
+
   // LibreOffice
   const libreOffice = runCmd('libreoffice --version') || runCmd('soffice --version');
   items.push({

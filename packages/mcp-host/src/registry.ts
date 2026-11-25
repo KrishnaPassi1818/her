@@ -7,6 +7,8 @@ export interface ToolOverride {
   tier?: ToolTier;
   timeoutMs?: number;
   category?: string;
+  toolGroup?: string;
+  taintedOutput?: boolean;
   description?: string;
   shortDescription?: string;
 }
@@ -21,7 +23,11 @@ export class McpRegistryBridge {
     this.overrides = overrides;
   }
 
-  public registerServerTools(serverName: string, tools: Tool[]): RegisteredTool[] {
+  public registerServerTools(
+    serverName: string,
+    tools: Tool[],
+    serverToolGroup?: string,
+  ): RegisteredTool[] {
     // Clear previous registrations for this server
     this.unregisterServerTools(serverName);
 
@@ -71,6 +77,12 @@ export class McpRegistryBridge {
         inputSchema: tool.inputSchema as Record<string, unknown>,
         annotations,
         category: override?.category || serverName,
+        ...(override?.toolGroup || serverToolGroup
+          ? { toolGroup: override?.toolGroup || serverToolGroup }
+          : {}),
+        ...(override?.taintedOutput !== undefined
+          ? { taintedOutput: override.taintedOutput }
+          : {}),
         tier: override?.tier !== undefined ? override.tier : tier,
         timeoutMs: override?.timeoutMs ?? 30000,
       };
@@ -118,6 +130,17 @@ export class McpRegistryBridge {
 
   public getAllDescriptors(): ToolDescriptor[] {
     return Array.from(this.toolsByFullName.values()).map((e) => e.descriptor);
+  }
+
+  public getDescriptorsByGroup(groupPattern: string): ToolDescriptor[] {
+    const prefix = groupPattern.endsWith('.*')
+      ? groupPattern.slice(0, -1)
+      : groupPattern;
+    const isWildcard = groupPattern.endsWith('.*');
+    return this.getAllDescriptors().filter((d) => {
+      if (!d.toolGroup) return false;
+      return isWildcard ? d.toolGroup.startsWith(prefix) : d.toolGroup === groupPattern;
+    });
   }
 
   public getModelDescriptors(useAliasAsName = false): ToolDescriptor[] {

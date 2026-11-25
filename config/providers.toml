@@ -1,0 +1,27 @@
+# Provider Configuration
+[providers.ollama]
+base_url = "http://127.0.0.1:11434"
+keep_alive = "10m"
+
+[providers.mistral]
+base_url = "https://api.mistral.ai/v1"
+api_key_env = "MISTRAL_API_KEY"
+timeout_s = 120
+max_retries = 4
+rate_limit_rpm = 0
+enabled = true
+
+[providers.gemini]
+api_key_env = "GEMINI_API_KEY"
+requests_per_minute = 15
+max_retries = 3
+enabled = true
+
+[limits]
+max_cloud_tokens_per_session = 200000
+max_cloud_requests_per_minute = 30
+warn_at_percent = 80
+
+[prices]
+# User-maintained pricing table (USD per 1M tokens)
+# "mistral:mistral-small-latest" = { input_per_mtok = 0.0, output_per_mtok = 0.0 }

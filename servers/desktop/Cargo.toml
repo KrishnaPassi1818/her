@@ -1,0 +1,15 @@
+[package]
+name = "fam-desktop"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "MCP server for OS desktop control, app discovery/launch, windows, and system info"
+
+[dependencies]
+fam-platform = { path = "../../crates/fam-platform" }
+tokio = { version = "1.40", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+anyhow = "1.0"

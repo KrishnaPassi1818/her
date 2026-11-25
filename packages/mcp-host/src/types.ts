@@ -19,6 +19,7 @@ export interface McpServerConfig {
   headers?: Record<string, string>;
   autoStart?: boolean;
   enabled?: boolean;
+  toolGroup?: string;
   maxRestarts?: number;
   initialBackoffMs?: number;
 }

@@ -37,6 +37,7 @@ export class ModelScheduler {
   public isCloudModel(model: string): boolean {
     return (
       model.startsWith('gemini:') ||
+      model.startsWith('mistral:') ||
       model.startsWith('google:') ||
       model.startsWith('cloud:') ||
       model.startsWith('anthropic:') ||

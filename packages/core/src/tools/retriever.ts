@@ -64,6 +64,10 @@ export class ToolRetriever {
     this.stickyTools.clear();
   }
 
+  public getRecommendedTopK(providerKind: 'local' | 'cloud'): number {
+    return providerKind === 'cloud' ? Math.max(this.defaultTopK, 15) : this.defaultTopK;
+  }
+
   public getTool(nameOrAlias: string): ToolDescriptor | undefined {
     // Check by name
     if (this.registry.has(nameOrAlias)) {
@@ -82,6 +86,15 @@ export class ToolRetriever {
     return Array.from(this.registry.values());
   }
 
+  public getToolsByGroup(groupPattern: string): ToolDescriptor[] {
+    const isWildcard = groupPattern.endsWith('.*');
+    const prefix = isWildcard ? groupPattern.slice(0, -1) : groupPattern;
+    return this.getAllTools().filter((tool) => {
+      if (!tool.toolGroup) return false;
+      return isWildcard ? tool.toolGroup.startsWith(prefix) : tool.toolGroup === groupPattern;
+    });
+  }
+
   /**
    * Retrieves the most relevant tools for a given query and routing context.
    * Merges:
@@ -91,7 +104,7 @@ export class ToolRetriever {
    */
   public async retrieve(
     query: string,
-    routerContext?: Partial<FastPathDecision> | null,
+    routerContext?: (Partial<FastPathDecision> & { toolGroups?: string[] }) | null,
     topK = this.defaultTopK
   ): Promise<ToolDescriptor[]> {
     const allTools = Array.from(this.registry.values());
@@ -155,9 +168,17 @@ export class ToolRetriever {
         baseScore = queryTerms.length > 0 ? matches / queryTerms.length : 0;
       }
 
-      // Category boost
+      // Category / tool-group boost
       let catBoost = 0;
-      if (categories.has(tool.category)) {
+      const requestedGroups = routerContext?.toolGroups || [];
+      const matchesGroup =
+        Boolean(tool.toolGroup) &&
+        requestedGroups.some((g) =>
+          g.endsWith('.*')
+            ? tool.toolGroup!.startsWith(g.slice(0, -1))
+            : tool.toolGroup === g,
+        );
+      if (matchesGroup || categories.has(tool.category)) {
         catBoost = this.categoryBoost;
       } else if (
         (routerContext?.needs_code && (tool.category === 'code' || tool.category === 'fs' || tool.category === 'git')) ||

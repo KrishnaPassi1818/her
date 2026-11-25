@@ -1,0 +1,12 @@
+[package]
+name = "fam-platform"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Cross-platform OS control abstraction (Linux + Windows) for fam MCP servers"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"

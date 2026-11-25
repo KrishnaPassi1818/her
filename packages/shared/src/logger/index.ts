@@ -11,7 +11,8 @@ const SECRET_PATTERNS = [
   /AIza[0-9A-Za-z_-]{30,40}/g, // Google API key
   /sk-[a-zA-Z0-9]{32,64}/g,    // OpenAI key
   /ghp_[0-9a-zA-Z]{36}/g,     // GitHub token
-  /bearer\s+[a-zA-Z0-9_.-]{20,}/gi, // Bearer token
+  /bearer\s+[a-zA-Z0-9_.-]{16,}/gi, // Bearer token (incl. Mistral)
+  /(?:MISTRAL_API_KEY|GEMINI_API_KEY)\s*=\s*[^\s"']+/gi, // Env var assignments
 ];
 
 export function redactSecrets(text: string): string {

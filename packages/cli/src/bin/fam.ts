@@ -1,13 +1,32 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import path from 'node:path';
+
+if (fs.existsSync('.env')) {
+  try {
+    process.loadEnvFile('.env');
+  } catch {
+    // ignore malformed or unreadable .env
+  }
+}
 import { Command } from 'commander';
-import { VERSION } from '@fam/shared';
-import { loadConfig, Tracer, MemoryService, AgentLoop, PermissionGate, Router } from '@fam/core';
+import { VERSION, type ProviderId, type ProviderMode } from '@fam/shared';
+import {
+  loadConfig,
+  Tracer,
+  MemoryService,
+  AgentLoop,
+  PermissionGate,
+  Router,
+  isCloudProvider,
+  parseModelRef,
+  ProviderSwitchController,
+} from '@fam/core';
 import { McpHost } from '@fam/mcp-host';
 import { runDoctor, formatDoctorTable } from '../doctor/index.js';
 import { listServers, testServer, saveServerConfig, removeServerConfig } from '../mcp/index.js';
 import { loadAllTasks, EvalRunner, saveEvalReport, formatMarkdownReport } from '@fam/evals';
-import { createAdapter, launchRatatuiTui, runHeadlessBridge } from '../ui/index.js';
+import { createAdapter, buildProviderRegistry, launchRatatuiTui, runHeadlessBridge } from '../ui/index.js';
 
 const program = new Command();
 
@@ -15,6 +34,30 @@ program
   .name('fam')
   .description('fam: local-first CLI AI agent harness')
   .version(VERSION);
+
+program
+  .command('panic')
+  .description('Engage or clear the global kill switch (pause_all) to halt tool execution')
+  .option('--resume', 'Clear the panic lock and allow tool execution to resume')
+  .option('--reason <text>', 'Optional reason recorded in the panic lock')
+  .action((options: { resume?: boolean; reason?: string }) => {
+    const lockPath = PermissionGate.defaultPanicLockPath();
+    if (options.resume) {
+      if (fs.existsSync(lockPath)) {
+        fs.unlinkSync(lockPath);
+      }
+      process.stdout.write(`Panic lock cleared (${lockPath}). Tool execution may resume.\n`);
+      return;
+    }
+
+    fs.mkdirSync(path.dirname(lockPath), { recursive: true });
+    const payload = JSON.stringify({
+      pausedAt: new Date().toISOString(),
+      reason: options.reason || 'Triggered via fam panic',
+    });
+    fs.writeFileSync(lockPath, payload, 'utf-8');
+    process.stdout.write(`PANIC: Global pause_all engaged (${lockPath}). Run 'fam panic --resume' to clear.\n`);
+  });
 
 program
   .command('doctor')
@@ -99,18 +142,25 @@ program
   .description('Run evaluation suite against models and score performance')
   .option('--suite <name>', 'Suite filter (e.g. smoke)', 'smoke')
   .option('--task <id>', 'Run a specific task ID')
-  .option('--model <model>', 'Model to evaluate (e.g. qwen3.5:4b)')
+  .option('--provider <provider>', 'Provider mode (local | mistral)')
+  .option('--model <model>', 'Model to evaluate (e.g. qwen3.5:4b or mistral:mistral-small-latest)')
   .option('--json', 'Output raw JSON report')
   .action(async (options: {
     suite?: string;
     task?: string;
+    provider?: string;
     model?: string;
     json?: boolean;
   }) => {
     try {
       const config = loadConfig();
+      const providerDefaultModel =
+        options.provider === 'mistral'
+          ? config.routing.mistral?.assistant || 'mistral:mistral-small-latest'
+          : undefined;
       const modelId =
         options.model ||
+        providerDefaultModel ||
         (program.opts()['model'] as string | undefined) ||
         config.general.defaultModel ||
         'qwen3.5:4b';
@@ -318,17 +368,100 @@ memoryCmd
     }
   });
 
+const providersCmd = program.command('providers').description('Manage and test model providers');
+
+providersCmd
+  .command('list')
+  .description('List registered providers, key status, and reachability')
+  .option('--json', 'Output JSON')
+  .action(async (options: { json?: boolean }) => {
+    const config = loadConfig();
+    const registry = buildProviderRegistry(config);
+    const results = await Promise.all(
+      registry.list().map(async (p) => {
+        const health = await p.health().catch((err) => ({
+          ok: false,
+          provider: p.id,
+          reachable: false,
+          error: err instanceof Error ? err.message : String(err),
+        }));
+        return {
+          id: p.id,
+          kind: p.kind,
+          ...health,
+        };
+      }),
+    );
+
+    if (options.json) {
+      console.log(JSON.stringify(results, null, 2));
+      return;
+    }
+
+    for (const r of results) {
+      const badge = r.kind === 'local' ? '⌂' : '☁';
+      const status = r.ok ? 'OK' : `FAIL (${r.error || 'unreachable'})`;
+      const modelsCount =
+        'modelsAvailable' in r && r.modelsAvailable ? ` · ${r.modelsAvailable.length} models` : '';
+      console.log(`${badge} ${r.id.padEnd(8)} [${r.kind}] ${status}${modelsCount}`);
+    }
+  });
+
+providersCmd
+  .command('test')
+  .description('Run connectivity, model list, and 1-token chat smoke test against a provider')
+  .argument('<provider>', 'Provider id (ollama | gemini | mistral)')
+  .option('--model <model>', 'Specific model to test')
+  .action(async (providerArg: string, options: { model?: string }) => {
+    const config = loadConfig();
+    const registry = buildProviderRegistry(config);
+    const id = providerArg as ProviderId;
+    const provider = registry.get(id);
+    if (!provider) {
+      process.stderr.write(`Unknown provider '${providerArg}'. Expected: ollama, gemini, mistral.\n`);
+      process.exit(1);
+    }
+
+    const health = await provider.health(options.model);
+    console.log(`Health [${id}]: ok=${health.ok} reachable=${health.reachable}${health.error ? ` error=${health.error}` : ''}`);
+    if (!health.ok) {
+      process.exit(1);
+    }
+
+    const targetModel =
+      options.model ||
+      (id === 'mistral'
+        ? config.routing.mistral?.assistant || 'mistral-small-latest'
+        : id === 'gemini'
+          ? 'gemini-2.5-flash'
+          : config.general.defaultModel.replace(/^ollama:/, ''));
+
+    const cleanModel = targetModel.replace(/^(ollama|gemini|mistral):/, '');
+    process.stdout.write(`Testing 1-token chat on ${id}:${cleanModel}... `);
+    let out = '';
+    for await (const chunk of provider.chat({
+      model: cleanModel,
+      messages: [{ role: 'user', content: 'Reply with OK.' }],
+      maxTokens: 8,
+    })) {
+      out += chunk.delta;
+    }
+    console.log(`passed (${JSON.stringify(out.trim())})`);
+  });
+
 program
   .argument('[prompt]', 'One-shot prompt to execute')
-  .option('--model <model>', 'Force a specific model (e.g. qwen3.5:4b)')
+  .option('--provider <mode>', 'Provider routing mode (local, mistral, auto)')
+  .option('--model <model>', 'Force a specific model (e.g. qwen3.5:4b or mistral:mistral-small-latest)')
   .option('--role <role>', 'Role selection (assistant, coder, router)', 'assistant')
   .option('--system <system>', 'Replace role layer with custom system prompt')
   .option('--append-system <text>', 'Append custom instructions to the prompt')
   .option('--system-file <path>', 'Read system prompt override from file')
-  .option('--local-only', 'Never use Gemini API or external network models', false)
+  .option('--local-only', 'Never use cloud providers (Gemini, Mistral) or external network models', false)
   .option('-y, --yes', 'Automatically approve all tool execution permissions', false)
   .option('--headless', 'Run fam in headless IPC bridge mode for TUI', false)
   .action(async (promptArg: string | undefined, options: {
+    provider?: ProviderMode;
     model?: string;
     role?: 'assistant' | 'coder' | 'router';
     system?: string;
@@ -340,6 +473,9 @@ program
   }) => {
     try {
       const config = loadConfig();
+      if (options.provider) {
+        config.routing.mode = options.localOnly ? 'local' : options.provider;
+      }
 
       let systemOverride = options.system;
       if (options.systemFile) {
@@ -366,26 +502,30 @@ program
         let modelId = options.model;
         let role = options.role;
 
-        // Dynamic routing when model or role not explicitly set
-        if (!modelId || !role || role === 'assistant') {
-          try {
-            const router = new Router();
-            const decision = await router.route(promptArg!, options.model);
-            if ((!role || role === 'assistant') && decision.intent === 'coding') {
-              role = 'coder';
-            }
-            if (!modelId && decision.modelChain.length > 0) {
-              let candidate = decision.modelChain[0];
-              if (options.localOnly && candidate && candidate.startsWith('gemini:')) {
-                const local = decision.modelChain.find((m) => !m.startsWith('gemini:'));
-                if (local) candidate = local;
+        if (!modelId) {
+          const switchCtrl = new ProviderSwitchController(config, Boolean(options.localOnly));
+          if (config.routing.mode === 'mistral' && !options.localOnly) {
+            modelId = switchCtrl.resolveModelForRole(role === 'coder' ? 'coder' : 'assistant');
+          } else {
+            try {
+              const router = new Router();
+              const decision = await router.route(promptArg!, options.model);
+              if ((!role || role === 'assistant') && decision.intent === 'coding') {
+                role = 'coder';
               }
-              if (candidate) {
-                modelId = candidate.replace(/^ollama:/, '');
+              if (decision.modelChain.length > 0) {
+                let candidate = decision.modelChain[0];
+                if (options.localOnly && candidate && isCloudProvider(parseModelRef(candidate).provider)) {
+                  const local = decision.modelChain.find((m) => !isCloudProvider(parseModelRef(m).provider));
+                  if (local) candidate = local;
+                }
+                if (candidate) {
+                  modelId = candidate;
+                }
               }
+            } catch {
+              // graceful fallback
             }
-          } catch {
-            // graceful fallback
           }
         }
 

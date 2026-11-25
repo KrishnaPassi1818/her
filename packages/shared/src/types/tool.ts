@@ -25,6 +25,8 @@ export const ToolDescriptorSchema = z.object({
   inputSchema: z.record(z.unknown()), // JSON schema
   annotations: ToolAnnotationsSchema.default({}),
   category: z.string().default('general'),
+  toolGroup: z.string().optional(),
+  taintedOutput: z.boolean().optional(),
   tier: ToolTierSchema.default(0),
   timeoutMs: z.number().default(30000),
   embedding: z.array(z.number()).optional(),

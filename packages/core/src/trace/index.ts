@@ -35,6 +35,7 @@ export interface TraceStats {
   totalTokens: number;
   steps: number;
   modelsUsed: string[];
+  providerBreakdown: Record<string, { calls: number; tokens: number }>;
   toolCallsCount: number;
   toolsUsed: Record<string, number>;
   errorsCount: number;
@@ -150,6 +151,7 @@ export class Tracer {
     let toolCallsCount = 0;
     let maxStep = 0;
     const models = new Set<string>();
+    const providerBreakdown: Record<string, { calls: number; tokens: number }> = {};
     const toolsUsed: Record<string, number> = {};
 
     let startMs = 0;
@@ -167,7 +169,15 @@ export class Tracer {
         totalTokens = Math.max(totalTokens, ev.data['totalTokens']);
       }
       if (ev.type === 'model_call' && typeof ev.data['modelId'] === 'string') {
-        models.add(ev.data['modelId']);
+        const modelId = ev.data['modelId'];
+        models.add(modelId);
+        const provider = modelId.includes(':') ? modelId.split(':')[0]! : 'ollama';
+        const entry = providerBreakdown[provider] ?? { calls: 0, tokens: 0 };
+        entry.calls += 1;
+        if (typeof ev.data['totalTokens'] === 'number') {
+          entry.tokens += ev.data['totalTokens'];
+        }
+        providerBreakdown[provider] = entry;
       }
       if (ev.type === 'tool_call' && typeof ev.data['name'] === 'string') {
         toolCallsCount++;
@@ -188,6 +198,7 @@ export class Tracer {
       totalTokens,
       steps: maxStep,
       modelsUsed: Array.from(models),
+      providerBreakdown,
       toolCallsCount,
       toolsUsed,
       errorsCount,

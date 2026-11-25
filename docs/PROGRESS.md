@@ -1,5 +1,60 @@
 # Development Progress Log
 
+## 2026-11-25 antigravity plan-mistral Phases 0-7: Mistral API Provider & Local/Cloud Switching (status: partial — T01 live key curl pending MISTRAL_API_KEY)
+- **What changed**:
+  - **Phase 0**: Mapped real codebase paths into `docs/mistral-notes.md` and authored **ADR-008** ("Provider Abstraction and Cloud Switching") in `docs/DECISIONS.md`. (Live `curl` verification T01 deferred because `MISTRAL_API_KEY` is unset in this environment.)
+  - **Phase 1**: Added `packages/shared/src/types/provider.ts` (`ProviderId`, `ProviderKind`, `ModelRef`, `ModelCapabilities`, `ModelInfo`, `HealthStatus`, `ProviderError`), `ModelRef` parser (`parseModelRef` first-colon split, bare names -> `ollama`), `ProviderAdapter` + `ProviderModelAdapter`, `ProviderRegistry`, `capabilities.ts`, and refactored `OllamaProviderAdapter` and `GeminiProviderAdapter` behind `ProviderAdapter`.
+  - **Phase 2**: Implemented `MistralClient` (fetch + SSE streaming, `AbortSignal`, exponential backoff + jitter + `Retry-After`, no retry on 401/403/400), `mistralMapper` (canonical <-> Mistral messages, `tool_call_id` normalization, orphan tool-message normalization, JSON argument repair, `validateMistralTools` collision/name checks, `MistralStreamAssembler`), `mistralErrors`, `MistralProviderAdapter`, and local HTTP+SSE mock server `packages/core/src/__tests__/mocks/mock-mistral-server.ts`.
+  - **Phase 3**: Added `config/providers.toml`, extended `FamConfigSchema` + `loadConfig()` for `providers`, `limits`, `prices`, `routing.mode`/`local`/`mistral`/`auto`; added `ProviderSwitchController` (turn-boundary switching, per-role overrides, auto-mode escalation, §3.5 fallback policy); updated `packages/cli/src/ui/adapter-factory.ts` and `packages/cli/src/bin/fam.ts` (`--provider`, `--local-only` blocking all cloud providers, `fam providers list|test`).
+  - **Phase 4**: Added `getBudgetFromCapabilities()` & `getContextProfile()` (`small`/`large`) in `packages/core/src/context/budget.ts`, `ContextManager.prepareForModelSwitch()` in `manager.ts`, `ToolRetriever.getRecommendedTopK()`, `mistral:` cloud bypass in `ModelScheduler.isCloudModel()`, and `memory_meta` (`embedding_model = 'nomic-embed-text'`) + `assertEmbeddingModel()` in `packages/core/src/memory/db.ts`.
+  - **Phase 5**: Added final-payload `PrivacyGate` scan in `MistralProviderAdapter`, `MISTRAL_API_KEY` / `Bearer` redaction in `packages/shared/src/logger/index.ts`, `CloudBudgetTracker` (token cap, RPM cap, 80% warning, cost estimation), and `resolveApiKey()` with optional Linux `secret-tool` fallback.
+  - **Phase 6**: Added `/provider`, updated `/model` and `/models` with `⌂`/`☁` badges and cloud notice in `packages/cli/src/ui/session.ts`, added `Mistral API Key` check to `fam doctor`, added `providerBreakdown` to `Tracer.computeStats()`, and added `--provider` to `fam eval`.
+  - **Phase 7**: Authored `docs/providers.md` and `docs/privacy.md`.
+- **Tests run + results**:
+  - `pnpm build` & `pnpm typecheck`: Clean exit (0 errors across all 8 workspace packages).
+  - `pnpm test`: **76 passed (76 files)**, **394 passed | 2 skipped (396 tests)**, including 34 new provider tests (`providers-phase1.test.ts` 9, `mistral-adapter.test.ts` 10, `providers-phase3.test.ts` 6, `providers-phase4.test.ts` 5, `providers-phase5.test.ts` 4).
+  - `cargo test --workspace`: **41 passed; 0 failed** (`fam-fs`: 11, `fam-platform`: 4, `fam-sandbox`: 7, `fam-tui`: 19).
+  - `node packages/cli/dist/bin/fam.js providers list`: `ollama [local] OK · 7 models`, `gemini [cloud] FAIL (GEMINI_API_KEY is not set)`, `mistral [cloud] FAIL (MISTRAL_API_KEY is not set)`.
+  - `node packages/cli/dist/bin/fam.js doctor`: Verdict: All required dependencies are satisfied (`Mistral API Key` WARN when unset).
+
+## 2026-11-25 antigravity plan-tools Phase 1: desktop read-only + launch (status: done)
+- **What changed**:
+  - Implemented Phase 1 methods in `crates/fam-platform`:
+    - `LinuxBackend` (`crates/fam-platform/src/linux.rs`): `.desktop` app discovery across system and user directories, argv-only `launch()`, `open_url()` (`http://`/`https://` only), `hyprctl`/`wmctrl` `list_windows()`, `focus()`/`close()`, and `/proc` + `df` `system_info()`.
+    - `WindowsBackend` (`crates/fam-platform/src/windows.rs`): Start Menu `.lnk`/`.exe` discovery, argv-only `launch()`, `open_url()`, PowerShell `list_windows()`, `taskkill` `close()`, and `system_info()`.
+    - `MockBackend` (`crates/fam-platform/src/mock.rs`) updated with `open_url` and `system_info`.
+  - Created Rust MCP server `servers/desktop` (`fam-desktop`, added to `Cargo.toml`):
+    - `apps_list`, `apps_search`, `app_open` (enforcing `allowed` in `~/.fam/apps.toml` and argv-only launch), `open_url`, `windows_list`, and `system_info`.
+    - Auto-generated `~/.fam/apps.toml` registry sync (`servers/desktop/src/registry.rs`) preserving user `allowed` and `adapter` edits.
+  - Registered `[servers.desktop]` in `config/servers.toml` (`toolGroup = "desktop.apps"`) and added tier overrides in `config/policy.toml`.
+  - Added stdio MCP integration test in `packages/mcp-host/src/__tests__/desktop-server.test.ts`.
+- **Tests run + results**:
+  - `cargo fmt -p fam-platform -p fam-desktop -- --check`: clean.
+  - `cargo clippy -p fam-platform -p fam-desktop -- -D warnings`: 0 errors, 0 warnings.
+  - `cargo test -p fam-platform -p fam-desktop`: **7 passed; 0 failed** (`fam-platform`: 4, `fam-desktop`: 3).
+  - `cargo build -p fam-desktop`: compiled `target/debug/fam-desktop`.
+  - `npx eslint packages/mcp-host/src/__tests__/desktop-server.test.ts` & `pnpm typecheck`: 0 errors.
+  - `pnpm --filter @fam/mcp-host test`: **7 passed (7 files), 21 passed (21 tests)**, including live stdio integration against `target/debug/fam-desktop`.
+
+## 2026-11-25 antigravity plan-tools Phase 0: Foundations (status: done)
+- **What changed**:
+  - Saved `docs/plan-tools.md` with confirmed assumptions (A1: Linux + Windows via `PlatformBackend`; A2: keep ANARC `@fam/browser` and skip Playwright browser phases; A3: admin commands never auto-approved; A4: verified real class/file names in `packages/core` and `packages/mcp-host`).
+  - Added **ADR-006** in `docs/DECISIONS.md` for backward-compatible `packages/shared` additions (`toolGroup`, `taintedOutput`).
+  - Added optional `toolGroup` and `taintedOutput` fields to `ToolDescriptorSchema` (`packages/shared/src/types/tool.ts`) and `toolGroup` to `ServerConfigSchema` (`packages/shared/src/types/config.ts`).
+  - Propagated `toolGroup` and `taintedOutput` in `McpRegistryBridge` (`packages/mcp-host/src/registry.ts`) and `McpHost` (`packages/mcp-host/src/host.ts`), plus `getDescriptorsByGroup()`.
+  - Added `toolGroups` boosting and `getToolsByGroup()` in `ToolRetriever` (`packages/core/src/tools/retriever.ts`).
+  - Added taint state (`setTainted`, `isTainted`, `getTaintReason`), `admin.*`/`admin_*` no-auto-approve enforcement, and `pause_all` + panic lock file checks to `PermissionGate` (`packages/core/src/tools/permission.ts`).
+  - Created `crates/fam-platform` (`PlatformBackend` trait, `LinuxBackend`, `WindowsBackend`, `MockBackend`, `CommandSpec` validation) and added it to `Cargo.toml`.
+  - Added `fam panic` (`--resume`, `--reason`) CLI command in `packages/cli/src/bin/fam.ts`.
+  - Added unit tests in `packages/core/src/__tests__/phase0-tools-foundations.test.ts` and `packages/mcp-host/src/__tests__/tool-group.test.ts`.
+- **Tests run + results**:
+  - `pnpm build`: Clean build across all 8 workspace packages (`shared`, `mcp-host`, `core`, `office`, `web`, `browser`, `evals`, `cli`).
+  - Scoped `npx eslint` on all 10 modified/added TS files: 0 errors, 0 warnings. (Full-repo `pnpm lint` has 12 pre-existing errors in untouched files: `anarc-regression.test.ts`, `planner.ts`, `privilege-broker.ts`, `runner.ts`.)
+  - `pnpm typecheck`: Clean exit, 0 errors (`tsc -b`).
+  - `pnpm test`: **70 passed (70 files)**, **359 passed | 2 skipped (361 tests)**.
+  - `cargo fmt -p fam-platform -- --check`, `cargo clippy -p fam-platform -- -D warnings`, `cargo test -p fam-platform`: **4 passed; 0 failed**.
+  - `fam panic` / `fam panic --resume` smoke test: engaged and cleared `panic.lock` cleanly.
+
 ## 2026-11-25 lead-architect FAM Autonomous Agent Evolution V3 (status: done)
 - **What changed**:
   - Successfully executed FAM Autonomous Agent Evolution V3 across Git isolation, large-scale multi-domain benchmarking, architectural optimization, holdout evaluation, and release engineering:
