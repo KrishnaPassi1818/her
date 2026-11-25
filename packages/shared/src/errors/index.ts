@@ -2,13 +2,22 @@ export abstract class FamError extends Error {
   public readonly code: string;
   public readonly details?: unknown;
   public readonly timestamp: number;
+  public readonly retryable: boolean;
+  public readonly userMessage: string;
 
-  constructor(message: string, code: string, details?: unknown) {
-    super(message);
+  constructor(
+    message: string,
+    code: string,
+    details?: unknown,
+    options?: { retryable?: boolean; userMessage?: string; cause?: unknown },
+  ) {
+    super(message, options?.cause !== undefined ? { cause: options.cause } : undefined);
     this.name = this.constructor.name;
     this.code = code;
     this.details = details;
     this.timestamp = Date.now();
+    this.retryable = options?.retryable ?? false;
+    this.userMessage = options?.userMessage ?? message;
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }

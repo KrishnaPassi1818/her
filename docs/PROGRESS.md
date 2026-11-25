@@ -1,5 +1,18 @@
 # Development Progress Log
 
+## 2026-11-25 antigravity plan-parity-selfimprove Phase 1: Refactor & Optimization (status: done)
+- **What changed**:
+  - **T-P1-01 & T-P1-03 (Boundaries & Error Taxonomy)**: Enforced package layering in `eslint.config.js` (`no-restricted-imports` for `shared`, `mcp-host`, `core`), enabled `no-empty` banning empty `catch` blocks, verified `madge --circular` = **0 cycles** across 337 TS files, and added `retryable`, `userMessage`, and `cause` to `FamError` (`packages/shared/src/errors/index.ts`).
+  - **T-P1-05 & T-P1-06 (Decomposition)**: Extracted `BUILTIN_TOOLS` & `BUILTIN_TOOL_HANDLERS` into `packages/core/src/loop/builtins.ts`; extracted CLI subcommands into `packages/cli/src/commands/{mcp,memory,providers,config}.ts`, reducing `packages/cli/src/bin/fam.ts` from 640 to 395 lines.
+  - **T-P1-08 (Layered Config)**: Added project-level `.fam/*.toml` override layering (`defaults -> ~/.fam -> ./.fam -> env`), line-numbered TOML parse error reporting in `packages/core/src/config/index.ts`, and `fam config show --effective`.
+  - **T-P1-09..11 (Performance & Memory)**: Added bounded `LruCache<K, V>` in `packages/shared/src/utils/lru-cache.ts` and enabled SQLite `PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;` in `packages/core/src/memory/db.ts`.
+  - **T-P1-12 (Rust Hardening)**: Added NDJSON IPC malformed-input fuzz test `test_ipc_ndjson_fuzz_never_panics` in `crates/fam-tui/tests/protocol_bridge_tests.rs`.
+  - **Tests added**: `packages/core/src/__tests__/p1-refactor.test.ts` (4 tests), `packages/shared/src/__tests__/lru-cache.test.ts` (2 tests).
+- **Tests run + results**:
+  - `pnpm run ci`: **0 lint errors**, **0 typecheck errors**, **all Vitest suites passed**, `cargo check` clean.
+  - `cargo test --workspace`: **42 passed; 0 failed**; `cargo clippy --workspace -- -D warnings` & `cargo fmt --all -- --check`: clean.
+  - `scripts/profile.ts`: `coldStartMs: 252.66 ms`, `perTurnOverheadMs p50: 0.19 ms`, `famFsIpcInitMs: 8.56 ms`, `rssMb: 110.5 MB`.
+
 ## 2026-11-25 antigravity plan-parity-selfimprove Phase 0: Audit, Safety Net, Baseline & Qwen Bake-Off (status: done)
 - **What changed**:
   - **T-P0-01 (`docs/AUDIT.md`)**: Audited real workspace layout, LOC per module, 0 circular dependencies (`madge --circular` across 333 TS files), `cargo tree`, 18 files > 400 LOC, TODO inventory, and GPU/Ollama environment.
