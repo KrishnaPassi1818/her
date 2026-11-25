@@ -1,5 +1,11 @@
 # Development Progress Log
 
+## 2026-11-25 antigravity plan-parity-selfimprove Phases 8-9: Docs, Wayland Smoke Checklist & Final Audit (status: done)
+- **What changed**:
+  - **Phase 8 (`docs/wayland-smoke.md`)**: Authored manual Hyprland/Wayland smoke checklist separating X11/Xvfb eval metrics from Wayland host checks (D9).
+  - **Phase 9 (`docs/tools.md`, `docs/evals.md`, `docs/headless.md`)**: Documented all MCP servers/tools, the 72-task eval suite & `--local-only` enforcement, and headless `fam -p` usage.
+  - **Final Audit**: Verified zero secrets in tracked files, H1 local-only guard active, `pnpm prompts:check` clean, `pnpm run ci` green, and `cargo test --workspace` green.
+
 ## 2026-11-25 antigravity plan-parity-selfimprove Phase 7: Outer Self-Improvement Loop (`fam improve`) (status: done)
 - **What changed**:
   - **`@fam/improve` (`packages/improve/`)**: Implemented deterministic failure taxonomy classifier (`classifyFailure()`, `findFirstDivergence()`), mutable/immutable surface guard (`checkCandidateSurface()` + `.fam/immutable.txt`), paired bootstrap 80% CI & 7-point acceptance engine (`bootstrapPairedDiffCI()`, `evaluateAcceptance()`, `formatImprovementReport()`), and dry-run orchestrator + Goodhart anomaly detector (`runImproveDryRun()`, `detectGoodhartAnomaly()`).
