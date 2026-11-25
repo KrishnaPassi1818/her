@@ -13,6 +13,21 @@ export class ModelScheduler {
   private swapCount = 0;
   private mutexQueue: Array<() => void> = [];
   private locked = false;
+  private readonly numCtxByModel = new Map<string, number>();
+
+  public getEffectiveNumCtx(model: string, defaultCtx = 8192): number {
+    const clean = model.replace(/^ollama:/, '');
+    return this.numCtxByModel.get(clean) ?? defaultCtx;
+  }
+
+  public stepDownNumCtx(model: string, currentCtx = 8192): number {
+    const clean = model.replace(/^ollama:/, '');
+    const current = this.numCtxByModel.get(clean) ?? currentCtx;
+    const ladder = [8192, 6144, 4096, 2048];
+    const next = ladder.find((v) => v < current) ?? 2048;
+    this.numCtxByModel.set(clean, next);
+    return next;
+  }
 
   constructor(options: ModelSchedulerOptions = {}) {
     this.ollamaBaseUrl = options.ollamaBaseUrl || process.env['OLLAMA_BASE_URL'] || 'http://127.0.0.1:11434';
@@ -115,8 +130,8 @@ export class ModelScheduler {
    * - If a different GPU model is requested, unloads the old GPU model first and increments swap count.
    */
   public async withModel<T>(model: string, fn: () => Promise<T>): Promise<T> {
-    // Cloud models bypass the local lock
-    if (this.isCloudModel(model)) {
+    // Cloud models and CPU-resident models bypass the GPU VRAM mutex
+    if (this.isCloudModel(model) || this.isCpuModel(model)) {
       return fn();
     }
 

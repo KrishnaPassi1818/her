@@ -41,12 +41,12 @@ export const DEFAULT_BUDGETS: Record<string, ModelBudgetAllocation> = {
     reserve: 1000,
   },
   '4b': {
-    numCtx: 4096,
-    system: 400,
-    tools: 1800,
-    memory: 400,
-    history: 996,
-    reserve: 500,
+    numCtx: 8192,
+    system: 500,
+    tools: 2000,
+    memory: 500,
+    history: 4192,
+    reserve: 1000,
   },
   '8b': {
     numCtx: 8192,
