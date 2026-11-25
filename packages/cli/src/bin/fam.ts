@@ -32,6 +32,7 @@ import { registerMcpCommands } from '../commands/mcp.js';
 import { registerMemoryCommands } from '../commands/memory.js';
 import { registerProviderCommands } from '../commands/providers.js';
 import { registerConfigCommands } from '../commands/config.js';
+import { registerImproveCommands } from '../commands/improve.js';
 
 const program = new Command();
 
@@ -212,6 +213,7 @@ registerMcpCommands(program);
 registerMemoryCommands(program);
 registerProviderCommands(program);
 registerConfigCommands(program);
+registerImproveCommands(program);
 
 program
   .argument('[prompt]', 'One-shot prompt to execute')

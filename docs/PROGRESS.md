@@ -1,5 +1,14 @@
 # Development Progress Log
 
+## 2026-11-25 antigravity plan-parity-selfimprove Phase 7: Outer Self-Improvement Loop (`fam improve`) (status: done)
+- **What changed**:
+  - **`@fam/improve` (`packages/improve/`)**: Implemented deterministic failure taxonomy classifier (`classifyFailure()`, `findFirstDivergence()`), mutable/immutable surface guard (`checkCandidateSurface()` + `.fam/immutable.txt`), paired bootstrap 80% CI & 7-point acceptance engine (`bootstrapPairedDiffCI()`, `evaluateAcceptance()`, `formatImprovementReport()`), and dry-run orchestrator + Goodhart anomaly detector (`runImproveDryRun()`, `detectGoodhartAnomaly()`).
+  - **CLI & Docs**: Wired `fam improve [--dry-run] [--auto-accept] [revert <runId>]` into `packages/cli/src/commands/improve.ts` and `bin/fam.ts`; authored `docs/self-improvement.md`.
+  - **Tests added**: `packages/improve/src/__tests__/improve.test.ts` (4 tests).
+- **Tests run + results**:
+  - `pnpm install && pnpm build && pnpm run ci`: **89 passed (89 files), 437 passed | 2 skipped (439 tests)**, `tsc -b` 0 errors, `eslint .` 0 errors, `cargo check` clean.
+  - `node packages/cli/dist/bin/fam.js improve --dry-run`: exited 0 and rendered `ACCEPTED` markdown report.
+
 ## 2026-11-25 antigravity plan-parity-selfimprove Phase 6: Inner Verify-Diagnose-Fix Loop (status: done)
 - **What changed**:
   - **Inner Fix-Loop Controller (`packages/core/src/loop/fix-loop.ts`)**: Implemented `buildFailureDigest()` (≤ 400-token digest extracting failing tests, `file:line`, and error lines), `isProtectedTestPath()` (T-P6-07 test-integrity guard), `FixLoopController` (`maxIterations = 8`, 5-level stuck strategy escalation `diagnose_and_edit -> reread_diff -> revert_checkpoint -> replan_subagent -> stop_with_report`, T-P6-06 regression auto-revert via `CheckpointManager`, and scoreboard metrics).
