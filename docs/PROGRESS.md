@@ -1,5 +1,15 @@
 # Development Progress Log
 
+## 2026-11-27 antigravity plan-rust-migration Phase 7: Frontends & CLI (status: done)
+- **What changed**:
+  - **R-P7-02 & R-P7-04 (`crates/fam-cli/`)**: Implemented the `fam` binary (`clap` CLI) with headless `-p/--print` (`--output-format text|json|stream-json`), `--model`, `--role`, `--local-only`, `--ollama-url`, `doctor [--json]`, `config show --effective`, `trace replay|stats`, `migrate --from <dir> --to <dir> [--dry-run]`, `panic [--resume]`, and `memory list|search`.
+  - **R-P7-03 (`crates/fam-session/src/lib.rs`)**: Added `SessionJournal` (append-only JSONL session log + crash recovery `load()`).
+  - **CLI E2E Tests (`crates/fam-cli/tests/cli_tests.rs`)**: Added subprocess tests for `fam doctor --json`, `fam config show --effective`, and `fam -p ... --output-format json` against `MockOllamaServer`.
+- **Tests run + results**:
+  - `CARGO_BUILD_JOBS=4 cargo xtask ci`: **90 workspace tests passed, 0 failed** (`cli_tests` 2, plus 88 from P0–P6), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `check-deps`, `check-languages` (`rust_share=22.6%`), and `gen-schemas --check` all passed.
+- **Open issues / next step**:
+  - Phase 7 gate (M1 daily-driver CLI) passed. Ready for **Phase 8 (`rust/P8-eval-improve`)**: `fam-eval`, `fam-improve`, and Rust `axum` fixture server.
+
 ## 2026-11-27 antigravity plan-rust-migration Phase 6: Agent Layer (status: done)
 - **What changed**:
   - **R-P6-01 (`crates/fam-agent/src/{lib,state}.rs`)**: Implemented explicit `AgentStateMachine` (`Idle -> Thinking -> ToolCall -> AwaitingApproval -> ToolExec -> Verify -> Done/Failed`), `assemble_system_prompt`, `AgentLoop::run_turn`, and `Session` (`send(SessionCommand)` / `next_event()`).

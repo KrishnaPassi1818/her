@@ -27,6 +27,7 @@ members = [
   "crates/fam-desktop",
   "crates/fam-admin",
   "crates/fam-agent",
+  "crates/fam-cli",
   "servers/fs",
   "servers/sandbox",
   "servers/desktop",

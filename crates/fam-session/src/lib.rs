@@ -101,6 +101,48 @@ impl CheckpointManager {
     }
 }
 
+/// Append-only session journal for crash recovery and `fam --resume` (`R-P7-03`).
+pub struct SessionJournal {
+    path: PathBuf,
+}
+
+impl SessionJournal {
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, SessionError> {
+        let p = path.as_ref().to_path_buf();
+        if let Some(parent) = p.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        Ok(Self { path: p })
+    }
+
+    pub fn append(&self, msg: &fam_types::Message) -> Result<(), SessionError> {
+        use std::io::Write;
+        let line = serde_json::to_string(msg).map_err(std::io::Error::other)?;
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)?;
+        writeln!(f, "{line}")?;
+        Ok(())
+    }
+
+    pub fn load(&self) -> Result<Vec<fam_types::Message>, SessionError> {
+        use std::io::{BufRead, BufReader};
+        if !self.path.is_file() {
+            return Ok(Vec::new());
+        }
+        let file = std::fs::File::open(&self.path)?;
+        let mut out = Vec::new();
+        for line in BufReader::new(file).lines() {
+            let line = line?;
+            if let Ok(msg) = serde_json::from_str::<fam_types::Message>(line.trim()) {
+                out.push(msg);
+            }
+        }
+        Ok(out)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

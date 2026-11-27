@@ -714,6 +714,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "fam-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "fam-agent",
+ "fam-config",
+ "fam-memory",
+ "fam-provider",
+ "fam-sandbox-core",
+ "fam-session",
+ "fam-testkit",
+ "fam-tools",
+ "fam-trace",
+ "fam-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "fam-config"
 version = "0.1.0"
 dependencies = [
