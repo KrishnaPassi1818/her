@@ -736,6 +736,7 @@ dependencies = [
  "fam-memory",
  "fam-policy",
  "fam-provider",
+ "fam-sandbox-core",
  "fam-session",
  "fam-testkit",
  "fam-tools",

@@ -1,5 +1,15 @@
 # Development Progress Log
 
+## 2026-11-27 antigravity plan-rust-migration Phase 9: Performance, Memory & Robustness Hardening (status: done)
+- **What changed**:
+  - **R-P9-01 & R-P9-02 (`docs/perf.md`)**: Built stripped release binary `target/release/fam` (`8.8 MB`, `1m 43s` clean build) and measured cold start (`1.81 ms p50` vs TS `262.95 ms`) and idle RSS (`14.20 MB` vs TS `128.8 MB`).
+  - **R-P9-03..R-P9-07 (`crates/fam-agent/tests/hardening_tests.rs`)**: Added fuzz-smoke parser tests (malformed JSON/TOML/`SafePath`), chaos tests (pre-cancelled token + unreachable Ollama), and 1,000-iteration repair soak test.
+  - **R-P9-08 (`docs/security-review.md`)**: Completed security review covering `#![forbid(unsafe_code)]`, `cap-std` VFS confinement, `PermissionGate`, `PrivacyGate`/`SecretValue`, `fam-admin` hash-chained audit, and default-off `cloud-providers`.
+- **Tests run + results**:
+  - `CARGO_BUILD_JOBS=4 cargo xtask ci`: **96 workspace tests passed, 0 failed** (3 new hardening tests + 93 from P0–P8), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `check-deps`, `check-languages` (`rust_share=23.4%`), and `gen-schemas --check` all passed.
+- **Open issues / next step**:
+  - Phase 9 gate passed. Ready for **Phase 10 (`rust/P10-cutover`)**: delete TS/JS/Python product code (keeping exempt fixtures), enforce strict `cargo xtask check-languages --strict`, update README/MIGRATING docs, and sign off.
+
 ## 2026-11-27 antigravity plan-rust-migration Phase 8: Eval & Self-Improvement (status: done)
 - **What changed**:
   - **R-P8-01 & R-P8-02 (`crates/fam-eval/`)**: Implemented 72-task `evals/splits.json` + `evals/tasks/*/task.json` loader, SHA-256 protected-file integrity verifier (`verify_protected_hashes`), and deterministic `axum` fixture web server (`build_fixture_router` with `/fx-api-table/data`, `/fx-admin`, `/logs`, `/reset`).
