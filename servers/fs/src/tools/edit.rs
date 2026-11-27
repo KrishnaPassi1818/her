@@ -671,7 +671,7 @@ pub fn execute_apply_edit(conf: &Confinement, args: ApplyEditArgs) -> ToolCallRe
     let original = match fs::read_to_string(&resolved) {
         Ok(s) => s,
         Err(e) => {
-            return ToolCallResult::error(format!("Failed to read file '{}': {e}", args.path))
+            return ToolCallResult::error(format!("Failed to read file '{}': {e}", args.path));
         }
     };
 
@@ -946,7 +946,7 @@ pub fn execute_move(conf: &Confinement, args: MoveArgs) -> ToolCallResult {
         _ => {
             return ToolCallResult::error(
                 "Must provide 'source' (or 'from') and 'destination' (or 'to')",
-            )
+            );
         }
     };
 

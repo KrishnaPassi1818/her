@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "TaintLevel": {
+      "description": "Taint classification for untrusted or privacy-sensitive tool outputs.",
+      "enum": [
+        "normal",
+        "local_only"
+      ],
+      "type": "string"
+    }
+  },
+  "description": "Result returned to the model after executing a tool call.",
+  "properties": {
+    "callId": {
+      "type": "string"
+    },
+    "content": {
+      "type": "string"
+    },
+    "isError": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "normalized": {
+      "additionalProperties": true,
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "taint": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/TaintLevel"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "callId",
+    "content",
+    "name"
+  ],
+  "title": "ToolResult",
+  "type": "object"
+}

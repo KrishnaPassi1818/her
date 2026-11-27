@@ -1,7 +1,7 @@
 [package]
 name = "fam-platform"
 version.workspace = true
-edition.workspace = true
+edition = "2021"
 authors.workspace = true
 license.workspace = true
 description = "Cross-platform OS control abstraction (Linux + Windows) for fam MCP servers"

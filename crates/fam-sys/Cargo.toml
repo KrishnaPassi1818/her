@@ -1,0 +1,19 @@
+[package]
+name = "fam-sys"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Low-level FFI and syscall boundary for fam (the only crate permitted to contain unsafe)"
+
+[dependencies]
+thiserror.workspace = true
+
+[lints.rust]
+unsafe_code = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"

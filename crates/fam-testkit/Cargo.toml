@@ -1,0 +1,19 @@
+[package]
+name = "fam-testkit"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Mock provider, temp workspaces, golden helpers, and PTY/Ollama test harnesses"
+
+[dependencies]
+fam-types.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

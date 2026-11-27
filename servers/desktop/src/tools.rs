@@ -284,7 +284,7 @@ pub fn dispatch_tool_call(
             let entries = match sync_app_registry(backend, apps_toml_path) {
                 Ok(e) => e,
                 Err(e) => {
-                    return ToolCallResult::error(format!("app_open registry sync failed: {e}"))
+                    return ToolCallResult::error(format!("app_open registry sync failed: {e}"));
                 }
             };
 

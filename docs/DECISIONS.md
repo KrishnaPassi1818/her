@@ -141,6 +141,20 @@
 - **Consequences**:
   - Phase 0 (`rust/P0-audit-oracle`) establishes the complete inventory, contract schemas, golden transcripts, tool/data oracles, and TS baselines before Rust workspace construction begins in Phase 1.
 
+## ADR-011: Rust Workspace Layout, In-Process Tools (D2), Error Taxonomy, and Concurrency Model (`R-P1-10`)
+- **Date**: 2026-11-27
+- **Status**: Accepted
+- **Context**: Phase 1 (`rust/P1-foundation`) establishes the multi-crate Rust workspace (`fam-types`, `fam-config`, `fam-trace`, `fam-sys`, `fam-testkit`, `xtask`) and sets architectural invariants for Phases 2–10.
+- **Decision**:
+  1. **Workspace Layout & Dependency Edges**: `fam-types` is the leaf contract crate (`edition = "2024"`, `#![forbid(unsafe_code)]`, strict clippy lints denying `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`). `xtask check-deps` enforces allowed dependency edges.
+  2. **In-Process Tools (D2)**: Built-in domain tools implement `Tool` in-process behind a single execution pipeline (`parse -> validate -> repair -> policy -> checkpoint -> timeout/panic-isolated exec -> truncate/blobify -> trace`). Separate processes are reserved for isolation-critical executors (`fam-sandbox`, `fam-browser`, `fam-desktop`, `fam-admin`) and third-party MCP servers.
+  3. **Error Taxonomy**: Every library crate defines typed errors with `thiserror` and maps to `fam_types::FamError { code, retryable, user_message, detail }` at module/session boundaries. `anyhow` is restricted to binary entrypoints (`xtask`, `fam-cli`).
+  4. **Concurrency Model**: `tokio` multi-thread runtime with bounded `mpsc` channels for backpressure, `JoinSet` + `CancellationToken` for structured cancellation, and `panic = "unwind"` in release so panicking tool tasks are isolated without crashing the session.
+- **Consequences**:
+  - Zero panics in non-test code paths (enforced by workspace lints).
+  - Tool dispatch avoids JSON-RPC serialization overhead for in-process tools while preserving MCP compatibility for external extensions.
+
+
 
 
 

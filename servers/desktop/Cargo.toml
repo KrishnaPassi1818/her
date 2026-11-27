@@ -1,7 +1,7 @@
 [package]
 name = "fam-desktop"
 version.workspace = true
-edition.workspace = true
+edition = "2021"
 authors.workspace = true
 license.workspace = true
 description = "MCP server for OS desktop control, app discovery/launch, windows, and system info"

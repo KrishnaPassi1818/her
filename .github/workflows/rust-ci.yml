@@ -1,0 +1,55 @@
+name: Rust CI
+
+on:
+  push:
+    branches: ["main", "rust/**"]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux-full:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Install cargo tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest,cargo-deny,cargo-audit,cargo-machete,cargo-llvm-cov,cargo-geiger
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo nextest run --workspace
+      - run: cargo test --workspace --doc
+      - run: cargo xtask check-deps
+      - run: cargo xtask check-languages
+      - run: cargo xtask gen-schemas --check
+      - run: cargo deny check
+      - run: cargo audit
+      - run: cargo machete
+      - run: cargo llvm-cov --workspace --summary-only
+      - run: cargo geiger -p fam-types -p fam-config -p fam-trace -p fam-testkit -p fam-sys || true
+
+  miri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      - run: cargo +nightly miri test -p fam-sys
+
+  cross-platform-build-unit:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p fam-types -p fam-config -p fam-trace -p fam-testkit -p fam-sys

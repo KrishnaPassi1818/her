@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "ErrorCode": {
+      "description": "Machine-readable error category matching `packages/shared/src/errors/index.ts`.",
+      "enum": [
+        "MODEL_ERROR",
+        "TOOL_VALIDATION_ERROR",
+        "TOOL_EXEC_ERROR",
+        "PERMISSION_DENIED",
+        "PRIVACY_BLOCKED",
+        "BUDGET_EXCEEDED",
+        "LOOP_DETECTED",
+        "CONFIG_ERROR",
+        "IO_ERROR",
+        "CANCELLED"
+      ],
+      "type": "string"
+    }
+  },
+  "description": "Core error taxonomy for `fam` crates.",
+  "properties": {
+    "code": {
+      "$ref": "#/definitions/ErrorCode"
+    },
+    "detail": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "retryable": {
+      "type": "boolean"
+    },
+    "user_message": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "code",
+    "retryable",
+    "user_message"
+  ],
+  "title": "FamError",
+  "type": "object"
+}

@@ -133,7 +133,7 @@ pub fn execute_glob(conf: &Confinement, args: GlobArgs) -> ToolCallResult {
     let pattern = match Pattern::new(glob_pat) {
         Ok(pat) => pat,
         Err(e) => {
-            return ToolCallResult::error(format!("Invalid glob pattern '{}': {e}", args.pattern))
+            return ToolCallResult::error(format!("Invalid glob pattern '{}': {e}", args.pattern));
         }
     };
 

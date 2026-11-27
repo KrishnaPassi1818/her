@@ -1,5 +1,19 @@
 # Development Progress Log
 
+## 2026-11-27 antigravity plan-rust-migration Phase 1: Foundation (status: done)
+- **What changed**:
+  - **R-P1-01 (`Cargo.toml`, `rust-toolchain.toml`, `rustfmt.toml`, `clippy.toml`, `deny.toml`, `.cargo/config.toml`)**: Configured Rust workspace (`edition = "2024"`, strict `[workspace.lints]` forbidding `unsafe_code` and denying `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`, `print_stdout/stderr`). Legacy P0 crates (`fam-tui`, `fam-platform`, `fam-fs`, `fam-sandbox`, `fam-desktop`) pinned to `edition = "2021"` pending their P4–P7 ports.
+  - **R-P1-02 & R-P1-03 (`xtask/`, `.github/workflows/rust-ci.yml`)**: Implemented `cargo xtask` (`ci`, `check-deps`, `check-languages`, `fmt`, `lint`, `test`, `bench`, `fuzz-smoke`, `coverage`, `gen-schemas`, `docs`) and GitHub Actions CI matrix (Linux full + `miri` + macOS/Windows unit/build).
+  - **R-P1-04 (`crates/fam-types/`, `schemas/*.schema.json`)**: Implemented domain newtypes (`SessionId`, `RunId`, `ToolCallId`, `BlobId`, `TokenCount`, `Tier`), `FamError`, `Message`/`Part`/`ToolCall`/`ToolResult`, `ToolSpec`/`NormalizedToolResult`, `ModelRef`/`ModelCapabilities`, `AgentEvent`/`SessionCommand`, and `schemars` JSON Schema generation (8 schemas committed & CI-verified).
+  - **R-P1-05 (`crates/fam-config/`)**: Implemented layered TOML loader (`defaults -> global -> project -> env -> CLI`), line/col-numbered parse errors, validation, and `show_effective_json`, tested against `tests/oracle/data/config/`.
+  - **R-P1-06 (`crates/fam-trace/`)**: Implemented `tracing` init, `JsonlTracer`, `redact_secrets`, and `read_trace` replay reader, tested against `tests/oracle/data/traces/`.
+  - **R-P1-07 (`crates/fam-testkit/`)**: Implemented `MockProvider`, `MockOllamaServer`, `TempWorkspace`, and `load_golden_transcript`.
+  - **R-P1-08..R-P1-10 (`crates/fam-sys/`, `docs/dependencies.md`, `docs/unsafe-audit.md`, `docs/DECISIONS.md`)**: Created `fam-sys` skeleton (sole `unsafe`-permitted crate, 0 unsafe blocks), vetted initial dependency set, and recorded **ADR-011** (workspace layout, D2 in-process tools, error taxonomy, concurrency model).
+- **Tests run + results**:
+  - `cargo xtask ci`: **57 workspace tests passed, 0 failed** (`fam_config` 2, `fam_desktop` 3, `fam_fs` 11, `fam_platform` 4, `fam_sandbox` 7, `fam_sys` 1, `fam_testkit` 3, `fam_trace` 2, `fam_tui` 20, `fam_types` 4), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `check-deps`, `check-languages` (`rust_share=11.6%`), and `gen-schemas --check` all passed.
+- **Open issues / next step**:
+  - Phase 1 gate passed. Ready for **Phase 2 (`rust/P2-provider-context-memory`)**: `fam-provider`, `fam-context`, `fam-memory`, and `fam migrate`.
+
 ## 2026-11-27 antigravity plan-rust-migration Phase 0: Inventory, Parity Oracle, Baselines & Freeze (status: done)
 - **What changed**:
   - **R-P0-07 (`docs/plan-rust-migration.md`, `docs/DECISIONS.md`)**: Imported Rust migration plan on branch `rust/P0-audit-oracle` and recorded **ADR-010** confirming decisions D1–D13 and the TypeScript feature freeze (bug fixes only until P10 cutover).

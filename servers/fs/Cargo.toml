@@ -1,7 +1,7 @@
 [package]
 name = "fam-fs"
 version.workspace = true
-edition.workspace = true
+edition = "2021"
 authors.workspace = true
 
 [dependencies]

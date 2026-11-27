@@ -1,0 +1,111 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "Tier": {
+      "description": "Permission tier (0 = read-only .. 4 = destructive/admin).",
+      "enum": [
+        "ReadOnly",
+        "WorkspaceWrite",
+        "PromptWrite",
+        "ShellControl",
+        "DestructiveAdmin"
+      ],
+      "type": "string"
+    },
+    "ToolAnnotations": {
+      "description": "MCP-compatible behavioural hints for a tool.",
+      "properties": {
+        "destructiveHint": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "idempotentHint": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "openWorldHint": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "readOnlyHint": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  "description": "Tool specification / descriptor matching `ToolDescriptorSchema`.",
+  "properties": {
+    "alias": {
+      "type": "string"
+    },
+    "annotations": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/ToolAnnotations"
+        }
+      ],
+      "default": {}
+    },
+    "category": {
+      "default": "general",
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "inputSchema": true,
+    "name": {
+      "type": "string"
+    },
+    "shortDescription": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "taintedOutput": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "tier": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Tier"
+        }
+      ],
+      "default": 0
+    },
+    "timeoutMs": {
+      "default": 30000,
+      "format": "uint64",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "toolGroup": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "alias",
+    "description",
+    "inputSchema",
+    "name"
+  ],
+  "title": "ToolSpec",
+  "type": "object"
+}
