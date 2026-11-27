@@ -1,5 +1,17 @@
 # Development Progress Log
 
+## 2026-11-27 antigravity plan-rust-migration Phase 3: Tool Runtime, Policy & Sandbox (status: done)
+- **What changed**:
+  - **R-P3-03 & R-P3-06 (`crates/fam-policy/`)**: Implemented `PermissionGate` (`ApprovalMode`: `Default`, `AcceptEdits`, `Plan`, `BypassSafe`; `pause_all` > `deny` > `plan` > `admin`/Tier 4 never auto-approved > `allow` > `command_prefix_allowlist` > session grants > tier default), `PrivacyGate` (`globset` local-only paths, secret regex detection, taint tracking), and `SecretValue` (`secrecy::SecretString` with `zeroize` and `[REDACTED]` `Debug`/`Display`).
+  - **R-P3-05 (`crates/fam-sandbox/`, package `fam-sandbox-core`)**: Implemented `SafePath` newtype, `WorkspaceRoot` (`cap-std` capability-based FS root blocking path traversal and symlink escapes by construction), and `run_sandboxed` (`env_clear()`, `kill_on_drop(true)`, timeout, output cap, `bwrap_available()`).
+  - **R-P3-01 & R-P3-02 (`crates/fam-tools/`)**: Implemented `Tool` trait, `ToolRegistry` (with keyword/core retrieval), and single execution pipeline `execute_tool_call` (`repair_tool_name` -> `repair_arguments` -> `jsonschema::validate` -> `PermissionGate::check` -> `tokio::spawn` panic-isolated + timeout-enforced run -> `BlobStore` offload).
+  - **R-P3-04 (`crates/fam-session/`)**: Implemented `CheckpointManager` (per-turn pre-write snapshots, atomic restore via temp+rename, `/rewind`).
+  - **Dependencies (`docs/dependencies.md`)**: Vetted and documented `cap-std`, `globset`, `jsonschema`, `secrecy`, `zeroize`.
+- **Tests run + results**:
+  - `cargo xtask ci`: **74 workspace tests passed, 0 failed** (`fam_policy` 4, `fam_sandbox_core` 2, `fam_session` 1, `fam_tools` 1, plus 66 from P0–P2), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `check-deps`, `check-languages` (`rust_share=17.2%`), and `gen-schemas --check` all passed.
+- **Open issues / next step**:
+  - Phase 3 gate passed. Ready for **Phase 4 (`rust/P4-native-tools`)**: `fam-tools-fs`, `fam-tools-search`, `fam-tools-shell`, `fam-tools-git`, `fam-tools-code`, `fam-tools-web`, `fam-tools-db`, `fam-tools-office`.
+
 ## 2026-11-27 antigravity plan-rust-migration Phase 2: Provider, Context & Memory (status: done)
 - **What changed**:
   - **R-P2-01..03 (`crates/fam-provider/`)**: Implemented `Provider` trait, `OllamaProvider` (`reqwest` `rustls-tls` streaming NDJSON on `bytes::Bytes`, `num_ctx`/`num_gpu`/`keep_alive`/`format` structured output, `CancellationToken`, embeddings, `/api/tags`), tool-call repair pipeline (`repair_tool_name` with Levenshtein ≤ 3, `extract_json_object`, `repair_arguments`), and `ModelScheduler` (single GPU mutex, CPU bypass, OOM `num_ctx` step-down `8192 -> 6144 -> 4096 -> 2048`). `cloud-providers` feature is off by default.

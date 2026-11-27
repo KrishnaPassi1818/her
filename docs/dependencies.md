@@ -36,3 +36,14 @@ Every dependency added to `[workspace.dependencies]` or any `crates/*/Cargo.toml
 | `rusqlite` (`0.32`, `bundled`) | Embedded SQLite WAL memory store | `sqlx` | MIT | Bundles SQLite C lib for reproducible builds |
 | `sha2` (`0.10`) | Deterministic content-addressed blob handles | `blake3` | MIT OR Apache-2.0 | Matches TS `BlobStore` |
 
+## Phase 3 Approved Set
+
+| Crate | Purpose | Alternatives Considered | License | Notes |
+|---|---|---|---|---|
+| `cap-std` (`3.4`) | Capability-based FS access preventing symlink escapes | raw `std::fs` + `canonicalize` | Apache-2.0 WITH LLVM-exception OR MIT | Enforces root confinement at VFS level |
+| `globset` (`0.4`) | Compiled allow/deny/privacy glob matching | `glob` | MIT OR Unlicense | Fast multi-pattern matching |
+| `jsonschema` (`0.28`, no default features) | JSON Schema validation for tool args | `valico` | MIT | Matches TS AJV validation |
+| `secrecy` (`0.10`) | Redacting secret wrapper (`SecretString`) | custom newtype | MIT OR Apache-2.0 | Zeroizes on drop |
+| `zeroize` (`1.8`) | Memory zeroing for secret buffers | manual volatile write | MIT OR Apache-2.0 | Required by `secrecy` |
+
+
