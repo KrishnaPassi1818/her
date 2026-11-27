@@ -25,3 +25,14 @@ Every dependency added to `[workspace.dependencies]` or any `crates/*/Cargo.toml
 | `tracing-subscriber` (`0.3`) | `EnvFilter`, fmt & JSON layers | custom subscriber | MIT | Filtered via `FAM_LOG_LEVEL` / `RUST_LOG` |
 | `regex` (`1.10`) | Secret redaction & pattern matching | `aho-corasick` | MIT OR Apache-2.0 | Linear-time guarantees (no ReDoS) |
 | `tempfile` (`3.10`) | Ephemeral test workspaces & atomic writes | manual `std::env::temp_dir` | MIT OR Apache-2.0 | Safe RAII cleanup |
+
+## Phase 2 Approved Set
+
+| Crate | Purpose | Alternatives Considered | License | Notes |
+|---|---|---|---|---|
+| `bytes` (`1.7`) | Zero-copy byte buffers for streaming NDJSON | `Vec<u8>` | MIT | Used in `fam-provider` |
+| `reqwest` (`0.12`, `rustls-tls`, `stream`, `json`, no default features) | Async HTTP client for Ollama | `hyper`, `ureq` | MIT OR Apache-2.0 | Pure-Rust TLS (`rustls`) |
+| `tokio-util` (`0.7`) | `CancellationToken` for cooperative stream/tool cancel | raw `watch`/`oneshot` | MIT | Structured concurrency |
+| `rusqlite` (`0.32`, `bundled`) | Embedded SQLite WAL memory store | `sqlx` | MIT | Bundles SQLite C lib for reproducible builds |
+| `sha2` (`0.10`) | Deterministic content-addressed blob handles | `blake3` | MIT OR Apache-2.0 | Matches TS `BlobStore` |
+

@@ -1,5 +1,16 @@
 # Development Progress Log
 
+## 2026-11-27 antigravity plan-rust-migration Phase 2: Provider, Context & Memory (status: done)
+- **What changed**:
+  - **R-P2-01..03 (`crates/fam-provider/`)**: Implemented `Provider` trait, `OllamaProvider` (`reqwest` `rustls-tls` streaming NDJSON on `bytes::Bytes`, `num_ctx`/`num_gpu`/`keep_alive`/`format` structured output, `CancellationToken`, embeddings, `/api/tags`), tool-call repair pipeline (`repair_tool_name` with Levenshtein ≤ 3, `extract_json_object`, `repair_arguments`), and `ModelScheduler` (single GPU mutex, CPU bypass, OOM `num_ctx` step-down `8192 -> 6144 -> 4096 -> 2048`). `cloud-providers` feature is off by default.
+  - **R-P2-04 (`crates/fam-context/`)**: Implemented `HistoryStore` (`Arc<Message>`), `ContextManager` (token estimation, large tool-result stubbing, oldest-turn truncation within `max_ctx - reserve`), `BlobStore` (`blob_<sha256_prefix>`, `read`, `grep`), and `handoff` (`should_trigger_handoff` at 70%, `build_deterministic_snapshot`).
+  - **R-P2-05 & R-P2-06 (`crates/fam-memory/`)**: Implemented `MemoryDatabase` (`rusqlite` bundled SQLite in WAL mode, schema-compatible with TS `tests/oracle/data/memory.sqlite`, `embedding_model` metadata guard), `TodoManager` + `Scratchpad`, and `migrate_fam_home` (`fam migrate` with dry-run & backup).
+  - **Dependencies (`docs/dependencies.md`)**: Vetted and documented `bytes`, `reqwest`, `tokio-util`, `rusqlite`, `sha2`.
+- **Tests run + results**:
+  - `cargo xtask ci`: **66 workspace tests passed, 0 failed** (`fam_provider` 5, `fam_context` 2, `fam_memory` 2, plus 57 from P0/P1), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `check-deps`, `check-languages` (`rust_share=14.6%`), and `gen-schemas --check` all passed.
+- **Open issues / next step**:
+  - Phase 2 gate passed. Ready for **Phase 3 (`rust/P3-tool-runtime-policy-sandbox`)**: `fam-tools`, `fam-policy`, `fam-sandbox`, `fam-session` checkpoints/undo, and `secrecy`/`zeroize` secret handling.
+
 ## 2026-11-27 antigravity plan-rust-migration Phase 1: Foundation (status: done)
 - **What changed**:
   - **R-P1-01 (`Cargo.toml`, `rust-toolchain.toml`, `rustfmt.toml`, `clippy.toml`, `deny.toml`, `.cargo/config.toml`)**: Configured Rust workspace (`edition = "2024"`, strict `[workspace.lints]` forbidding `unsafe_code` and denying `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`, `print_stdout/stderr`). Legacy P0 crates (`fam-tui`, `fam-platform`, `fam-fs`, `fam-sandbox`, `fam-desktop`) pinned to `edition = "2021"` pending their P4–P7 ports.
