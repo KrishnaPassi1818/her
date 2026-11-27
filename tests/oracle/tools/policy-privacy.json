@@ -1,0 +1,74 @@
+{
+  "tool": "policy_and_privacy",
+  "cases": [
+    {
+      "name": "tier0_allowed",
+      "input": {
+        "tool": "fs_read_file",
+        "tier": 0
+      },
+      "output": {
+        "granted": true,
+        "tier": 0
+      }
+    },
+    {
+      "name": "deny_overrides_allow",
+      "input": {
+        "tool": "fs_trash",
+        "tier": 2
+      },
+      "output": {
+        "granted": false,
+        "tier": 2,
+        "reason": "Policy denied tool 'fs_trash' by rule 'fs_trash'",
+        "requiresPrompt": false
+      }
+    },
+    {
+      "name": "tier3_cmd_allowlist",
+      "input": {
+        "tool": "sandbox_run_command",
+        "tier": 3,
+        "command": "git status"
+      },
+      "output": {
+        "granted": true,
+        "tier": 3
+      }
+    },
+    {
+      "name": "tier4_admin_never_auto",
+      "input": {
+        "tool": "admin_exec",
+        "tier": 4
+      },
+      "output": {
+        "granted": false,
+        "tier": 4,
+        "requiresPrompt": true,
+        "reason": "Admin tool 'admin_exec' (Tier 4) requires explicit confirmation"
+      }
+    },
+    {
+      "name": "privacy_env_path",
+      "input": {
+        "path": ".env.local"
+      },
+      "output": true
+    },
+    {
+      "name": "privacy_secret_detect",
+      "input": {
+        "text": "key=ghp_1234567890abcdef1234567890abcdef1234"
+      },
+      "output": [
+        {
+          "type": "pattern",
+          "pattern": "(?:ghp_[0-9a-zA-Z]{36})",
+          "sample": "ghp_1234..."
+        }
+      ]
+    }
+  ]
+}

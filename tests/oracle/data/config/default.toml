@@ -1,0 +1,10 @@
+# Default general configuration for fam
+
+[general]
+defaultModel = "ollama:qwen3.5:4b"
+defaultRole = "assistant"
+fallbackModel = "gemini:gemini-2.5-flash"
+logLevel = "info"
+dataDir = "~/.fam"
+maxSteps = 30
+maxWallTimeMs = 300000

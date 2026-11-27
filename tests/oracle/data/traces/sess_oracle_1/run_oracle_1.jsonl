@@ -1,0 +1,4 @@
+{"id":"run_oracle_1_1","timestamp":"2026-11-27T17:50:25.651Z","sessionId":"sess_oracle_1","runId":"run_oracle_1","type":"session_start","data":{"model":"ollama:qwen3.5:4b","role":"assistant"}}
+{"id":"run_oracle_1_2","timestamp":"2026-11-27T17:50:25.652Z","sessionId":"sess_oracle_1","runId":"run_oracle_1","type":"tool_call","data":{"name":"echo","args":{"text":"oracle"}}}
+{"id":"run_oracle_1_3","timestamp":"2026-11-27T17:50:25.652Z","sessionId":"sess_oracle_1","runId":"run_oracle_1","type":"tool_result","data":{"name":"echo","isError":false}}
+{"id":"run_oracle_1_4","timestamp":"2026-11-27T17:50:25.652Z","sessionId":"sess_oracle_1","runId":"run_oracle_1","type":"session_end","data":{"totalTokens":42}}

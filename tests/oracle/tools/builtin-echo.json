@@ -1,0 +1,29 @@
+{
+  "tool": "echo",
+  "cases": [
+    {
+      "name": "ascii",
+      "input": {
+        "text": "hello world"
+      },
+      "output": "",
+      "isError": false
+    },
+    {
+      "name": "unicode",
+      "input": {
+        "text": "Hello 世界 🚀 café naïve résumé — line 1\nLine 2: αβγδ"
+      },
+      "output": "",
+      "isError": false
+    },
+    {
+      "name": "empty",
+      "input": {
+        "text": ""
+      },
+      "output": "",
+      "isError": false
+    }
+  ]
+}

@@ -1,0 +1,338 @@
+{
+  "general": {
+    "defaultModel": "ollama:qwen3.5:4b",
+    "defaultRole": "assistant",
+    "fallbackModel": "gemini:gemini-2.5-flash",
+    "logLevel": "info",
+    "dataDir": "/home/krishna/.fam",
+    "maxSteps": 30,
+    "maxWallTimeMs": 300000
+  },
+  "models": {
+    "models": {
+      "ollama:qwen2.5-coder:7b": {
+        "provider": "ollama",
+        "model": "qwen2.5-coder:7b",
+        "placement": "gpu",
+        "numCtx": 8192,
+        "keepAlive": "10m",
+        "temperature": 0.1,
+        "caps": {
+          "tools": true,
+          "parallelTools": true,
+          "vision": false,
+          "jsonSchemaFormat": true,
+          "maxCtx": 8192
+        }
+      },
+      "ollama:qwen3.5:4b": {
+        "provider": "ollama",
+        "model": "qwen3.5:4b",
+        "placement": "gpu",
+        "numCtx": 8192,
+        "keepAlive": "10m",
+        "temperature": 0.1,
+        "caps": {
+          "tools": true,
+          "parallelTools": true,
+          "vision": true,
+          "jsonSchemaFormat": true,
+          "maxCtx": 8192
+        }
+      },
+      "ollama:qwen2.5:1.5b": {
+        "provider": "ollama",
+        "model": "qwen2.5:1.5b",
+        "placement": "cpu",
+        "numCtx": 4096,
+        "numGpu": 0,
+        "keepAlive": "10m",
+        "temperature": 0.3,
+        "caps": {
+          "tools": true,
+          "parallelTools": true,
+          "vision": false,
+          "jsonSchemaFormat": true,
+          "maxCtx": 4096
+        }
+      },
+      "ollama:nomic-embed-text": {
+        "provider": "ollama",
+        "model": "nomic-embed-text",
+        "placement": "cpu",
+        "numCtx": 2048,
+        "numGpu": 0,
+        "keepAlive": "30m",
+        "temperature": 0,
+        "caps": {
+          "tools": false,
+          "parallelTools": false,
+          "vision": false,
+          "jsonSchemaFormat": false,
+          "maxCtx": 2048
+        }
+      },
+      "gemini:gemini-2.5-flash": {
+        "provider": "gemini",
+        "model": "gemini-2.5-flash",
+        "placement": "api",
+        "numCtx": 1048576,
+        "keepAlive": "0s",
+        "temperature": 0.7,
+        "caps": {
+          "tools": true,
+          "parallelTools": true,
+          "vision": true,
+          "jsonSchemaFormat": true,
+          "maxCtx": 1048576
+        }
+      }
+    }
+  },
+  "policy": {
+    "allow": [],
+    "deny": [],
+    "commandPrefixAllowlist": [
+      "git status",
+      "git diff",
+      "git log",
+      "pnpm test",
+      "npm test",
+      "cargo test",
+      "pnpm lint",
+      "cargo check"
+    ],
+    "toolTierOverrides": {
+      "fs.read_file": 0,
+      "fs.list_dir": 0,
+      "fs.grep": 0,
+      "fs.glob": 0,
+      "fs.apply_edit": 1,
+      "fs.write_file": 1,
+      "fs.trash": 2,
+      "sandbox.run_command": 3,
+      "office.docx_read": 0,
+      "office.xlsx_describe": 0,
+      "office.xlsx_read_range": 0,
+      "office.pptx_read": 0,
+      "office.pdf_read": 0,
+      "office.xlsx_query_sql": 0,
+      "office.render_preview": 0,
+      "office.xlsx_write_cells": 1,
+      "office.xlsx_add_formula": 1,
+      "office.xlsx_add_sheet": 1,
+      "office.xlsx_create_from_csv": 1,
+      "office.docx_replace_text": 1,
+      "office.docx_insert_paragraph": 1,
+      "office.docx_add_table": 1,
+      "office.docx_create_from_markdown": 1,
+      "office.docx_apply_template": 1,
+      "office.pptx_create": 1,
+      "office.pptx_add_slide": 1,
+      "office.convert": 1,
+      "office.recalc": 1,
+      "office.uno_script": 3,
+      "browser.see": 0,
+      "browser.read": 0,
+      "browser.find": 0,
+      "browser.tabs": 0,
+      "browser.doctor": 0,
+      "browser.shot": 0,
+      "browser.tab": 1,
+      "browser.do": 1,
+      "browser.upload": 2,
+      "browser_see": 0,
+      "browser_read": 0,
+      "browser_find": 0,
+      "browser_tabs": 0,
+      "browser_doctor": 0,
+      "browser_shot": 0,
+      "browser_tab": 1,
+      "browser_do": 1,
+      "browser_upload": 2,
+      "browser_get_dom": 0,
+      "browser_get_page_text": 0,
+      "browser_get_links": 0,
+      "browser_screenshot": 0,
+      "browser_health": 0,
+      "browser_list_tabs": 0,
+      "browser_navigate": 1,
+      "browser_new_tab": 1,
+      "browser_switch_tab": 1,
+      "browser_close_tab": 1,
+      "browser_click": 1,
+      "browser_click_coordinates": 1,
+      "browser_visual_click": 1,
+      "browser_fill": 1,
+      "browser_type": 1,
+      "browser_scroll": 1,
+      "browser_press_key": 1,
+      "browser_execute_script": 1,
+      "browser_upload_file": 2
+    }
+  },
+  "privacy": {
+    "localOnlyPaths": [
+      "**/.env*",
+      "**/secrets/**",
+      "**/*.pem",
+      "**/*.key"
+    ],
+    "secretRegexes": [
+      "(?:AIza[0-9A-Za-z_-]{35})",
+      "(?:sk-[a-zA-Z0-9]{48})",
+      "(?:ghp_[0-9a-zA-Z]{36})",
+      "(?:[a-zA-Z0-9_-]*:[a-zA-Z0-9_-]+@[a-zA-Z0-9.-]+)"
+    ],
+    "failClosed": true
+  },
+  "servers": {
+    "servers": {
+      "fs": {
+        "transport": "stdio",
+        "command": "target/debug/fam-fs",
+        "args": [
+          "--root",
+          "."
+        ],
+        "env": {},
+        "headers": {},
+        "autoStart": true,
+        "enabled": true
+      },
+      "sandbox": {
+        "transport": "stdio",
+        "command": "target/debug/fam-sandbox",
+        "args": [],
+        "env": {},
+        "headers": {},
+        "autoStart": true,
+        "enabled": true
+      },
+      "office": {
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "servers/office/dist/index.js"
+        ],
+        "env": {},
+        "headers": {},
+        "autoStart": true,
+        "enabled": true
+      },
+      "web": {
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "servers/web/dist/index.js"
+        ],
+        "env": {},
+        "headers": {},
+        "autoStart": true,
+        "enabled": true
+      },
+      "browser": {
+        "transport": "stdio",
+        "command": "/home/krishna/anarc/target/release/anarc-ctl",
+        "args": [
+          "mcp"
+        ],
+        "env": {},
+        "headers": {},
+        "autoStart": true,
+        "enabled": true
+      }
+    }
+  },
+  "routing": {
+    "mode": "local",
+    "defaultChain": [
+      "ollama:qwen3.5:4b",
+      "gemini:gemini-2.5-flash"
+    ],
+    "rules": [
+      {
+        "intent": "coding",
+        "maxComplexity": 3,
+        "privacy": "normal",
+        "chain": [
+          "ollama:qwen2.5-coder:7b",
+          "gemini:gemini-2.5-flash"
+        ]
+      },
+      {
+        "intent": "coding",
+        "minComplexity": 4,
+        "privacy": "normal",
+        "chain": [
+          "gemini:gemini-2.5-flash",
+          "ollama:qwen2.5-coder:7b"
+        ]
+      },
+      {
+        "intent": "office",
+        "privacy": "normal",
+        "chain": [
+          "ollama:qwen3.5:4b",
+          "gemini:gemini-2.5-flash"
+        ]
+      },
+      {
+        "intent": "web",
+        "privacy": "normal",
+        "chain": [
+          "gemini:gemini-2.5-flash",
+          "ollama:qwen3.5:4b"
+        ]
+      },
+      {
+        "intent": "system",
+        "privacy": "normal",
+        "chain": [
+          "ollama:qwen3.5:4b"
+        ]
+      },
+      {
+        "intent": "general",
+        "maxComplexity": 2,
+        "privacy": "normal",
+        "chain": [
+          "ollama:qwen3.5:4b"
+        ]
+      },
+      {
+        "privacy": "local_only",
+        "chain": [
+          "ollama:qwen3.5:4b",
+          "ollama:qwen2.5-coder:7b"
+        ]
+      }
+    ]
+  },
+  "providers": {
+    "ollama": {
+      "baseUrl": "http://127.0.0.1:11434",
+      "keepAlive": "10m"
+    },
+    "mistral": {
+      "baseUrl": "https://api.mistral.ai/v1",
+      "apiKeyEnv": "MISTRAL_API_KEY",
+      "timeoutS": 120,
+      "maxRetries": 4,
+      "rateLimitRpm": 0,
+      "enabled": true
+    },
+    "gemini": {
+      "apiKeyEnv": "GEMINI_API_KEY",
+      "requestsPerMinute": 15,
+      "maxRetries": 3,
+      "enabled": true
+    }
+  },
+  "limits": {
+    "maxCloudTokensPerSession": 200000,
+    "maxCloudRequestsPerMinute": 30,
+    "warnAtPercent": 80
+  },
+  "prices": {}
+}

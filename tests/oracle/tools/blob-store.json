@@ -1,0 +1,51 @@
+{
+  "tool": "blob_store",
+  "cases": [
+    {
+      "name": "offload_large",
+      "input": {
+        "bytes": 19600
+      },
+      "output": {
+        "shouldOffload": true,
+        "handle": "blob_92c94d14369beddd"
+      }
+    },
+    {
+      "name": "blob_read_range",
+      "input": {
+        "handle": "blob_92c94d14369beddd",
+        "startLine": 1,
+        "endLine": 5
+      },
+      "output": {
+        "content": "row_0000: payload_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nrow_0001: payload_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nrow_0002: payload_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nrow_0003: payload_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nrow_0004: payload_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "lines": 5,
+        "truncated": true
+      }
+    },
+    {
+      "name": "blob_grep_match",
+      "input": {
+        "handle": "blob_92c94d14369beddd",
+        "pattern": "row_0100"
+      },
+      "output": {
+        "matches": [
+          "L101: row_0100: payload_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ],
+        "count": 1
+      }
+    },
+    {
+      "name": "blob_read_missing",
+      "input": {
+        "handle": "blob_nonexistent",
+        "startLine": 1,
+        "endLine": 5
+      },
+      "output": "Error: Blob 'blob_nonexistent' not found in store",
+      "isError": true
+    }
+  ]
+}
