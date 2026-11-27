@@ -88,3 +88,37 @@ Generated during **Phase 0 (T-P0-01)** on branch `phase/P0-audit-baseline`.
 
 - **GPU:** NVIDIA GeForce RTX 4050 Laptop GPU — 6,141 MiB total VRAM (~5,228 MiB free).
 - **Installed Ollama models:** `qwen3.5:4b` (3.3 GB), `qwen3.5:4b-32k` (3.3 GB), `qwen2.5-coder:7b` (4.7 GB), `qwen2.5:1.5b` (986 MB), `nomic-embed-text:latest` (274 MB), `llama3.1:8b` (4.9 GB — to be removed from defaults per D3).
+
+---
+
+## 7. Rust Migration Phase 0 Inventory (`R-P0-01`, 2026-11-27)
+
+Updated full-workspace inventory on branch `rust/P0-audit-oracle` (post `plan-parity-selfimprove` Phases 0–9):
+
+| Component | Language(s) | Files | LOC | Migration Target (`plan-rust-migration.md`) |
+|---|---|---:|---:|---|
+| `packages/core` | TypeScript | 114 | 18,767 | `fam-provider`, `fam-context`, `fam-memory`, `fam-policy`, `fam-tools`, `fam-agent`, `fam-session`, `fam-trace`, `fam-config` |
+| `packages/browser` | TypeScript | 25 | 4,844 | `fam-browser` (CDP) |
+| `packages/evals` | TypeScript, YAML | 38 | 4,505 | `fam-eval` |
+| `packages/cli` | TypeScript | 22 | 2,848 | `fam-cli` |
+| `packages/mcp-host` | TypeScript | 16 | 1,658 | `fam-mcp` |
+| `packages/shared` | TypeScript | 21 | 1,120 | `fam-types` |
+| `packages/improve` | TypeScript | 8 | 461 | `fam-improve` |
+| `servers/office` | TypeScript | 34 | 3,759 | `fam-tools-office` |
+| `servers/code` | TypeScript | 6 | 441 | `fam-tools-code` |
+| `servers/web` | TypeScript | 7 | 357 | `fam-tools-web` |
+| `servers/git` | TypeScript | 5 | 200 | `fam-tools-git` |
+| `servers/fs` | Rust | 11 | 4,153 | `fam-tools-fs`, `fam-tools-search` (in-process) |
+| `servers/sandbox` | Rust | 6 | 1,038 | `fam-sandbox`, `fam-tools-shell` |
+| `servers/desktop` | Rust | 7 | 1,014 | `fam-desktop` |
+| `crates/fam-tui` | Rust | 15 | 2,134 | `fam-tui` (in-process via typed channels) |
+| `crates/fam-platform` | Rust | 5 | 1,100 | `fam-sys` / `fam-desktop` / `fam-sandbox` |
+| `scripts` | TS, JS, Python, Shell | 29 | 4,497 | `cargo xtask` (exempt test/eval fixtures kept) |
+| `evals` | YAML, TS, JS, Python | 81 | 1,928 | `evals/` (fixtures exempt; `fx_app.py` / web servers ported in P8) |
+| `config` | TOML | 7 | 333 | `config/` (schema-validated by `fam-config`) |
+| `prompts` | Markdown | 10 | 146 | `prompts/` (embedded/loaded by `fam-agent`) |
+
+**Totals (product code excluding `evals/` fixtures & `config/`/`prompts/`):**
+- TypeScript product code (`packages/*` + `servers/{office,code,web,git}`): **296 files, 38,959 LOC**
+- Rust code already present (`crates/*` + `servers/{fs,sandbox,desktop}`): **44 files, 9,439 LOC**
+
