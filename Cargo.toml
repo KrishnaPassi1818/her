@@ -22,6 +22,10 @@ members = [
   "crates/fam-tools-web",
   "crates/fam-tools-db",
   "crates/fam-tools-office",
+  "crates/fam-mcp",
+  "crates/fam-browser",
+  "crates/fam-desktop",
+  "crates/fam-admin",
   "servers/fs",
   "servers/sandbox",
   "servers/desktop",
@@ -57,6 +61,7 @@ sha2 = "0.10"
 tempfile = "3.10"
 thiserror = "2.0"
 tokio = { version = "1.40", features = ["full"] }
+tokio-tungstenite = "0.26"
 tokio-util = "0.7"
 toml = "0.8"
 tracing = "0.1"
@@ -84,6 +89,10 @@ fam-tools-code = { path = "crates/fam-tools-code" }
 fam-tools-web = { path = "crates/fam-tools-web" }
 fam-tools-db = { path = "crates/fam-tools-db" }
 fam-tools-office = { path = "crates/fam-tools-office" }
+fam-mcp = { path = "crates/fam-mcp" }
+fam-browser = { path = "crates/fam-browser" }
+fam-desktop-core = { path = "crates/fam-desktop" }
+fam-admin = { path = "crates/fam-admin" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

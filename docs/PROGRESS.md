@@ -1,5 +1,18 @@
 # Development Progress Log
 
+## 2026-11-27 antigravity plan-rust-migration Phase 5: MCP, Browser, Desktop & Admin (status: done)
+- **What changed**:
+  - **R-P5-01 (`crates/fam-mcp/`)**: Implemented `McpStdioClient` (JSON-RPC 2.0 `initialize`, `tools/list`, `tools/call` with `kill_on_drop`), `McpSupervisor` (circuit breaker), and `sanitize_tool_alias`.
+  - **R-P5-03 (`crates/fam-browser/`)**: Implemented CDP WebSocket transport (`tokio-tungstenite`), `DomRefSnapshot::format_capped` (token-capped ref snapshots), `ExplorationLedger` (revisit detection), and `is_destructive_control` (G5 guard).
+  - **R-P5-04 (`crates/fam-desktop/`, package `fam-desktop-core`)**: Implemented `WindowsListTool` (`fam-platform`) and `is_guarded_focus_window` (G4 focus guard blocking terminal/sudo/polkit/password windows).
+  - **R-P5-05 (`crates/fam-admin/`)**: Implemented standalone `fam-admin` binary + library with `AdminCommandSpec` (shell metacharacter & raw-shell rejection, preview) and `HashChainedAuditLog` (append-only SHA-256 hash-chained JSONL + `verify_audit_chain`).
+  - **R-P5-02 (M2 Bridge Note)**: Native Rust browser/desktop/admin crates implemented directly, superseding the temporary TS bridge.
+  - **Dependencies (`docs/dependencies.md`)**: Vetted and documented `tokio-tungstenite`.
+- **Tests run + results**:
+  - `CARGO_BUILD_JOBS=4 cargo xtask ci`: **86 workspace tests passed, 0 failed** (4 new P5 tests + 82 from P0–P4), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `check-deps`, `check-languages` (`rust_share=20.3%`), and `gen-schemas --check` all passed.
+- **Open issues / next step**:
+  - Phase 5 gate (M2) passed. Ready for **Phase 6 (`rust/P6-agent-layer`)**: `fam-agent` (explicit state machine, handoff, subagents, hooks, skills, plan/todo, verify-fix loop, stuck detector).
+
 ## 2026-11-27 antigravity plan-rust-migration Phase 4: Native Tools Wave 1 (status: done)
 - **What changed**:
   - **R-P4-01 (`crates/fam-tools-fs/`)**: Implemented in-process `ReadFileTool` (1-indexed line paging), `WriteFileTool`, `EditFileTool` (exact unique match + whitespace-trimmed fallback), and `GlobTool` (gitignore-aware), all confined via `WorkspaceRoot` (`cap-std`) + `SafePath`.

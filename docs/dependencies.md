@@ -54,5 +54,12 @@ Every dependency added to `[workspace.dependencies]` or any `crates/*/Cargo.toml
 | `zip` (`2.2`, `deflate`, no default features) | OOXML archive read/write (`.docx`/`.pptx`/`.xlsx`) | `async_zip` | MIT | Pure Rust |
 | `quick-xml` (`0.37`) | Streaming XML reader/writer for OOXML | `roxmltree` | MIT | Low allocation |
 
+## Phase 5 Approved Set
+
+| Crate | Purpose | Alternatives Considered | License | Notes |
+|---|---|---|---|---|
+| `tokio-tungstenite` (`0.26`) | Async WebSocket client for CDP browser control | `chromiumoxide` | MIT | Thin, low-overhead CDP transport |
+
+
 
 
