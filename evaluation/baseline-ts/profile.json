@@ -1,0 +1,12 @@
+{
+  "timestamp": "2026-11-27T17:50:39.666Z",
+  "coldStartMs": 262.95,
+  "configLoadMs": 5.56,
+  "perTurnOverheadMs": {
+    "p50": 0.19,
+    "p95": 2.43
+  },
+  "famFsIpcInitMs": 8.95,
+  "ollamaTtftMs": 138.09,
+  "rssMb": 128.8
+}
