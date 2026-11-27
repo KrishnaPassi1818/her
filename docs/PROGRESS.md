@@ -1,5 +1,15 @@
 # Development Progress Log
 
+## 2026-11-27 antigravity plan-rust-migration Phase 8: Eval & Self-Improvement (status: done)
+- **What changed**:
+  - **R-P8-01 & R-P8-02 (`crates/fam-eval/`)**: Implemented 72-task `evals/splits.json` + `evals/tasks/*/task.json` loader, SHA-256 protected-file integrity verifier (`verify_protected_hashes`), and deterministic `axum` fixture web server (`build_fixture_router` with `/fx-api-table/data`, `/fx-admin`, `/logs`, `/reset`).
+  - **R-P8-05 (`crates/fam-improve/`)**: Implemented `classify_failure`, `check_candidate_surface` (immutable path guard), deterministic `bootstrap_paired_diff_ci` (80% CI), and `evaluate_acceptance` (7-point gate + Goodhart divergence check).
+  - **Dependencies (`docs/dependencies.md`)**: Vetted and documented `axum`.
+- **Tests run + results**:
+  - `CARGO_BUILD_JOBS=4 cargo xtask ci`: **93 workspace tests passed, 0 failed** (`fam_eval` 2 verifying all 72 real tasks & tamper detection, `fam_improve` 1, plus 90 from P0–P7), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `check-deps`, `check-languages` (`rust_share=23.0%`), and `gen-schemas --check` all passed.
+- **Open issues / next step**:
+  - Phase 8 gate (M3) passed. Ready for **Phase 9 (`rust/P9-hardening`)**: performance/RSS/cold-start measurements, release build verification, security review, and chaos/soak tests.
+
 ## 2026-11-27 antigravity plan-rust-migration Phase 7: Frontends & CLI (status: done)
 - **What changed**:
   - **R-P7-02 & R-P7-04 (`crates/fam-cli/`)**: Implemented the `fam` binary (`clap` CLI) with headless `-p/--print` (`--output-format text|json|stream-json`), `--model`, `--role`, `--local-only`, `--ollama-url`, `doctor [--json]`, `config show --effective`, `trace replay|stats`, `migrate --from <dir> --to <dir> [--dry-run]`, `panic [--resume]`, and `memory list|search`.

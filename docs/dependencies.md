@@ -60,6 +60,13 @@ Every dependency added to `[workspace.dependencies]` or any `crates/*/Cargo.toml
 |---|---|---|---|---|
 | `tokio-tungstenite` (`0.26`) | Async WebSocket client for CDP browser control | `chromiumoxide` | MIT | Thin, low-overhead CDP transport |
 
+## Phase 8 Approved Set
+
+| Crate | Purpose | Alternatives Considered | License | Notes |
+|---|---|---|---|---|
+| `axum` (`0.8`) | Deterministic local fixture web servers for evals | `actix-web`, `warp` | MIT | Built on `tokio`/`hyper`/`tower` already in `Cargo.lock` |
+
+
 
 
 

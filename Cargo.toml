@@ -28,6 +28,8 @@ members = [
   "crates/fam-admin",
   "crates/fam-agent",
   "crates/fam-cli",
+  "crates/fam-eval",
+  "crates/fam-improve",
   "servers/fs",
   "servers/sandbox",
   "servers/desktop",
@@ -44,6 +46,7 @@ rust-version = "1.85"
 
 [workspace.dependencies]
 anyhow = "1.0"
+axum = "0.8"
 bytes = "1.7"
 cap-std = "3.4"
 clap = { version = "4.5", features = ["derive"] }
@@ -96,6 +99,8 @@ fam-browser = { path = "crates/fam-browser" }
 fam-desktop-core = { path = "crates/fam-desktop" }
 fam-admin = { path = "crates/fam-admin" }
 fam-agent = { path = "crates/fam-agent" }
+fam-eval = { path = "crates/fam-eval" }
+fam-improve = { path = "crates/fam-improve" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
