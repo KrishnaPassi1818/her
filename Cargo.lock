@@ -676,6 +676,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "fam-agent"
+version = "0.1.0"
+dependencies = [
+ "fam-config",
+ "fam-context",
+ "fam-memory",
+ "fam-policy",
+ "fam-provider",
+ "fam-session",
+ "fam-testkit",
+ "fam-tools",
+ "fam-trace",
+ "fam-types",
+ "futures",
+ "globset",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "fam-browser"
 version = "0.1.0"
 dependencies = [

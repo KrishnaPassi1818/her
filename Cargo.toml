@@ -26,6 +26,7 @@ members = [
   "crates/fam-browser",
   "crates/fam-desktop",
   "crates/fam-admin",
+  "crates/fam-agent",
   "servers/fs",
   "servers/sandbox",
   "servers/desktop",
@@ -93,6 +94,7 @@ fam-mcp = { path = "crates/fam-mcp" }
 fam-browser = { path = "crates/fam-browser" }
 fam-desktop-core = { path = "crates/fam-desktop" }
 fam-admin = { path = "crates/fam-admin" }
+fam-agent = { path = "crates/fam-agent" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

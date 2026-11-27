@@ -1,0 +1,32 @@
+[package]
+name = "fam-agent"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Agent loop state machine, Session API, handoff, subagents, hooks, skills, and fix-loop"
+
+[dependencies]
+fam-config.workspace = true
+fam-context.workspace = true
+fam-memory.workspace = true
+fam-policy.workspace = true
+fam-provider.workspace = true
+fam-session.workspace = true
+fam-tools.workspace = true
+fam-trace.workspace = true
+fam-types.workspace = true
+futures.workspace = true
+globset.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+fam-testkit.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

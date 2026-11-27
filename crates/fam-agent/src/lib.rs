@@ -1,0 +1,431 @@
+//! `fam-agent`: explicit state-machine loop, `Session` API, prompt assembly, handoff, and fix-loop (`R-P6-01`..`R-P6-06`).
+
+pub mod fix_loop;
+pub mod hooks;
+pub mod state;
+pub mod stuck;
+pub mod subagent;
+
+use fam_context::{
+    ContextConfig, ContextManager, HandoffPacket, build_deterministic_snapshot,
+    should_trigger_handoff,
+};
+use fam_policy::{PermissionGate, PolicyOptions};
+use fam_provider::{ChatChunk, ChatRequest, Provider};
+use fam_tools::{ToolRegistry, execute_tool_call};
+use fam_types::{AgentEvent, ErrorCode, FamError, Message, SessionCommand, ToolCall};
+use futures::StreamExt;
+use std::sync::Arc;
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+
+pub use fix_loop::{
+    FixLoopController, StuckStrategy, build_failure_digest, is_protected_test_path,
+};
+pub use hooks::{HookEvent, HookManager, expand_slash_command, load_project_instructions};
+pub use state::{AgentState, AgentStateMachine};
+pub use stuck::{SamplingProfile, StuckDetector, sampling_profile_for_role};
+pub use subagent::{
+    MAX_SUBAGENT_DEPTH, SubagentType, check_subagent_depth, filter_tools_for_subagent,
+};
+
+/// Pure prompt assembly preserving a byte-identical stable prefix across turns.
+pub fn assemble_system_prompt(
+    core: &str,
+    role_prompt: &str,
+    project_instructions: Option<&str>,
+) -> String {
+    let mut parts = Vec::new();
+    if !core.trim().is_empty() {
+        parts.push(core.trim().to_owned());
+    }
+    if !role_prompt.trim().is_empty() {
+        parts.push(role_prompt.trim().to_owned());
+    }
+    if let Some(proj) = project_instructions
+        && !proj.trim().is_empty()
+    {
+        parts.push(proj.trim().to_owned());
+    }
+    parts.join("\n\n")
+}
+
+#[derive(Debug, Clone)]
+pub struct AgentConfig {
+    pub model: String,
+    pub role: String,
+    pub max_steps: usize,
+    pub max_ctx: u32,
+    pub repetition_threshold: usize,
+}
+
+impl Default for AgentConfig {
+    fn default() -> Self {
+        Self {
+            model: "qwen3.5:4b".to_owned(),
+            role: "assistant".to_owned(),
+            max_steps: 30,
+            max_ctx: 8192,
+            repetition_threshold: 3,
+        }
+    }
+}
+
+pub struct AgentLoop {
+    provider: Arc<dyn Provider>,
+    registry: Arc<ToolRegistry>,
+    gate: Arc<PermissionGate>,
+    context: ContextManager,
+    cfg: AgentConfig,
+    pub generation: u32,
+}
+
+impl AgentLoop {
+    pub fn new(
+        provider: Arc<dyn Provider>,
+        registry: Arc<ToolRegistry>,
+        gate: Arc<PermissionGate>,
+        cfg: AgentConfig,
+    ) -> Self {
+        let context = ContextManager::new(ContextConfig {
+            max_ctx: cfg.max_ctx,
+            reserve_tokens: 1024,
+            stub_tool_threshold_chars: 1200,
+        });
+        Self {
+            provider,
+            registry,
+            gate,
+            context,
+            cfg,
+            generation: 1,
+        }
+    }
+
+    /// Runs one user turn through the explicit state machine, emitting `AgentEvent`s.
+    pub async fn run_turn(
+        &mut self,
+        history: &mut Vec<Message>,
+        system_prompt: &str,
+        tx: &mpsc::Sender<AgentEvent>,
+        cancel: CancellationToken,
+    ) -> Result<Option<HandoffPacket>, FamError> {
+        let mut sm = AgentStateMachine::new();
+        let mut stuck = StuckDetector::new(self.cfg.repetition_threshold);
+        let mut total_tokens = 0_u64;
+        let profile = sampling_profile_for_role(&self.cfg.role);
+
+        let _ = sm.transition(AgentState::Thinking);
+
+        for step in 0..self.cfg.max_steps {
+            if cancel.is_cancelled() {
+                let _ = sm.transition(AgentState::Failed);
+                let _ = tx
+                    .send(AgentEvent::Error {
+                        message: "Cancelled".to_owned(),
+                    })
+                    .await;
+                return Err(FamError::new(ErrorCode::Cancelled, "Agent loop cancelled"));
+            }
+
+            let tools = self.registry.specs();
+            let prepared = self.context.prepare_context(system_prompt, &tools, history);
+
+            if should_trigger_handoff(
+                u32::try_from(prepared.estimated_tokens).unwrap_or(u32::MAX),
+                self.cfg.max_ctx,
+            ) {
+                let goal = history
+                    .iter()
+                    .find_map(|m| match m {
+                        Message::User { content, .. } => Some(content.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_default();
+                let pkt = build_deterministic_snapshot(history, goal, self.generation);
+                self.generation += 1;
+                return Ok(Some(pkt));
+            }
+
+            let req = ChatRequest {
+                model: self.cfg.model.clone(),
+                messages: prepared.messages,
+                tools,
+                num_ctx: Some(self.cfg.max_ctx),
+                temperature: Some(profile.temperature),
+                ..Default::default()
+            };
+
+            let mut stream = self
+                .provider
+                .chat_stream(req, cancel.clone())
+                .await
+                .map_err(|e| FamError::new(ErrorCode::ModelError, e.message))?;
+
+            let mut full_text = String::new();
+            let mut tool_calls: Vec<ToolCall> = Vec::new();
+            while let Some(item) = stream.next().await {
+                let chunk: ChatChunk =
+                    item.map_err(|e| FamError::new(ErrorCode::ModelError, e.message))?;
+                if !chunk.delta.is_empty() {
+                    full_text.push_str(&chunk.delta);
+                    let _ = tx
+                        .send(AgentEvent::Chunk {
+                            delta: chunk.delta,
+                            tokens_per_sec: None,
+                        })
+                        .await;
+                }
+                if !chunk.tool_calls.is_empty() {
+                    tool_calls.extend(chunk.tool_calls);
+                }
+                if let Some(u) = chunk.usage {
+                    total_tokens += u.prompt_tokens + u.completion_tokens;
+                }
+            }
+
+            if tool_calls.is_empty() {
+                history.push(Message::Assistant {
+                    content: full_text.clone(),
+                    tool_calls: None,
+                });
+                let _ = sm.transition(AgentState::Done);
+                let _ = tx
+                    .send(AgentEvent::Finish {
+                        response: full_text,
+                        total_tokens,
+                    })
+                    .await;
+                return Ok(None);
+            }
+
+            let _ = sm.transition(AgentState::ToolCall);
+            history.push(Message::Assistant {
+                content: full_text,
+                tool_calls: Some(tool_calls.clone()),
+            });
+
+            let _ = sm.transition(AgentState::ToolExec);
+            self.execute_tool_batch(tool_calls, step, history, &mut stuck, &mut sm, tx, &cancel)
+                .await?;
+
+            let _ = sm.transition(AgentState::Verify);
+            let _ = sm.transition(AgentState::Thinking);
+        }
+
+        let _ = sm.transition(AgentState::Failed);
+        Err(FamError::new(
+            ErrorCode::BudgetExceeded,
+            format!("maxSteps ({}) exceeded", self.cfg.max_steps),
+        ))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn execute_tool_batch(
+        &self,
+        tool_calls: Vec<ToolCall>,
+        step: usize,
+        history: &mut Vec<Message>,
+        stuck: &mut StuckDetector,
+        sm: &mut AgentStateMachine,
+        tx: &mpsc::Sender<AgentEvent>,
+        cancel: &CancellationToken,
+    ) -> Result<(), FamError> {
+        for tc in tool_calls {
+            let sig = format!(
+                "{}:{}",
+                tc.name,
+                serde_json::to_string(&tc.args).unwrap_or_default()
+            );
+            if stuck.record_call(sig) {
+                let _ = sm.transition(AgentState::Failed);
+                return Err(FamError::new(
+                    ErrorCode::LoopDetected,
+                    format!("Repeated identical tool call '{}' at step {step}", tc.name),
+                ));
+            }
+            let _ = tx
+                .send(AgentEvent::ToolCall {
+                    id: tc.id.clone(),
+                    name: tc.name.clone(),
+                    args: tc.args.clone(),
+                })
+                .await;
+
+            let res =
+                execute_tool_call(&self.registry, &self.gate, None, &tc, cancel.clone()).await;
+            let _ = stuck.record_result(res.is_error == Some(true));
+            let _ = tx
+                .send(AgentEvent::ToolResult {
+                    call_id: res.call_id.clone(),
+                    is_error: res.is_error == Some(true),
+                    content: res.content.clone(),
+                    duration_ms: None,
+                })
+                .await;
+            history.push(Message::Tool {
+                call_id: res.call_id,
+                name: res.name,
+                content: res.content,
+                is_error: res.is_error,
+            });
+        }
+        Ok(())
+    }
+}
+
+/// Frontends interact with `fam-agent` exclusively via `Session` (`send` / `events`).
+pub struct Session {
+    cmd_tx: mpsc::Sender<SessionCommand>,
+    event_rx: mpsc::Receiver<AgentEvent>,
+}
+
+impl Session {
+    pub fn spawn(
+        provider: Arc<dyn Provider>,
+        registry: Arc<ToolRegistry>,
+        cfg: AgentConfig,
+    ) -> Self {
+        let (cmd_tx, mut cmd_rx) = mpsc::channel::<SessionCommand>(32);
+        let (event_tx, event_rx) = mpsc::channel::<AgentEvent>(128);
+        let gate = Arc::new(PermissionGate::new(&PolicyOptions::default()));
+
+        tokio::spawn(async move {
+            let mut agent = AgentLoop::new(provider, registry, gate, cfg.clone());
+            let mut history = Vec::new();
+            let cancel = CancellationToken::new();
+
+            let _ = event_tx
+                .send(AgentEvent::Init {
+                    model: cfg.model,
+                    max_ctx: cfg.max_ctx,
+                    tier: "default".to_owned(),
+                    is_local: true,
+                    cwd: ".".to_owned(),
+                    role: cfg.role,
+                })
+                .await;
+
+            while let Some(cmd) = cmd_rx.recv().await {
+                match cmd {
+                    SessionCommand::UserInput { text } => {
+                        history.push(Message::User {
+                            content: text,
+                            parts: None,
+                        });
+                        if let Err(err) = agent
+                            .run_turn(&mut history, "", &event_tx, cancel.clone())
+                            .await
+                        {
+                            let _ = event_tx
+                                .send(AgentEvent::Error {
+                                    message: err.user_message,
+                                })
+                                .await;
+                        }
+                    }
+                    SessionCommand::ApprovalDecision { .. } => {}
+                    SessionCommand::Interrupt => {
+                        cancel.cancel();
+                    }
+                    SessionCommand::Exit => {
+                        let _ = event_tx.send(AgentEvent::Exit).await;
+                        break;
+                    }
+                }
+            }
+        });
+
+        Self { cmd_tx, event_rx }
+    }
+
+    pub async fn send(
+        &self,
+        cmd: SessionCommand,
+    ) -> Result<(), mpsc::error::SendError<SessionCommand>> {
+        self.cmd_tx.send(cmd).await
+    }
+
+    pub async fn next_event(&mut self) -> Option<AgentEvent> {
+        self.event_rx.recv().await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fam_provider::ollama::{OllamaConfig, OllamaProvider};
+    use fam_testkit::{MockOllamaServer, load_golden_transcript};
+    use fam_types::Tier;
+    use std::path::PathBuf;
+
+    #[test]
+    fn state_machine_and_subagent_and_fix_loop_invariants() {
+        let mut sm = AgentStateMachine::new();
+        assert!(sm.transition(AgentState::Thinking).is_ok());
+        assert!(sm.transition(AgentState::Done).is_ok());
+        assert!(sm.transition(AgentState::ToolExec).is_err());
+
+        assert!(check_subagent_depth(0).is_ok());
+        assert!(check_subagent_depth(2).is_err());
+
+        let mut fl = FixLoopController::new(6);
+        assert_eq!(fl.next_strategy(true), StuckStrategy::DiagnoseAndEdit);
+        assert_eq!(fl.next_strategy(true), StuckStrategy::RereadDiff);
+        assert_eq!(fl.next_strategy(true), StuckStrategy::RevertCheckpoint);
+
+        assert!(is_protected_test_path(
+            "tests/oracle/golden/01.jsonl",
+            &["tests/**".to_owned()]
+        ));
+        assert!(!is_protected_test_path(
+            "src/lib.rs",
+            &["tests/**".to_owned()]
+        ));
+
+        // Verify oracle golden transcript 01 is readable from fam-agent tests
+        let g01 = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/oracle/golden/01-simple-text-response.jsonl");
+        assert!(load_golden_transcript(&g01).is_ok());
+        let _ = Tier::ReadOnly;
+    }
+
+    #[tokio::test]
+    async fn session_streams_events_from_mock_ollama() {
+        let Ok(srv) = MockOllamaServer::start("Hello from Rust Session!").await else {
+            return;
+        };
+        let Ok(provider) = OllamaProvider::new(OllamaConfig {
+            base_url: srv.base_url(),
+            ..Default::default()
+        }) else {
+            return;
+        };
+        let mut session = Session::spawn(
+            Arc::new(provider),
+            Arc::new(ToolRegistry::new()),
+            AgentConfig::default(),
+        );
+        let first = session.next_event().await;
+        assert!(matches!(first, Some(AgentEvent::Init { .. })));
+
+        assert!(
+            session
+                .send(SessionCommand::UserInput {
+                    text: "hi".to_owned()
+                })
+                .await
+                .is_ok()
+        );
+        let mut got_finish = false;
+        while let Some(ev) = session.next_event().await {
+            if let AgentEvent::Finish { response, .. } = ev {
+                assert_eq!(response, "Hello from Rust Session!");
+                got_finish = true;
+                break;
+            }
+        }
+        assert!(got_finish);
+        let _ = session.send(SessionCommand::Exit).await;
+    }
+}

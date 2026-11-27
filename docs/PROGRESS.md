@@ -1,5 +1,18 @@
 # Development Progress Log
 
+## 2026-11-27 antigravity plan-rust-migration Phase 6: Agent Layer (status: done)
+- **What changed**:
+  - **R-P6-01 (`crates/fam-agent/src/{lib,state}.rs`)**: Implemented explicit `AgentStateMachine` (`Idle -> Thinking -> ToolCall -> AwaitingApproval -> ToolExec -> Verify -> Done/Failed`), `assemble_system_prompt`, `AgentLoop::run_turn`, and `Session` (`send(SessionCommand)` / `next_event()`).
+  - **R-P6-02 (Handoff)**: Wired `should_trigger_handoff` + `build_deterministic_snapshot` + `generation` swap into `AgentLoop::run_turn`.
+  - **R-P6-03 (`crates/fam-agent/src/subagent.rs`)**: Implemented `SubagentType`, `check_subagent_depth` (`MAX_SUBAGENT_DEPTH = 2`), and `filter_tools_for_subagent` (read-only filtering for `Explore`/`Plan`).
+  - **R-P6-04 (`crates/fam-agent/src/hooks.rs`)**: Implemented `HookManager` (`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`), `load_project_instructions` (`FAM.md`/`AGENTS.md`), and `expand_slash_command` (`.fam/commands/*.md` `$ARGUMENTS`).
+  - **R-P6-05 (`crates/fam-agent/src/fix_loop.rs`)**: Implemented `FixLoopController` (5-level `StuckStrategy` escalation), `build_failure_digest`, and `is_protected_test_path`.
+  - **R-P6-06 (`crates/fam-agent/src/stuck.rs`)**: Implemented `StuckDetector` (identical call repeat & consecutive error streak) and `sampling_profile_for_role`.
+- **Tests run + results**:
+  - `CARGO_BUILD_JOBS=4 cargo xtask ci`: **88 workspace tests passed, 0 failed** (`fam_agent` 2, plus 86 from P0–P5), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `check-deps`, `check-languages` (`rust_share=21.4%`), and `gen-schemas --check` all passed.
+- **Open issues / next step**:
+  - Phase 6 gate passed. Ready for **Phase 7 (`rust/P7-frontends-cli`)**: `fam-cli` (`fam` binary), `fam doctor`, `fam config`, `fam trace`, `fam migrate`, `fam panic`, headless `-p --output-format text|json|stream-json`, and in-process `fam-tui` integration.
+
 ## 2026-11-27 antigravity plan-rust-migration Phase 5: MCP, Browser, Desktop & Admin (status: done)
 - **What changed**:
   - **R-P5-01 (`crates/fam-mcp/`)**: Implemented `McpStdioClient` (JSON-RPC 2.0 `initialize`, `tools/list`, `tools/call` with `kill_on_drop`), `McpSupervisor` (circuit breaker), and `sanitize_tool_alias`.
