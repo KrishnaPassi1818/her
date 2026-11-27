@@ -1,0 +1,2 @@
+{"kind":"meta","id":"22","slug":"panic-lock-blocks-tools","description":"Global pause_all kill switch blocks tool execution","prompt":"Panic lock test","role":"assistant","tier":"medium"}
+{"kind":"permission_decision","paused":true,"result":{"granted":false,"tier":0,"requiresPrompt":false,"reason":"Oracle panic lock test"}}

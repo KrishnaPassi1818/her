@@ -1,0 +1,4 @@
+{"kind":"meta","id":"37","slug":"browser-exploration-destructive-guard","description":"ExplorationLedger tracks visited states and G5 blocks destructive controls","prompt":"Explore page safely","role":"assistant","tier":"medium"}
+{"kind":"exploration","visited":[{"0":"h","1":"t","2":"t","3":"p","4":":","5":"/","6":"/","7":"l","8":"o","9":"c","10":"a","11":"l","12":"h","13":"o","14":"s","15":"t","16":":","17":"8","18":"0","19":"8","20":"0","21":"/","22":"h","23":"o","24":"m","25":"e","timestamp":"2026-11-27T17:49:31.647Z"}],"report":"# Exploration Sitemap & Feature Inventory\n\nVisited states: 1\n\n- **undefined**: undefined"}
+{"kind":"g5_guard","label":"Delete Account","blocked":true}
+{"kind":"g5_guard","label":"Next Page","blocked":false}

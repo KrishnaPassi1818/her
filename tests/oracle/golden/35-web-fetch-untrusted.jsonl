@@ -1,0 +1,16 @@
+{"kind":"meta","id":"35","slug":"web-fetch-untrusted","description":"Web fetch wraps content as untrusted data","prompt":"Fetch http://localhost:3000/page","role":"assistant","tier":"medium"}
+{"kind":"event","type":"state_change","state":"UNDERSTANDING","previousState":"IDLE","detail":"Processing user objective"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"UNDERSTANDING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c1","name":"web_fetch_markdown","args":{"url":"http://localhost:3000/page"}}}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c1","name":"web_fetch_markdown","content":"<untrusted_web_content>Hello World</untrusted_web_content>","isError":false,"normalized":{"execution_id":"c1","task_id":"task_1795801771633_3updp0","tool":"web_fetch_markdown","status":"succeeded","arguments":{"url":"http://localhost:3000/page"},"result":"<untrusted_web_content>Hello World</untrusted_web_content>","error":null,"duration_ms":4,"verified":true}}}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"OBSERVING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"Summarized local page."}
+{"kind":"event","type":"state_change","state":"VERIFYING","previousState":"REASONING","detail":"Verifying final task response"}
+{"kind":"event","type":"state_change","state":"COMPLETED","previousState":"VERIFYING","detail":"Finished execution"}
+{"kind":"event","type":"finish","response":"Summarized local page.","steps":2,"totalTokens":47}

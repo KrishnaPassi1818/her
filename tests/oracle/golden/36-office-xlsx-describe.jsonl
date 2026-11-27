@@ -1,0 +1,16 @@
+{"kind":"meta","id":"36","slug":"office-xlsx-describe","description":"Office xlsx_describe + xlsx_read_range flow","prompt":"Inspect budget.xlsx","role":"assistant","tier":"medium"}
+{"kind":"event","type":"state_change","state":"UNDERSTANDING","previousState":"IDLE","detail":"Processing user objective"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"UNDERSTANDING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c1","name":"office_xlsx_describe","args":{"path":"budget.xlsx"}}}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c1","name":"office_xlsx_describe","content":"{\"sheets\":[{\"name\":\"Summary\",\"rows\":10,\"cols\":4}]}","isError":false,"normalized":{"execution_id":"c1","task_id":"task_1795801771641_qjvehv","tool":"office_xlsx_describe","status":"succeeded","arguments":{"path":"budget.xlsx"},"result":{"sheets":[{"name":"Summary","rows":10,"cols":4}]},"error":null,"duration_ms":4,"verified":true}}}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"OBSERVING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"budget.xlsx has 1 sheet: Summary (10x4)."}
+{"kind":"event","type":"state_change","state":"VERIFYING","previousState":"REASONING","detail":"Verifying final task response"}
+{"kind":"event","type":"state_change","state":"COMPLETED","previousState":"VERIFYING","detail":"Finished execution"}
+{"kind":"event","type":"finish","response":"budget.xlsx has 1 sheet: Summary (10x4).","steps":2,"totalTokens":39}

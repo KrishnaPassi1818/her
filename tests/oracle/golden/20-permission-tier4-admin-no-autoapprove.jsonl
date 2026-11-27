@@ -1,0 +1,2 @@
+{"kind":"meta","id":"20","slug":"permission-tier4-admin-no-autoapprove","description":"Tier 4 admin tool is never auto-approved even with wildcard session grant","prompt":"Admin check","role":"assistant","tier":"medium"}
+{"kind":"permission_decision","result":{"granted":false,"tier":4,"requiresPrompt":true,"reason":"Admin tool 'admin_service_restart' (Tier 4) requires explicit confirmation"}}

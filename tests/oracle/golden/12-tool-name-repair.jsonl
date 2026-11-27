@@ -1,0 +1,4 @@
+{"kind":"meta","id":"12","slug":"tool-name-repair","description":"repairToolName normalizes dot names and Levenshtein typos","prompt":"Repair tool names","role":"assistant","tier":"medium"}
+{"kind":"name_repair","input":"fs.read_file","output":"fs_read_file"}
+{"kind":"name_repair","input":"fs_read_fil","output":"fs_read_file"}
+{"kind":"name_repair","input":"git.status","output":"git_status"}

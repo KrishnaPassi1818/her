@@ -1,0 +1,2 @@
+{"kind":"meta","id":"21","slug":"policy-deny-overrides-allow","description":"Explicit deny glob overrides allow glob","prompt":"Deny override test","role":"assistant","tier":"medium"}
+{"kind":"permission_decision","result":{"granted":false,"tier":2,"reason":"Policy denied tool 'fs_trash' by rule 'fs_trash'","requiresPrompt":false}}

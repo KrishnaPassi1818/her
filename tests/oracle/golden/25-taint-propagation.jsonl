@@ -1,0 +1,2 @@
+{"kind":"meta","id":"25","slug":"taint-propagation","description":"Tainted tool output marks PermissionGate tainted","prompt":"Taint test","role":"assistant","tier":"medium"}
+{"kind":"taint_state","isTainted":true}

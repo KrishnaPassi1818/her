@@ -1,0 +1,3 @@
+{"kind":"meta","id":"19","slug":"permission-tier3-shell","description":"Tier 3 shell command requires approval unless allowlisted","prompt":"Run echo hi","role":"assistant","tier":"medium"}
+{"kind":"permission_decision","command":"git status","result":{"granted":true,"tier":3}}
+{"kind":"permission_decision","command":"rm -rf /tmp/x","result":{"granted":false,"tier":3,"requiresPrompt":true,"reason":"Tool 'sandbox_run_command' (Tier 3) requires approval"}}

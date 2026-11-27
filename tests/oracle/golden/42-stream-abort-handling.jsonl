@@ -1,0 +1,6 @@
+{"kind":"meta","id":"42","slug":"stream-abort-handling","description":"Pre-aborted AbortSignal stops loop cleanly","prompt":"Abort test","role":"assistant","tier":"medium"}
+{"kind":"event","type":"state_change","state":"UNDERSTANDING","previousState":"IDLE","detail":"Processing user objective"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"UNDERSTANDING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"CANCELLED","previousState":"TOOL_SELECTION","detail":"Aborted by signal"}
+{"kind":"thrown_error","name":"ModelError","message":"Agent loop interrupted by abort signal"}

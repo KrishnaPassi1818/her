@@ -1,0 +1,27 @@
+{"kind":"meta","id":"18","slug":"permission-tier2-denied","description":"Tier 2 tool blocked when user denies approval","prompt":"Trash important.txt","role":"assistant","tier":"medium"}
+{"kind":"event","type":"state_change","state":"UNDERSTANDING","previousState":"IDLE","detail":"Processing user objective"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"UNDERSTANDING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c1","name":"fs_trash","args":{"path":"important.txt"}}}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c1","name":"fs_trash","content":"Permission denied by user for tool 'fs_trash'","isError":true,"normalized":{"execution_id":"c1","task_id":"task_1795801771553_ocr0fh","tool":"fs_trash","status":"failed","arguments":{"path":"important.txt"},"result":null,"error":"Permission denied by user for tool 'fs_trash'","duration_ms":5,"verified":false}}}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"OBSERVING","detail":"Handling tool execution failure"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"REPLANNING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"Understood, aborted trash."}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"REASONING","detail":"Execution evidence missing for claimed action"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"REPLANNING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"Understood, aborted trash."}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"REASONING","detail":"Execution evidence missing for claimed action"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"REPLANNING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"Understood, aborted trash."}
+{"kind":"event","type":"state_change","state":"VERIFYING","previousState":"REASONING","detail":"Verifying final task response"}
+{"kind":"event","type":"state_change","state":"COMPLETED","previousState":"VERIFYING","detail":"Finished execution"}
+{"kind":"event","type":"finish","response":"Understood, aborted trash.","steps":4,"totalTokens":378}

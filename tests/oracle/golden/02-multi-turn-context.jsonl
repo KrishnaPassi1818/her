@@ -1,0 +1,28 @@
+{"kind":"meta","id":"02","slug":"multi-turn-context","description":"Two-step tool + final answer preserving context","prompt":"Echo alpha then summarize.","role":"assistant","tier":"medium"}
+{"kind":"event","type":"state_change","state":"UNDERSTANDING","previousState":"IDLE","detail":"Processing user objective"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"UNDERSTANDING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"Calling echo."}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c1","name":"echo","args":{"text":"alpha"}}}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c1","name":"echo","content":"Tool call rejected: echo\n- `message` is required (you sent [text])\nValid example: {\"message\":\"example\"}","isError":true,"normalized":{"execution_id":"c1","task_id":"task_1795801771350_r6iy8w","tool":"echo","status":"failed","arguments":{"text":"alpha"},"result":null,"error":"Tool call rejected: echo\n- `message` is required (you sent [text])\nValid example: {\"message\":\"example\"}","duration_ms":21,"verified":false}}}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"OBSERVING","detail":"Handling tool execution failure"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"REPLANNING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"Summary: 4 messages in context."}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"REASONING","detail":"Execution evidence missing for claimed action"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"REPLANNING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"Summary: 6 messages in context."}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"REASONING","detail":"Execution evidence missing for claimed action"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"REPLANNING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"Summary: 8 messages in context."}
+{"kind":"event","type":"state_change","state":"VERIFYING","previousState":"REASONING","detail":"Verifying final task response"}
+{"kind":"event","type":"state_change","state":"COMPLETED","previousState":"VERIFYING","detail":"Finished execution"}
+{"kind":"event","type":"finish","response":"Summary: 8 messages in context.","steps":4,"totalTokens":485}

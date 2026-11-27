@@ -1,0 +1,18 @@
+{"kind":"meta","id":"10","slug":"mixed-read-write-batch","description":"Mixed read and write tools in one turn","prompt":"Read a.txt and write b.txt","role":"assistant","tier":"medium"}
+{"kind":"event","type":"state_change","state":"UNDERSTANDING","previousState":"IDLE","detail":"Processing user objective"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"UNDERSTANDING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c1","name":"fs_read_file","args":{"path":"a.txt"}}}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c2","name":"fs_write_file","args":{"path":"b.txt","content":"ok"}}}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c1","name":"fs_read_file","content":"a-data","isError":false,"normalized":{"execution_id":"c1","task_id":"task_1795801771506_6n6udz","tool":"fs_read_file","status":"succeeded","arguments":{"path":"a.txt"},"result":"a-data","error":null,"duration_ms":6,"verified":true}}}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c2","name":"fs_write_file","content":"b-written","isError":false,"normalized":{"execution_id":"c2","task_id":"task_1795801771506_6n6udz","tool":"fs_write_file","status":"succeeded","arguments":{"path":"b.txt","content":"ok"},"result":"b-written","error":null,"duration_ms":1,"verified":true}}}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"OBSERVING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"Mixed batch done."}
+{"kind":"event","type":"state_change","state":"VERIFYING","previousState":"REASONING","detail":"Verifying final task response"}
+{"kind":"event","type":"state_change","state":"COMPLETED","previousState":"VERIFYING","detail":"Finished execution"}
+{"kind":"event","type":"finish","response":"Mixed batch done.","steps":2,"totalTokens":39}

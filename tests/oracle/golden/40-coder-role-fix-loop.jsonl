@@ -1,0 +1,4 @@
+{"kind":"meta","id":"40","slug":"coder-role-fix-loop","description":"FixLoopController failure digest and protected test guard","prompt":"Diagnose failing test","role":"assistant","tier":"medium"}
+{"kind":"failure_digest","digest":{"signature":"src/math.test.ts:14::src/math.test.ts:14","failingTests":["src/math.test.ts:14"],"locations":["src/math.test.ts:14"],"digestText":"Failing tests: src/math.test.ts:14\nLocations: src/math.test.ts:14\nRelevant errors:\nFAIL src/math.test.ts:14\nError: expected 2 to be 3","tokenEstimate":35}}
+{"kind":"test_integrity","path":"tests/oracle/golden.jsonl","protected":true}
+{"kind":"test_integrity","path":"src/math.ts","protected":false}

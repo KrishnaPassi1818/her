@@ -1,0 +1,3 @@
+{"kind":"meta","id":"23","slug":"privacy-gate-local-only-path","description":"Privacy gate flags .env as local_only","prompt":"Check .env privacy","role":"assistant","tier":"medium"}
+{"kind":"privacy_check","path":".env","localOnly":true}
+{"kind":"privacy_check","path":"src/index.ts","localOnly":false}

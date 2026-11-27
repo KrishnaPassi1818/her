@@ -1,0 +1,4 @@
+{"kind":"meta","id":"38","slug":"desktop-focus-guard","description":"Desktop G4 focus guard blocks terminal/sudo/polkit windows","prompt":"Check focus guard","role":"assistant","tier":"medium"}
+{"kind":"g4_guard","window":"Alacritty - bash","blocked":{"guarded":true,"reason":"Focus guard blocked synthetic input to guarded window: Alacritty - bash"}}
+{"kind":"g4_guard","window":"polkit-gnome-authentication-agent","blocked":{"guarded":true,"reason":"Focus guard blocked synthetic input to guarded window: polkit-gnome-authentication-agent"}}
+{"kind":"g4_guard","window":"fx-calc","blocked":{"guarded":false}}
