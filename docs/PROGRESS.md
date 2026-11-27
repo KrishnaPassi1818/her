@@ -1,5 +1,19 @@
 # Development Progress Log
 
+## 2026-11-27 antigravity plan-rust-migration Phase 0: Inventory, Parity Oracle, Baselines & Freeze (status: done)
+- **What changed**:
+  - **R-P0-07 (`docs/plan-rust-migration.md`, `docs/DECISIONS.md`)**: Imported Rust migration plan on branch `rust/P0-audit-oracle` and recorded **ADR-010** confirming decisions D1–D13 and the TypeScript feature freeze (bug fixes only until P10 cutover).
+  - **R-P0-01 (`docs/AUDIT.md`, `docs/CONTRACTS.md`)**: Updated full-workspace LOC/file inventory (296 TS product files / 38,959 LOC; 44 Rust files / 9,439 LOC) and froze all domain, IPC, config, MCP, CLI, SQLite, trace JSONL, and `~/.fam/` layout contracts.
+  - **R-P0-02 (`scripts/generate-golden-oracle.ts`, `tests/oracle/golden/*.jsonl`)**: Generated **42 deterministic golden oracle transcripts** covering `AgentLoop`, built-ins, memory tools, `find_tools`, `BlobStore`, parallel/serial batches, arg/name repair, permission tiers 0–4, `deny` overrides, `pause_all`, privacy/taint gates, loop/budget limits, handoff, fs/sandbox/git/code/web/office/browser/desktop flows, subagents, coder/router roles, and abort handling.
+  - **R-P0-03 & R-P0-04 (`scripts/generate-tool-and-data-oracle.ts`, `tests/oracle/{tools,data,fixtures}/`)**: Recorded tool input→output oracles (`builtin-echo`, `blob-store`, `memory-tools`, `validator-repair`, `policy-privacy`, `fam-fs-mcp`) on shared ASCII/unicode/large fixtures, plus data oracles (`memory.sqlite`, trace JSONL, `config/*.toml`, `effective-config.json`).
+  - **R-P0-05 & R-P0-06 (`evaluation/baseline-ts/{profile.json,SUMMARY.md}`, `docs/PARITY-NOTES.md`)**: Measured TS baseline (`coldStartMs: 262.95`, `configLoadMs: 5.56`, `perTurnOverheadMs p50: 0.19 / p95: 2.43`, `famFsIpcInitMs: 8.95`, `ollamaTtftMs: 138.09`, `rssMb: 128.8`, `node_modules: 310M`) and documented 6 behaviour ambiguities in `docs/PARITY-NOTES.md`.
+  - **Oracle Integrity Test (`packages/core/src/__tests__/oracle-parity.test.ts`)**: Added Vitest suite validating all 42 golden transcripts, tool oracles, and SQLite/config/trace data oracles.
+- **Tests run + results**:
+  - `pnpm run ci`: **90 passed (90 files), 440 passed | 2 skipped (442 tests)**, `eslint .` 0 errors, `tsc -b` 0 errors, `cargo check` clean.
+  - `cargo test --workspace`: **all workspace tests passed, 0 failed**.
+- **Open issues / next step**:
+  - Phase 0 gate passed. Ready to begin **Phase 1 (`rust/P1-foundation`)**: Cargo workspace skeleton (`edition = "2024"`), `xtask`, CI, `fam-types`, `fam-config`, `fam-trace`, `fam-testkit`, `fam-sys`, and `docs/dependencies.md`.
+
 ## 2026-11-25 antigravity plan-parity-selfimprove Phases 8-9: Docs, Wayland Smoke Checklist & Final Audit (status: done)
 - **What changed**:
   - **Phase 8 (`docs/wayland-smoke.md`)**: Authored manual Hyprland/Wayland smoke checklist separating X11/Xvfb eval metrics from Wayland host checks (D9).
