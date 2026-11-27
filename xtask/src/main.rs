@@ -134,6 +134,7 @@ fn check_languages(strict: bool) -> Result<()> {
 
     for file in files.lines() {
         if file.starts_with("evals/fixtures/")
+            || file.starts_with("test-projects/")
             || file.starts_with("docs/")
             || file.starts_with("third_party/")
             || file.contains("/testdata/")

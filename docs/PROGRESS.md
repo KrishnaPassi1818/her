@@ -1,5 +1,16 @@
 # Development Progress Log
 
+## 2026-11-28 antigravity plan-rust-migration Phase 10: Cutover & Rust-Only Release (status: done)
+- **What changed**:
+  - **R-P10-01 (`xtask/src/main.rs`)**: Removed all TypeScript/JS/Python product code (`packages/`, `servers/{code,git,office,web}`, `scripts/`, `evals/env/`, `evals/generate-72.ts`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig*.json`, `eslint.config.js`, `vitest.config.ts`, `.prettierrc`) while preserving exempt test fixtures (`evals/fixtures/`, `test-projects/`).
+  - **R-P10-02 & R-P10-05 (`README.md`, `docs/MIGRATING.md`)**: Rewrote `README.md` for the Rust workspace (`fam` quickstart, crate map, benchmarks vs legacy TS) and added `docs/MIGRATING.md` for `fam migrate`.
+- **Tests run + results**:
+  - `CARGO_BUILD_JOBS=4 cargo xtask ci`: **96 workspace tests passed, 0 failed**, `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `check-deps`, and `gen-schemas --check` all passed.
+  - `cargo xtask check-languages --strict`: **`rust_files=92, legacy_ts_py_files=0, rust_share=100.0%`**.
+  - Release binary (`target/release/fam`): **8.8 MB**, **1.81 ms p50** cold start, **14.20 MB** idle RSS.
+- **Open issues / next step**:
+  - Rust migration complete (Phases P0–P10).
+
 ## 2026-11-27 antigravity plan-rust-migration Phase 9: Performance, Memory & Robustness Hardening (status: done)
 - **What changed**:
   - **R-P9-01 & R-P9-02 (`docs/perf.md`)**: Built stripped release binary `target/release/fam` (`8.8 MB`, `1m 43s` clean build) and measured cold start (`1.81 ms p50` vs TS `262.95 ms`) and idle RSS (`14.20 MB` vs TS `128.8 MB`).
