@@ -120,6 +120,28 @@
   - Zero VRAM swap thrashing during multi-role agent runs.
   - Any accidental cloud call in `--local-only` or eval mode throws `PrivacyBlocked`.
 
+## ADR-010: Rust Migration Architecture, Decisions (D1–D13), and TypeScript Feature Freeze
+- **Date**: 2026-11-27
+- **Status**: Accepted
+- **Context**: `docs/plan-rust-migration.md` defines the complete migration of `fam` product code from TypeScript/Python to a single-binary Rust workspace (`fam`, plus isolated helper binaries such as `fam-admin` and sandbox/browser/desktop executors). Section 0.4 flags 13 architectural decisions (`D1`–`D13`) and Section 6 (`R-P0-07`) requires formalizing the TypeScript feature freeze.
+- **Decision**:
+  1. **D1 (Rust-only scope)**: All runtime/product code, tests, config schemas, migrations, `xtask` build/CI scripts, and fixture web servers (`axum`) are written in Rust. External programs launched or spoken to (`ollama`, Chromium/Firefox, LSP servers, `git`, `rg`, Tesseract, LibreOffice, Xvfb, system tools) and non-Rust eval fixture projects are exempt.
+  2. **D2 (In-process tools)**: Built-in tools (`fs`, `search`, `shell`, `git`, `code`, `web`, `db`, `office`) run in-process behind a `Tool` trait; separate processes are used only for isolation-critical components (`sandbox`, `browser`, `desktop`, `fam-admin`) and third-party MCP servers.
+  3. **D3 (Frontend ↔ core)**: `fam-tui` (`ratatui`) and `fam-agent` share one process via typed channels; `stream-json` event interface is retained for headless/scripting.
+  4. **D4 (Browser automation)**: CDP client (`chromiumoxide`-style or thin `tokio-tungstenite` fallback) driving Chromium with ref-based accessibility/DOM snapshots.
+  5. **D5 (Vector search)**: `rusqlite` + `sqlite-vec` or `usearch`/`tantivy`, decided by benchmark in Phase 2.
+  6. **D6 (Git)**: `gix` for read operations; `git` binary behind sandbox for complex writes (`merge`/`rebase`/`bisect`).
+  7. **D7 (Sandbox)**: Landlock + seccomp primary on Linux, `bwrap` fallback, `cap-std` for capability-based FS access, cgroup v2 limits for evals.
+  8. **D8 (Allocator)**: Benchmark `mimalloc` vs system allocator in Phase 9; adopt only if measured RSS/latency wins.
+  9. **D9 (Data migration)**: Ship `fam migrate` to import legacy sessions, memory DB, configs, and traces.
+  10. **D10 (Toolchain)**: Pin latest stable Rust in `rust-toolchain.toml`, edition 2024.
+  11. **D11 (TypeScript Feature Freeze)**: **TypeScript code receives bug fixes only** until P10 cutover. New features not yet built are implemented natively in Rust. TS remains runnable until P10.
+  12. **D12 (Platform scope)**: Linux first (CI + evals); macOS/Windows compile via `cfg` and feature flags.
+  13. **D13 (Panic strategy)**: `panic = "unwind"` in release for core so tool panics are isolated via task boundaries/`catch_unwind`; `abort` only in helper binaries.
+- **Consequences**:
+  - Phase 0 (`rust/P0-audit-oracle`) establishes the complete inventory, contract schemas, golden transcripts, tool/data oracles, and TS baselines before Rust workspace construction begins in Phase 1.
+
+
 
 
 
