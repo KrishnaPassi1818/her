@@ -14,6 +14,14 @@ members = [
   "crates/fam-sandbox",
   "crates/fam-tools",
   "crates/fam-session",
+  "crates/fam-tools-fs",
+  "crates/fam-tools-search",
+  "crates/fam-tools-shell",
+  "crates/fam-tools-git",
+  "crates/fam-tools-code",
+  "crates/fam-tools-web",
+  "crates/fam-tools-db",
+  "crates/fam-tools-office",
   "servers/fs",
   "servers/sandbox",
   "servers/desktop",
@@ -35,7 +43,9 @@ cap-std = "3.4"
 clap = { version = "4.5", features = ["derive"] }
 futures = "0.3"
 globset = "0.4"
+ignore = "0.4"
 jsonschema = { version = "0.28", default-features = false }
+quick-xml = "0.37"
 regex = "1.10"
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
@@ -52,6 +62,7 @@ toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
 zeroize = "1.8"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
 
 fam-types = { path = "crates/fam-types" }
 fam-config = { path = "crates/fam-config" }
@@ -65,6 +76,14 @@ fam-policy = { path = "crates/fam-policy" }
 fam-sandbox-core = { path = "crates/fam-sandbox" }
 fam-tools = { path = "crates/fam-tools" }
 fam-session = { path = "crates/fam-session" }
+fam-tools-fs = { path = "crates/fam-tools-fs" }
+fam-tools-search = { path = "crates/fam-tools-search" }
+fam-tools-shell = { path = "crates/fam-tools-shell" }
+fam-tools-git = { path = "crates/fam-tools-git" }
+fam-tools-code = { path = "crates/fam-tools-code" }
+fam-tools-web = { path = "crates/fam-tools-web" }
+fam-tools-db = { path = "crates/fam-tools-db" }
+fam-tools-office = { path = "crates/fam-tools-office" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

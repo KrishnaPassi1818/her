@@ -1,0 +1,22 @@
+[package]
+name = "fam-tools-shell"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+fam-sandbox-core.workspace = true
+fam-tools.workspace = true
+fam-types.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio-util.workspace = true
+
+[lints]
+workspace = true

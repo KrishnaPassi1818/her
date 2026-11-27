@@ -1,5 +1,21 @@
 # Development Progress Log
 
+## 2026-11-27 antigravity plan-rust-migration Phase 4: Native Tools Wave 1 (status: done)
+- **What changed**:
+  - **R-P4-01 (`crates/fam-tools-fs/`)**: Implemented in-process `ReadFileTool` (1-indexed line paging), `WriteFileTool`, `EditFileTool` (exact unique match + whitespace-trimmed fallback), and `GlobTool` (gitignore-aware), all confined via `WorkspaceRoot` (`cap-std`) + `SafePath`.
+  - **R-P4-02 (`crates/fam-tools-search/`)**: Implemented gitignore-aware `GrepTool` (`ignore::WalkBuilder` + `regex`, binary-skipping).
+  - **R-P4-03 (`crates/fam-tools-shell/`)**: Implemented `RunCommandTool` backed by `fam_sandbox_core::run_sandboxed` (`env_clear`, `kill_on_drop`, timeout, output cap).
+  - **R-P4-04 (`crates/fam-tools-git/`)**: Implemented `GitTool` running local git ops via `fam-sandbox-core` with remote operations (`push`, `fetch`, `pull`, `remote`, `clone`) blocked per D5.
+  - **R-P4-05 (`crates/fam-tools-code/`)**: Implemented `TestRunTool` and `parse_test_digest` extracting structured failing lines.
+  - **R-P4-06 (`crates/fam-tools-web/`)**: Implemented `HttpRequestTool` with localhost-by-default / allowlist-gated external hosts and `<untrusted_web_content>` wrapping (`TaintLevel::LocalOnly`).
+  - **R-P4-07 (`crates/fam-tools-db/`)**: Implemented `SqlQueryTool` (`rusqlite` `SQLITE_OPEN_READ_ONLY` + `PRAGMA query_only = ON`, row cap).
+  - **R-P4-08 (`crates/fam-tools-office/`)**: Implemented `DocxReadTool`, `read_docx_text`, and minimal OOXML `write_minimal_pptx` via `zip` + `quick-xml`.
+  - **Dependencies (`docs/dependencies.md`)**: Vetted and documented `ignore`, `zip`, `quick-xml`.
+- **Tests run + results**:
+  - `CARGO_BUILD_JOBS=4 cargo xtask ci`: **82 workspace tests passed, 0 failed** (8 new P4 tool tests + 74 from P0–P3), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `check-deps`, `check-languages` (`rust_share=18.6%`), and `gen-schemas --check` all passed.
+- **Open issues / next step**:
+  - Phase 4 gate passed. Ready for **Phase 5 (`rust/P5-mcp-browser-desktop-admin`)**: `fam-mcp`, `fam-browser` (CDP), `fam-desktop`, and `fam-admin`.
+
 ## 2026-11-27 antigravity plan-rust-migration Phase 3: Tool Runtime, Policy & Sandbox (status: done)
 - **What changed**:
   - **R-P3-03 & R-P3-06 (`crates/fam-policy/`)**: Implemented `PermissionGate` (`ApprovalMode`: `Default`, `AcceptEdits`, `Plan`, `BypassSafe`; `pause_all` > `deny` > `plan` > `admin`/Tier 4 never auto-approved > `allow` > `command_prefix_allowlist` > session grants > tier default), `PrivacyGate` (`globset` local-only paths, secret regex detection, taint tracking), and `SecretValue` (`secrecy::SecretString` with `zeroize` and `[REDACTED]` `Debug`/`Display`).

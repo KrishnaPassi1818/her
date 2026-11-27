@@ -46,4 +46,13 @@ Every dependency added to `[workspace.dependencies]` or any `crates/*/Cargo.toml
 | `secrecy` (`0.10`) | Redacting secret wrapper (`SecretString`) | custom newtype | MIT OR Apache-2.0 | Zeroizes on drop |
 | `zeroize` (`1.8`) | Memory zeroing for secret buffers | manual volatile write | MIT OR Apache-2.0 | Required by `secrecy` |
 
+## Phase 4 Approved Set
+
+| Crate | Purpose | Alternatives Considered | License | Notes |
+|---|---|---|---|---|
+| `ignore` (`0.4`) | Gitignore-aware parallel directory walker | `walkdir` | Unlicense OR MIT | Ripgrep's directory walker |
+| `zip` (`2.2`, `deflate`, no default features) | OOXML archive read/write (`.docx`/`.pptx`/`.xlsx`) | `async_zip` | MIT | Pure Rust |
+| `quick-xml` (`0.37`) | Streaming XML reader/writer for OOXML | `roxmltree` | MIT | Low allocation |
+
+
 
