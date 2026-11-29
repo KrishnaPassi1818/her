@@ -128,7 +128,27 @@ impl AgentLoop {
                 return Err(FamError::new(ErrorCode::Cancelled, "Agent loop cancelled"));
             }
 
-            let tools = self.registry.specs();
+            let all_specs = self.registry.specs();
+            let tools = if all_specs.len() > 10 {
+                let query = history
+                    .iter()
+                    .rev()
+                    .find_map(|m| match m {
+                        Message::User { content, .. } => Some(content.as_str()),
+                        _ => None,
+                    })
+                    .unwrap_or("");
+                const CORE_ALIASES: &[&str] = &[
+                    "fs_read_file",
+                    "fs_write_file",
+                    "fs_edit_file",
+                    "shell_run_command",
+                    "search_grep",
+                ];
+                self.registry.retrieve(query, CORE_ALIASES, 8)
+            } else {
+                all_specs
+            };
             let prepared = self.context.prepare_context(system_prompt, &tools, history);
 
             if should_trigger_handoff(
@@ -295,19 +315,19 @@ impl Session {
         registry: Arc<ToolRegistry>,
         cfg: AgentConfig,
     ) -> Self {
-        Self::spawn_with_policy(provider, registry, cfg, PolicyOptions::default(), None)
+        Self::spawn_with_policy(provider, registry, cfg, &PolicyOptions::default(), None)
     }
 
     pub fn spawn_with_policy(
         provider: Arc<dyn Provider>,
         registry: Arc<ToolRegistry>,
         cfg: AgentConfig,
-        policy: PolicyOptions,
+        policy: &PolicyOptions,
         pause_reason: Option<String>,
     ) -> Self {
         let (cmd_tx, mut cmd_rx) = mpsc::channel::<SessionCommand>(32);
         let (event_tx, event_rx) = mpsc::channel::<AgentEvent>(128);
-        let mut gate_inner = PermissionGate::new(&policy);
+        let mut gate_inner = PermissionGate::new(policy);
         if let Some(reason) = pause_reason {
             gate_inner.set_pause_all(true, Some(reason));
         }
