@@ -75,8 +75,16 @@ impl ToolRegistry {
 
     /// Retrieves top-K tools by keyword/BM25-style overlap plus always-on `core` tools.
     pub fn retrieve(&self, query: &str, core_aliases: &[&str], k: usize) -> Vec<ToolSpec> {
+        const STOP_WORDS: &[&str] = &[
+            "a", "an", "and", "at", "by", "for", "from", "in", "into", "is", "it", "of", "on",
+            "or", "the", "this", "that", "to", "using", "with",
+        ];
         let q_lower = query.to_lowercase();
-        let terms: Vec<&str> = q_lower.split_whitespace().collect();
+        let terms: Vec<&str> = q_lower
+            .split_whitespace()
+            .map(|t| t.trim_matches(|c: char| !c.is_alphanumeric() && c != '_' && c != '.'))
+            .filter(|t| !t.is_empty() && !STOP_WORDS.contains(t))
+            .collect();
 
         let mut scored: Vec<(usize, ToolSpec)> = Vec::new();
         let mut out: Vec<ToolSpec> = Vec::new();
@@ -87,12 +95,23 @@ impl ToolRegistry {
                 out.push(spec.clone());
                 continue;
             }
+            let alias_lower = spec.alias.to_lowercase();
+            let name_lower = spec.name.to_lowercase();
             let hay = format!(
                 "{} {} {} {}",
-                spec.name, spec.alias, spec.description, spec.category
-            )
-            .to_lowercase();
-            let score: usize = terms.iter().filter(|t| hay.contains(**t)).count();
+                name_lower,
+                alias_lower,
+                spec.description.to_lowercase(),
+                spec.category.to_lowercase()
+            );
+            let mut score: usize = 0;
+            for t in &terms {
+                if *t == alias_lower || *t == name_lower {
+                    score += 100;
+                } else if hay.contains(*t) {
+                    score += 1;
+                }
+            }
             if score > 0 {
                 scored.push((score, spec.clone()));
             }
