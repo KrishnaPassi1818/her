@@ -232,6 +232,13 @@ impl AgentLoop {
         cancel: &CancellationToken,
     ) -> Result<(), FamError> {
         for tc in tool_calls {
+            if cancel.is_cancelled() {
+                let _ = sm.transition(AgentState::Failed);
+                return Err(FamError::new(
+                    ErrorCode::Cancelled,
+                    "Agent loop cancelled before tool execution",
+                ));
+            }
             let sig = format!(
                 "{}:{}",
                 tc.name,
@@ -252,15 +259,17 @@ impl AgentLoop {
                 })
                 .await;
 
+            let started = std::time::Instant::now();
             let res =
                 execute_tool_call(&self.registry, &self.gate, None, &tc, cancel.clone()).await;
+            let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
             let _ = stuck.record_result(res.is_error == Some(true));
             let _ = tx
                 .send(AgentEvent::ToolResult {
                     call_id: res.call_id.clone(),
                     is_error: res.is_error == Some(true),
                     content: res.content.clone(),
-                    duration_ms: None,
+                    duration_ms: Some(elapsed_ms),
                 })
                 .await;
             history.push(Message::Tool {

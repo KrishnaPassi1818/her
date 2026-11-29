@@ -160,13 +160,20 @@ pub async fn execute_tool_call(
     let ctx = ToolCtx {
         cancel: cancel.clone(),
     };
-    let handle = tokio::spawn(async move { tool.call(ctx, args_value).await });
+    let mut handle = tokio::spawn(async move { tool.call(ctx, args_value).await });
+    let abort_handle = handle.abort_handle();
 
     let joined = tokio::select! {
         () = cancel.cancelled() => {
+            abort_handle.abort();
             return err_result(call, resolved_name, "Tool execution cancelled");
         }
-        res = tokio::time::timeout(Duration::from_millis(timeout_ms), handle) => res,
+        res = tokio::time::timeout(Duration::from_millis(timeout_ms), &mut handle) => {
+            if res.is_err() {
+                abort_handle.abort();
+            }
+            res
+        }
     };
 
     let output = match joined {
