@@ -153,17 +153,29 @@ pub async fn run_sandboxed(
     cwd: &Path,
     profile: &SandboxProfile,
 ) -> Result<CommandOutput, SandboxError> {
+    let mut path_val = "/usr/local/bin:/usr/bin:/bin".to_owned();
+    if let Ok(home) = std::env::var("HOME") {
+        let cargo_bin = format!("{home}/.cargo/bin");
+        if Path::new(&cargo_bin).exists() {
+            path_val = format!("{cargo_bin}:{path_val}");
+        }
+    }
     let mut cmd = Command::new(program);
     cmd.args(args)
         .current_dir(cwd)
         .env_clear()
-        .env("PATH", "/usr/local/bin:/usr/bin:/bin")
+        .env("PATH", &path_val)
         .env("LANG", "C.UTF-8")
         .env("TERM", "xterm-256color")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    for safe_var in ["HOME", "CARGO_HOME", "RUSTUP_HOME"] {
+        if let Ok(val) = std::env::var(safe_var) {
+            cmd.env(safe_var, val);
+        }
+    }
 
     let fut = cmd.output();
     let out = tokio::time::timeout(Duration::from_millis(profile.timeout_ms), fut)
