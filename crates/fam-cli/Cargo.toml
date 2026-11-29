@@ -18,6 +18,7 @@ fam-config.workspace = true
 fam-desktop-core.workspace = true
 fam-memory.workspace = true
 fam-platform = { path = "../fam-platform" }
+fam-policy.workspace = true
 fam-provider.workspace = true
 fam-sandbox-core.workspace = true
 fam-session.workspace = true

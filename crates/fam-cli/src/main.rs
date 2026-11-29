@@ -6,6 +6,7 @@ use fam_agent::{AgentConfig, Session};
 use fam_config::{FamConfig, LoadConfigOptions, load_config, show_effective_json};
 use fam_desktop_core::WindowsListTool;
 use fam_memory::{MemoryDatabase, migrate_fam_home};
+use fam_policy::{ApprovalMode, PolicyOptions};
 use fam_provider::ollama::{OllamaConfig, OllamaProvider};
 use fam_sandbox_core::{WorkspaceRoot, bwrap_available};
 use fam_tools::ToolRegistry;
@@ -29,6 +30,25 @@ enum OutputFormat {
     Text,
     Json,
     StreamJson,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum CliApprovalMode {
+    Default,
+    AcceptEdits,
+    Plan,
+    BypassSafe,
+}
+
+impl From<CliApprovalMode> for ApprovalMode {
+    fn from(m: CliApprovalMode) -> Self {
+        match m {
+            CliApprovalMode::Default => Self::Default,
+            CliApprovalMode::AcceptEdits => Self::AcceptEdits,
+            CliApprovalMode::Plan => Self::Plan,
+            CliApprovalMode::BypassSafe => Self::BypassSafe,
+        }
+    }
 }
 
 #[derive(Parser)]
@@ -61,6 +81,10 @@ struct Cli {
     /// Override Ollama base URL
     #[arg(long)]
     ollama_url: Option<String>,
+
+    /// Tool approval mode (default, accept-edits, plan, bypass-safe)
+    #[arg(long, value_enum, default_value_t = CliApprovalMode::Default)]
+    approval_mode: CliApprovalMode,
 
     #[command(subcommand)]
     cmd: Option<SubCmd>,
@@ -334,6 +358,7 @@ async fn run_headless(
     model: Option<String>,
     role: Option<String>,
     ollama_url: Option<String>,
+    approval_mode: CliApprovalMode,
 ) -> Result<()> {
     let loaded_cfg = load_effective_config(model.clone(), role.clone())?;
     let provider = OllamaProvider::new(OllamaConfig {
@@ -361,9 +386,26 @@ async fn run_headless(
         cfg.role = r;
     }
 
+    let policy = PolicyOptions {
+        allow: loaded_cfg.policy.allow.clone(),
+        deny: loaded_cfg.policy.deny.clone(),
+        command_prefix_allowlist: loaded_cfg.policy.command_prefix_allowlist.clone(),
+        mode: approval_mode.into(),
+    };
+    let panic_lock = default_panic_lock_path();
+    let pause_reason = if panic_lock.exists() {
+        Some(
+            std::fs::read_to_string(&panic_lock)
+                .unwrap_or_else(|_| "panic.lock engaged".to_owned()),
+        )
+    } else {
+        None
+    };
+
     let cwd = std::env::current_dir()?;
     let registry = build_tool_registry(&cwd)?;
-    let mut session = Session::spawn(Arc::new(provider), Arc::new(registry), cfg);
+    let mut session =
+        Session::spawn_with_policy(Arc::new(provider), Arc::new(registry), cfg, policy, pause_reason);
     session
         .send(SessionCommand::UserInput { text: prompt })
         .await?;
@@ -416,6 +458,7 @@ async fn main() -> Result<()> {
             cli.model,
             cli.role,
             cli.ollama_url,
+            cli.approval_mode,
         )
         .await;
     }

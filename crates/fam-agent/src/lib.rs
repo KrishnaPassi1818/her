@@ -295,9 +295,23 @@ impl Session {
         registry: Arc<ToolRegistry>,
         cfg: AgentConfig,
     ) -> Self {
+        Self::spawn_with_policy(provider, registry, cfg, PolicyOptions::default(), None)
+    }
+
+    pub fn spawn_with_policy(
+        provider: Arc<dyn Provider>,
+        registry: Arc<ToolRegistry>,
+        cfg: AgentConfig,
+        policy: PolicyOptions,
+        pause_reason: Option<String>,
+    ) -> Self {
         let (cmd_tx, mut cmd_rx) = mpsc::channel::<SessionCommand>(32);
         let (event_tx, event_rx) = mpsc::channel::<AgentEvent>(128);
-        let gate = Arc::new(PermissionGate::new(&PolicyOptions::default()));
+        let mut gate_inner = PermissionGate::new(&policy);
+        if let Some(reason) = pause_reason {
+            gate_inner.set_pause_all(true, Some(reason));
+        }
+        let gate = Arc::new(gate_inner);
 
         tokio::spawn(async move {
             let mut agent = AgentLoop::new(provider, registry, gate, cfg.clone());
