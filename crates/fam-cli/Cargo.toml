@@ -16,6 +16,7 @@ clap.workspace = true
 fam-agent.workspace = true
 fam-config.workspace = true
 fam-desktop-core.workspace = true
+fam-mcp.workspace = true
 fam-memory.workspace = true
 fam-platform = { path = "../fam-platform" }
 fam-policy.workspace = true
@@ -33,6 +34,7 @@ fam-tools-shell.workspace = true
 fam-tools-web.workspace = true
 fam-trace.workspace = true
 fam-types.workspace = true
+futures.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

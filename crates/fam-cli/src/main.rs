@@ -1,5 +1,7 @@
 //! `fam` CLI entrypoint (`R-P7-02`, `R-P7-04`).
 
+mod mcp_bridge;
+
 use anyhow::Result;
 use clap::{Parser, Subcommand, ValueEnum};
 use fam_agent::{AgentConfig, Session};
@@ -282,7 +284,11 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
     let (anarc_ok, anarc_det) = match anarc_cmd {
         Some(cmd) => {
             if Path::new(&cmd).exists() {
-                check_bin(&cmd, "--version")
+                if cmd.ends_with("anarc-ctl") {
+                    check_bin(&cmd, "version")
+                } else {
+                    check_bin(&cmd, "--version")
+                }
             } else {
                 (false, format!("configured binary not found: {cmd}"))
             }
@@ -403,9 +409,15 @@ async fn run_headless(
     };
 
     let cwd = std::env::current_dir()?;
-    let registry = build_tool_registry(&cwd)?;
-    let mut session =
-        Session::spawn_with_policy(Arc::new(provider), Arc::new(registry), cfg, policy, pause_reason);
+    let mut registry = build_tool_registry(&cwd)?;
+    mcp_bridge::attach_mcp_servers(&loaded_cfg, &mut registry).await;
+    let mut session = Session::spawn_with_policy(
+        Arc::new(provider),
+        Arc::new(registry),
+        cfg,
+        &policy,
+        pause_reason,
+    );
     session
         .send(SessionCommand::UserInput { text: prompt })
         .await?;
