@@ -3,15 +3,24 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand, ValueEnum};
 use fam_agent::{AgentConfig, Session};
-use fam_config::{LoadConfigOptions, load_config, show_effective_json};
+use fam_config::{FamConfig, LoadConfigOptions, load_config, show_effective_json};
+use fam_desktop_core::WindowsListTool;
 use fam_memory::{MemoryDatabase, migrate_fam_home};
 use fam_provider::ollama::{OllamaConfig, OllamaProvider};
-use fam_sandbox_core::bwrap_available;
+use fam_sandbox_core::{WorkspaceRoot, bwrap_available};
 use fam_tools::ToolRegistry;
+use fam_tools_code::TestRunTool;
+use fam_tools_db::SqlQueryTool;
+use fam_tools_fs::{EditFileTool, GlobTool, ReadFileTool, WriteFileTool};
+use fam_tools_git::GitTool;
+use fam_tools_office::DocxReadTool;
+use fam_tools_search::GrepTool;
+use fam_tools_shell::RunCommandTool;
+use fam_tools_web::HttpRequestTool;
 use fam_trace::read_trace;
 use fam_types::{AgentEvent, SessionCommand};
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
@@ -148,15 +157,130 @@ fn check_bin(name: &str, arg: &str) -> (bool, String) {
     }
 }
 
-fn run_doctor(json_out: bool) -> Result<()> {
+fn default_global_config_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".fam"))
+}
+
+fn load_effective_config(
+    cli_default_model: Option<String>,
+    cli_default_role: Option<String>,
+) -> anyhow::Result<FamConfig> {
+    let cwd = std::env::current_dir()?;
+    Ok(load_config(&LoadConfigOptions {
+        defaults_dir: Some(cwd.join("config")),
+        global_dir: default_global_config_dir(),
+        project_dir: Some(cwd.join(".fam")),
+        cli_default_model,
+        cli_default_role,
+        ..Default::default()
+    })?)
+}
+
+fn build_tool_registry(workspace_root: &Path) -> Result<ToolRegistry> {
+    let root = Arc::new(WorkspaceRoot::open(workspace_root)?);
+    let mut reg = ToolRegistry::new();
+    reg.register(Arc::new(ReadFileTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(WriteFileTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(EditFileTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(GlobTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(GrepTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(RunCommandTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(GitTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(TestRunTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(HttpRequestTool::new(Vec::new())));
+    reg.register(Arc::new(SqlQueryTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(DocxReadTool::new(root)));
+    let platform: Arc<dyn fam_platform::PlatformBackend> = Arc::from(fam_platform::default_backend());
+    reg.register(Arc::new(WindowsListTool::new(platform)));
+    Ok(reg)
+}
+
+async fn check_ollama(base_url: &str) -> (bool, String) {
+    let url = format!("{}/api/tags", base_url.trim_end_matches('/'));
+    let client = match reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(3))
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => return (false, format!("http client error: {e}")),
+    };
+    match client.get(&url).send().await {
+        Ok(resp) if resp.status().is_success() => {
+            if let Ok(json) = resp.json::<serde_json::Value>().await {
+                let count = json
+                    .get("models")
+                    .and_then(|m| m.as_array())
+                    .map_or(0, Vec::len);
+                (true, format!("connected at {base_url} ({count} models)"))
+            } else {
+                (true, format!("connected at {base_url}"))
+            }
+        }
+        Ok(resp) => (
+            false,
+            format!("HTTP {} from {url} — check `ollama serve`", resp.status()),
+        ),
+        Err(e) => (
+            false,
+            format!("unreachable at {base_url} ({e}) — start with `ollama serve`"),
+        ),
+    }
+}
+
+async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
     let (git_ok, git_det) = check_bin("git", "--version");
     let (soffice_ok, soffice_det) = check_bin("soffice", "--version");
     let bwrap_ok = bwrap_available();
+    let cfg_res = load_effective_config(None, None);
+    let (cfg_ok, cfg_det, anarc_cmd) = match cfg_res {
+        Ok(ref cfg) => {
+            let cmd = cfg
+                .servers
+                .servers
+                .get("browser")
+                .and_then(|s| s.command.clone());
+            (
+                true,
+                format!(
+                    "loaded (default_model={}, {} model profiles)",
+                    cfg.general.default_model,
+                    cfg.models.models.len()
+                ),
+                cmd,
+            )
+        }
+        Err(ref e) => (false, format!("config error: {e}"), None),
+    };
+    let ollama_base = ollama_url
+        .or_else(|| std::env::var("OLLAMA_HOST").ok())
+        .unwrap_or_else(|| "http://127.0.0.1:11434".to_owned());
+    let (ollama_ok, ollama_det) = check_ollama(&ollama_base).await;
+    let (anarc_ok, anarc_det) = match anarc_cmd {
+        Some(cmd) => {
+            if Path::new(&cmd).exists() {
+                check_bin(&cmd, "--version")
+            } else {
+                (false, format!("configured binary not found: {cmd}"))
+            }
+        }
+        None => (false, "browser server not configured in servers.toml".to_owned()),
+    };
+
     let checks = vec![
         DoctorCheck {
             component: "OS",
             ok: true,
             detail: format!("{} ({})", std::env::consts::OS, std::env::consts::ARCH),
+        },
+        DoctorCheck {
+            component: "Config",
+            ok: cfg_ok,
+            detail: cfg_det,
+        },
+        DoctorCheck {
+            component: "Ollama",
+            ok: ollama_ok,
+            detail: ollama_det,
         },
         DoctorCheck {
             component: "Git",
@@ -176,6 +300,11 @@ fn run_doctor(json_out: bool) -> Result<()> {
             } else {
                 "not installed".to_owned()
             },
+        },
+        DoctorCheck {
+            component: "ANARC",
+            ok: anarc_ok,
+            detail: anarc_det,
         },
     ];
 
@@ -206,19 +335,35 @@ async fn run_headless(
     role: Option<String>,
     ollama_url: Option<String>,
 ) -> Result<()> {
+    let loaded_cfg = load_effective_config(model.clone(), role.clone())?;
     let provider = OllamaProvider::new(OllamaConfig {
-        base_url: ollama_url.unwrap_or_else(|| "http://127.0.0.1:11434".to_owned()),
+        base_url: ollama_url
+            .or_else(|| std::env::var("OLLAMA_HOST").ok())
+            .unwrap_or_else(|| "http://127.0.0.1:11434".to_owned()),
         ..Default::default()
     })?;
-    let mut cfg = AgentConfig::default();
+    let raw_model = loaded_cfg
+        .general
+        .default_model
+        .strip_prefix("ollama:")
+        .unwrap_or(&loaded_cfg.general.default_model)
+        .to_owned();
+    let mut cfg = AgentConfig {
+        model: raw_model,
+        role: loaded_cfg.general.default_role.clone(),
+        max_steps: usize::try_from(loaded_cfg.general.max_steps).unwrap_or(30),
+        ..Default::default()
+    };
     if let Some(m) = model {
-        cfg.model = m;
+        cfg.model = m.strip_prefix("ollama:").unwrap_or(&m).to_owned();
     }
     if let Some(r) = role {
         cfg.role = r;
     }
 
-    let mut session = Session::spawn(Arc::new(provider), Arc::new(ToolRegistry::new()), cfg);
+    let cwd = std::env::current_dir()?;
+    let registry = build_tool_registry(&cwd)?;
+    let mut session = Session::spawn(Arc::new(provider), Arc::new(registry), cfg);
     session
         .send(SessionCommand::UserInput { text: prompt })
         .await?;
@@ -276,16 +421,11 @@ async fn main() -> Result<()> {
     }
 
     match cli.cmd {
-        Some(SubCmd::Doctor { json }) => run_doctor(json)?,
+        Some(SubCmd::Doctor { json }) => run_doctor(json, cli.ollama_url).await?,
         Some(SubCmd::Config {
             action: ConfigAction::Show { effective: _ },
         }) => {
-            let cfg = load_config(&LoadConfigOptions {
-                defaults_dir: Some(PathBuf::from("config")),
-                cli_default_model: cli.model,
-                cli_default_role: cli.role,
-                ..Default::default()
-            })?;
+            let cfg = load_effective_config(cli.model, cli.role)?;
             println!("{}", show_effective_json(&cfg)?);
         }
         Some(SubCmd::Trace { action }) => match action {

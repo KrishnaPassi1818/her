@@ -330,12 +330,51 @@ fn load_dir_into_table(
     Ok(())
 }
 
+const EMBEDDED_DEFAULTS: &[(&str, &str)] = &[
+    ("default.toml", include_str!("../../../config/default.toml")),
+    ("models.toml", include_str!("../../../config/models.toml")),
+    ("policy.toml", include_str!("../../../config/policy.toml")),
+    ("privacy.toml", include_str!("../../../config/privacy.toml")),
+    ("servers.toml", include_str!("../../../config/servers.toml")),
+    ("routing.toml", include_str!("../../../config/routing.toml")),
+];
+
+fn merge_toml_str(
+    name: &str,
+    raw: &str,
+    acc: &mut toml::map::Map<String, toml::Value>,
+) -> Result<(), ConfigError> {
+    let parsed: toml::Value = toml::from_str(raw).map_err(|err| {
+        let location = err.span().map_or_else(
+            || "line ?".to_owned(),
+            |span| {
+                let (line, col) = line_col_from_span(raw, span.start);
+                format!("line {line}, col {col}")
+            },
+        );
+        ConfigError::TomlParse {
+            file: PathBuf::from(name),
+            location,
+            message: err.message().to_owned(),
+        }
+    })?;
+    if let toml::Value::Table(tbl) = parsed {
+        merge_toml_tables(acc, tbl);
+    }
+    Ok(())
+}
+
 /// Loads layered configuration and validates it into `FamConfig`.
 pub fn load_config(opts: &LoadConfigOptions) -> Result<FamConfig, ConfigError> {
     let mut merged = toml::map::Map::new();
 
-    if let Some(dir) = &opts.defaults_dir {
-        load_dir_into_table(dir, &mut merged)?;
+    match &opts.defaults_dir {
+        Some(dir) if dir.exists() => load_dir_into_table(dir, &mut merged)?,
+        _ => {
+            for &(name, raw) in EMBEDDED_DEFAULTS {
+                merge_toml_str(name, raw, &mut merged)?;
+            }
+        }
     }
     if let Some(dir) = &opts.global_dir {
         load_dir_into_table(dir, &mut merged)?;

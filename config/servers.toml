@@ -1,32 +1,8 @@
 # MCP servers configuration
-
-[servers.fs]
-transport = "stdio"
-command = "target/debug/fam-fs"
-args = ["--root", "."]
-autoStart = true
-enabled = true
-
-[servers.sandbox]
-transport = "stdio"
-command = "target/debug/fam-sandbox"
-args = []
-autoStart = true
-enabled = true
-
-[servers.office]
-transport = "stdio"
-command = "node"
-args = ["servers/office/dist/index.js"]
-autoStart = true
-enabled = true
-
-[servers.web]
-transport = "stdio"
-command = "node"
-args = ["servers/web/dist/index.js"]
-autoStart = true
-enabled = true
+#
+# Core tools (fs, search, shell, git, code, web, db, office, desktop) are
+# compiled natively into `fam` via `fam-tools-*` and `fam-desktop-core`.
+# External MCP servers (such as ANARC browser control) are configured below.
 
 [servers.browser]
 transport = "stdio"
@@ -34,26 +10,3 @@ command = "/home/krishna/anarc/target/release/anarc-ctl"
 args = ["mcp"]
 autoStart = true
 enabled = true
-
-[servers.desktop]
-transport = "stdio"
-command = "target/debug/fam-desktop"
-args = []
-autoStart = false
-enabled = true
-toolGroup = "desktop.apps"
-
-[servers.code]
-transport = "stdio"
-command = "node"
-args = ["servers/code/dist/index.js"]
-autoStart = true
-enabled = true
-
-[servers.git]
-transport = "stdio"
-command = "node"
-args = ["servers/git/dist/index.js"]
-autoStart = true
-enabled = true
-
