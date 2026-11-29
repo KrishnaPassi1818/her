@@ -14,7 +14,10 @@ use fam_sandbox_core::{WorkspaceRoot, bwrap_available};
 use fam_tools::ToolRegistry;
 use fam_tools_code::TestRunTool;
 use fam_tools_db::SqlQueryTool;
-use fam_tools_fs::{EditFileTool, GlobTool, ReadFileTool, WriteFileTool};
+use fam_tools_fs::{
+    DeleteFileTool, EditFileTool, FileInfoTool, GlobTool, ListDirTool, MoveFileTool, ReadFileTool,
+    WriteFileTool,
+};
 use fam_tools_git::GitTool;
 use fam_tools_office::DocxReadTool;
 use fam_tools_search::GrepTool;
@@ -209,6 +212,10 @@ fn build_tool_registry(workspace_root: &Path) -> Result<ToolRegistry> {
     reg.register(Arc::new(WriteFileTool::new(Arc::clone(&root))));
     reg.register(Arc::new(EditFileTool::new(Arc::clone(&root))));
     reg.register(Arc::new(GlobTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(ListDirTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(FileInfoTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(MoveFileTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(DeleteFileTool::new(Arc::clone(&root))));
     reg.register(Arc::new(GrepTool::new(Arc::clone(&root))));
     reg.register(Arc::new(RunCommandTool::new(Arc::clone(&root))));
     reg.register(Arc::new(GitTool::new(Arc::clone(&root))));

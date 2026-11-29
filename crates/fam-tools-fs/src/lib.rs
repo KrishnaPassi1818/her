@@ -365,6 +365,269 @@ impl Tool for GlobTool {
     }
 }
 
+pub struct ListDirTool {
+    root: Arc<WorkspaceRoot>,
+    spec: ToolSpec,
+}
+
+#[derive(Deserialize)]
+struct ListDirArgs {
+    #[serde(default = "default_dot")]
+    path: String,
+}
+
+fn default_dot() -> String {
+    ".".to_owned()
+}
+
+impl ListDirTool {
+    pub fn new(root: Arc<WorkspaceRoot>) -> Self {
+        Self {
+            root,
+            spec: make_spec(
+                "fs.list_dir",
+                "fs_list_dir",
+                "List entries in a directory within the workspace",
+                Tier::ReadOnly,
+                true,
+                serde_json::json!({
+                    "type": "object",
+                    "properties": {
+                        "path": { "type": "string", "default": "." }
+                    }
+                }),
+            ),
+        }
+    }
+}
+
+impl Tool for ListDirTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+
+    fn call(
+        &self,
+        _ctx: ToolCtx,
+        input: serde_json::Value,
+    ) -> BoxFuture<'_, Result<ToolOutput, ToolError>> {
+        Box::pin(async move {
+            let args: ListDirArgs =
+                serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let sp =
+                SafePath::parse(&args.path).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let entries = self
+                .root
+                .list_dir(&sp)
+                .map_err(|e| ToolError::Execution(e.to_string()))?;
+            let lines: Vec<String> = entries
+                .into_iter()
+                .map(|(name, is_dir, size)| {
+                    if is_dir {
+                        format!("{name}/")
+                    } else {
+                        format!("{name} ({size} bytes)")
+                    }
+                })
+                .collect();
+            Ok(ToolOutput {
+                content: lines.join("\n"),
+                ..Default::default()
+            })
+        })
+    }
+}
+
+pub struct FileInfoTool {
+    root: Arc<WorkspaceRoot>,
+    spec: ToolSpec,
+}
+
+#[derive(Deserialize)]
+struct FileInfoArgs {
+    path: String,
+}
+
+impl FileInfoTool {
+    pub fn new(root: Arc<WorkspaceRoot>) -> Self {
+        Self {
+            root,
+            spec: make_spec(
+                "fs.file_info",
+                "fs_file_info",
+                "Get metadata (type, size) for a path within the workspace",
+                Tier::ReadOnly,
+                true,
+                serde_json::json!({
+                    "type": "object",
+                    "properties": {
+                        "path": { "type": "string" }
+                    },
+                    "required": ["path"]
+                }),
+            ),
+        }
+    }
+}
+
+impl Tool for FileInfoTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+
+    fn call(
+        &self,
+        _ctx: ToolCtx,
+        input: serde_json::Value,
+    ) -> BoxFuture<'_, Result<ToolOutput, ToolError>> {
+        Box::pin(async move {
+            let args: FileInfoArgs =
+                serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let sp =
+                SafePath::parse(&args.path).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let (is_dir, is_file, size) = self
+                .root
+                .metadata(&sp)
+                .map_err(|e| ToolError::Execution(e.to_string()))?;
+            let kind = if is_dir {
+                "directory"
+            } else if is_file {
+                "file"
+            } else {
+                "other"
+            };
+            Ok(ToolOutput {
+                content: serde_json::json!({
+                    "path": args.path,
+                    "type": kind,
+                    "size_bytes": size
+                })
+                .to_string(),
+                ..Default::default()
+            })
+        })
+    }
+}
+
+pub struct MoveFileTool {
+    root: Arc<WorkspaceRoot>,
+    spec: ToolSpec,
+}
+
+#[derive(Deserialize)]
+struct MoveArgs {
+    from: String,
+    to: String,
+}
+
+impl MoveFileTool {
+    pub fn new(root: Arc<WorkspaceRoot>) -> Self {
+        Self {
+            root,
+            spec: make_spec(
+                "fs.move_file",
+                "fs_move_file",
+                "Move or rename a file within the workspace",
+                Tier::WorkspaceWrite,
+                false,
+                serde_json::json!({
+                    "type": "object",
+                    "properties": {
+                        "from": { "type": "string" },
+                        "to": { "type": "string" }
+                    },
+                    "required": ["from", "to"]
+                }),
+            ),
+        }
+    }
+}
+
+impl Tool for MoveFileTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+
+    fn call(
+        &self,
+        _ctx: ToolCtx,
+        input: serde_json::Value,
+    ) -> BoxFuture<'_, Result<ToolOutput, ToolError>> {
+        Box::pin(async move {
+            let args: MoveArgs =
+                serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let from_sp =
+                SafePath::parse(&args.from).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let to_sp =
+                SafePath::parse(&args.to).map_err(|e| ToolError::Validation(e.to_string()))?;
+            self.root
+                .rename(&from_sp, &to_sp)
+                .map_err(|e| ToolError::Execution(e.to_string()))?;
+            Ok(ToolOutput {
+                content: format!("moved {} -> {}", args.from, args.to),
+                ..Default::default()
+            })
+        })
+    }
+}
+
+pub struct DeleteFileTool {
+    root: Arc<WorkspaceRoot>,
+    spec: ToolSpec,
+}
+
+#[derive(Deserialize)]
+struct DeleteArgs {
+    path: String,
+}
+
+impl DeleteFileTool {
+    pub fn new(root: Arc<WorkspaceRoot>) -> Self {
+        let mut spec = make_spec(
+            "fs.delete_file",
+            "fs_delete_file",
+            "Delete a file within the workspace",
+            Tier::DestructiveAdmin,
+            false,
+            serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string" }
+                },
+                "required": ["path"]
+            }),
+        );
+        spec.annotations.destructive_hint = Some(true);
+        Self { root, spec }
+    }
+}
+
+impl Tool for DeleteFileTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+
+    fn call(
+        &self,
+        _ctx: ToolCtx,
+        input: serde_json::Value,
+    ) -> BoxFuture<'_, Result<ToolOutput, ToolError>> {
+        Box::pin(async move {
+            let args: DeleteArgs =
+                serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let sp =
+                SafePath::parse(&args.path).map_err(|e| ToolError::Validation(e.to_string()))?;
+            self.root
+                .remove_file(&sp)
+                .map_err(|e| ToolError::Execution(e.to_string()))?;
+            Ok(ToolOutput {
+                content: format!("deleted {}", args.path),
+                ..Default::default()
+            })
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -450,5 +713,140 @@ mod tests {
         times_us.sort_unstable();
         let p50 = times_us.get(10).copied().unwrap_or(0);
         assert!(p50 < 2000, "unexpectedly slow dispatch p50={p50}us");
+    }
+
+    #[tokio::test]
+    async fn fs_list_info_move_delete_and_tier_enforcement() {
+        let Ok(tmp) = tempfile::tempdir() else {
+            return;
+        };
+        let Ok(root) = WorkspaceRoot::open(tmp.path()) else {
+            return;
+        };
+        let root = Arc::new(root);
+        let mut reg = ToolRegistry::new();
+        reg.register(Arc::new(WriteFileTool::new(Arc::clone(&root))));
+        reg.register(Arc::new(ListDirTool::new(Arc::clone(&root))));
+        reg.register(Arc::new(FileInfoTool::new(Arc::clone(&root))));
+        reg.register(Arc::new(MoveFileTool::new(Arc::clone(&root))));
+        reg.register(Arc::new(DeleteFileTool::new(Arc::clone(&root))));
+
+        let gate_default = PermissionGate::new(&PolicyOptions::default());
+        let gate_bypass = PermissionGate::new(&PolicyOptions {
+            mode: fam_policy::ApprovalMode::BypassSafe,
+            ..Default::default()
+        });
+
+        let mut w_args = BTreeMap::new();
+        w_args.insert("path".to_owned(), serde_json::json!("a.txt"));
+        w_args.insert("content".to_owned(), serde_json::json!("abc"));
+        let w_res = execute_tool_call(
+            &reg,
+            &gate_default,
+            None,
+            &ToolCall {
+                id: ToolCallId::from("1"),
+                name: "fs_write_file".to_owned(),
+                args: w_args,
+            },
+            CancellationToken::new(),
+        )
+        .await;
+        assert_eq!(w_res.is_error, Some(false));
+
+        let l_res = execute_tool_call(
+            &reg,
+            &gate_default,
+            None,
+            &ToolCall {
+                id: ToolCallId::from("2"),
+                name: "fs_list_dir".to_owned(),
+                args: BTreeMap::new(),
+            },
+            CancellationToken::new(),
+        )
+        .await;
+        assert_eq!(l_res.is_error, Some(false));
+        assert!(l_res.content.contains("a.txt (3 bytes)"));
+
+        let mut i_args = BTreeMap::new();
+        i_args.insert("path".to_owned(), serde_json::json!("a.txt"));
+        let i_res = execute_tool_call(
+            &reg,
+            &gate_default,
+            None,
+            &ToolCall {
+                id: ToolCallId::from("3"),
+                name: "fs_file_info".to_owned(),
+                args: i_args,
+            },
+            CancellationToken::new(),
+        )
+        .await;
+        assert_eq!(i_res.is_error, Some(false));
+        assert!(i_res.content.contains("\"size_bytes\":3"));
+
+        let mut m_args = BTreeMap::new();
+        m_args.insert("from".to_owned(), serde_json::json!("a.txt"));
+        m_args.insert("to".to_owned(), serde_json::json!("sub/b.txt"));
+        let m_res = execute_tool_call(
+            &reg,
+            &gate_default,
+            None,
+            &ToolCall {
+                id: ToolCallId::from("4"),
+                name: "fs_move_file".to_owned(),
+                args: m_args,
+            },
+            CancellationToken::new(),
+        )
+        .await;
+        assert_eq!(m_res.is_error, Some(false));
+
+        let mut d_args = BTreeMap::new();
+        d_args.insert("path".to_owned(), serde_json::json!("sub/b.txt"));
+        // Tier::Destructive is blocked in Default mode
+        let d_blocked = execute_tool_call(
+            &reg,
+            &gate_default,
+            None,
+            &ToolCall {
+                id: ToolCallId::from("5"),
+                name: "fs_delete_file".to_owned(),
+                args: d_args.clone(),
+            },
+            CancellationToken::new(),
+        )
+        .await;
+        assert_eq!(d_blocked.is_error, Some(true));
+
+        // Tier::DestructiveAdmin is NEVER auto-approved, even in BypassSafe mode
+        let d_bypass = execute_tool_call(
+            &reg,
+            &gate_bypass,
+            None,
+            &ToolCall {
+                id: ToolCallId::from("6"),
+                name: "fs_delete_file".to_owned(),
+                args: d_args,
+            },
+            CancellationToken::new(),
+        )
+        .await;
+        assert_eq!(d_bypass.is_error, Some(true));
+        assert!(tmp.path().join("sub/b.txt").exists());
+
+        // Direct post-approval execution deletes the file
+        let d_tool = DeleteFileTool::new(Arc::clone(&root));
+        let d_direct = d_tool
+            .call(
+                ToolCtx {
+                    cancel: CancellationToken::new(),
+                },
+                serde_json::json!({ "path": "sub/b.txt" }),
+            )
+            .await;
+        assert!(d_direct.is_ok());
+        assert!(!tmp.path().join("sub/b.txt").exists());
     }
 }

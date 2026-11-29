@@ -78,6 +78,38 @@ impl WorkspaceRoot {
         self.dir.write(path.as_path(), contents)?;
         Ok(())
     }
+
+    pub fn list_dir(&self, path: &SafePath) -> Result<Vec<(String, bool, u64)>, SandboxError> {
+        let mut entries = Vec::new();
+        for entry in self.dir.read_dir(path.as_path())? {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let meta = entry.metadata()?;
+            entries.push((name, meta.is_dir(), meta.len()));
+        }
+        entries.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(entries)
+    }
+
+    pub fn metadata(&self, path: &SafePath) -> Result<(bool, bool, u64), SandboxError> {
+        let meta = self.dir.metadata(path.as_path())?;
+        Ok((meta.is_dir(), meta.is_file(), meta.len()))
+    }
+
+    pub fn rename(&self, from: &SafePath, to: &SafePath) -> Result<(), SandboxError> {
+        if let Some(parent) = to.as_path().parent()
+            && !parent.as_os_str().is_empty()
+        {
+            self.dir.create_dir_all(parent)?;
+        }
+        self.dir.rename(from.as_path(), &self.dir, to.as_path())?;
+        Ok(())
+    }
+
+    pub fn remove_file(&self, path: &SafePath) -> Result<(), SandboxError> {
+        self.dir.remove_file(path.as_path())?;
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone)]
