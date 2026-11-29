@@ -65,13 +65,15 @@ impl Tool for McpProxyTool {
 
 fn infer_mcp_tier(tool_name: &str) -> Tier {
     match tool_name {
-        "see" | "read" | "find" | "tabs" | "doctor" | "shot" => Tier::ReadOnly,
+        "see" | "read" | "find" | "tabs" | "doctor" | "shot" | "read_file" | "list_dir"
+        | "grep" | "glob" | "repo_map" => Tier::ReadOnly,
         _ => Tier::PromptWrite,
     }
 }
 
 /// Connects to enabled `autoStart` stdio MCP servers and registers their tools.
-/// Connection failures are non-fatal so native Rust tools remain available.
+/// Connection failures are non-fatal so native Rust tools remain available, and
+/// existing native tool aliases are never overwritten by legacy MCP servers.
 pub async fn attach_mcp_servers(cfg: &FamConfig, registry: &mut ToolRegistry) {
     for (server_name, server_cfg) in &cfg.servers.servers {
         if !server_cfg.enabled || !server_cfg.auto_start {
@@ -93,6 +95,9 @@ pub async fn attach_mcp_servers(cfg: &FamConfig, registry: &mut ToolRegistry) {
         let shared = Arc::new(Mutex::new(client));
         for info in tools {
             let alias = sanitize_tool_alias(server_name, &info.name);
+            if registry.get(&alias).is_some() {
+                continue;
+            }
             let tier = infer_mcp_tier(&info.name);
             let spec = ToolSpec {
                 name: format!("{server_name}.{}", info.name),

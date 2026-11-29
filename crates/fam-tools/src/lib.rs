@@ -151,8 +151,11 @@ pub async fn execute_tool_call(
     if !decision.granted {
         return err_result(
             call,
-            resolved_name,
-            format!("PermissionDenied: {}", decision.reason),
+            resolved_name.clone(),
+            format!(
+                "PermissionDenied ({resolved_name} spec_tier={:?}): {}",
+                spec.tier, decision.reason
+            ),
         );
     }
 
