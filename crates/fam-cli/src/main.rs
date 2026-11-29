@@ -216,7 +216,8 @@ fn build_tool_registry(workspace_root: &Path) -> Result<ToolRegistry> {
     reg.register(Arc::new(HttpRequestTool::new(Vec::new())));
     reg.register(Arc::new(SqlQueryTool::new(Arc::clone(&root))));
     reg.register(Arc::new(DocxReadTool::new(root)));
-    let platform: Arc<dyn fam_platform::PlatformBackend> = Arc::from(fam_platform::default_backend());
+    let platform: Arc<dyn fam_platform::PlatformBackend> =
+        Arc::from(fam_platform::default_backend());
     reg.register(Arc::new(WindowsListTool::new(platform)));
     Ok(reg)
 }
@@ -293,7 +294,10 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
                 (false, format!("configured binary not found: {cmd}"))
             }
         }
-        None => (false, "browser server not configured in servers.toml".to_owned()),
+        None => (
+            false,
+            "browser server not configured in servers.toml".to_owned(),
+        ),
     };
 
     let checks = vec![
@@ -543,34 +547,42 @@ mod tests {
 
     #[tokio::test]
     async fn fs_read_file_is_tier_zero_and_allowed_in_default_mode() {
-        let cfg = load_effective_config(None, None).expect("cfg");
-        let mut reg = build_tool_registry(Path::new(".")).expect("registry");
-        mcp_bridge::attach_mcp_servers(&cfg, &mut reg).await;
-        let spec = reg.get("fs_read_file").expect("fs_read_file").spec().clone();
-        assert_eq!(spec.tier, fam_types::Tier::ReadOnly);
-        let gate = PermissionGate::new(&PolicyOptions {
-            allow: cfg.policy.allow.clone(),
-            deny: cfg.policy.deny.clone(),
-            command_prefix_allowlist: cfg.policy.command_prefix_allowlist.clone(),
-            mode: ApprovalMode::Default,
-        });
-        let dec = gate.check("fs_read_file", spec.tier, None);
-        assert!(dec.granted, "denied: {}", dec.reason);
+        let cfg_res = load_effective_config(None, None);
+        assert!(cfg_res.is_ok());
+        let reg_res = build_tool_registry(Path::new("."));
+        assert!(reg_res.is_ok());
+        if let (Ok(cfg), Ok(mut reg)) = (cfg_res, reg_res) {
+            mcp_bridge::attach_mcp_servers(&cfg, &mut reg).await;
+            let tool_opt = reg.get("fs_read_file");
+            assert!(tool_opt.is_some());
+            if let Some(tool) = tool_opt {
+                let spec = tool.spec().clone();
+                assert_eq!(spec.tier, fam_types::Tier::ReadOnly);
+                let gate = PermissionGate::new(&PolicyOptions {
+                    allow: cfg.policy.allow.clone(),
+                    deny: cfg.policy.deny.clone(),
+                    command_prefix_allowlist: cfg.policy.command_prefix_allowlist.clone(),
+                    mode: ApprovalMode::Default,
+                });
+                let dec = gate.check("fs_read_file", spec.tier, None);
+                assert!(dec.granted, "denied: {}", dec.reason);
 
-        let mut args = std::collections::BTreeMap::new();
-        args.insert("path".to_owned(), serde_json::json!("Cargo.toml"));
-        let res = fam_tools::execute_tool_call(
-            &reg,
-            &gate,
-            None,
-            &fam_types::ToolCall {
-                id: fam_types::ToolCallId::from("1"),
-                name: "fs_read_file".to_owned(),
-                args,
-            },
-            tokio_util::sync::CancellationToken::new(),
-        )
-        .await;
-        assert_eq!(res.is_error, Some(false), "exec error: {}", res.content);
+                let mut args = std::collections::BTreeMap::new();
+                args.insert("path".to_owned(), serde_json::json!("Cargo.toml"));
+                let res = fam_tools::execute_tool_call(
+                    &reg,
+                    &gate,
+                    None,
+                    &fam_types::ToolCall {
+                        id: fam_types::ToolCallId::from("1"),
+                        name: "fs_read_file".to_owned(),
+                        args,
+                    },
+                    tokio_util::sync::CancellationToken::new(),
+                )
+                .await;
+                assert_eq!(res.is_error, Some(false), "exec error: {}", res.content);
+            }
+        }
     }
 }

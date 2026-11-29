@@ -102,6 +102,29 @@ impl AgentLoop {
         }
     }
 
+    fn select_tools_for_turn(&self, history: &[Message]) -> Vec<fam_types::ToolSpec> {
+        const CORE_ALIASES: &[&str] = &[
+            "fs_read_file",
+            "fs_write_file",
+            "fs_edit_file",
+            "shell_run_command",
+            "search_grep",
+        ];
+        let all_specs = self.registry.specs();
+        if all_specs.len() <= 10 {
+            return all_specs;
+        }
+        let query = history
+            .iter()
+            .rev()
+            .find_map(|m| match m {
+                Message::User { content, .. } => Some(content.as_str()),
+                _ => None,
+            })
+            .unwrap_or("");
+        self.registry.retrieve(query, CORE_ALIASES, 8)
+    }
+
     /// Runs one user turn through the explicit state machine, emitting `AgentEvent`s.
     pub async fn run_turn(
         &mut self,
@@ -128,27 +151,7 @@ impl AgentLoop {
                 return Err(FamError::new(ErrorCode::Cancelled, "Agent loop cancelled"));
             }
 
-            let all_specs = self.registry.specs();
-            let tools = if all_specs.len() > 10 {
-                let query = history
-                    .iter()
-                    .rev()
-                    .find_map(|m| match m {
-                        Message::User { content, .. } => Some(content.as_str()),
-                        _ => None,
-                    })
-                    .unwrap_or("");
-                const CORE_ALIASES: &[&str] = &[
-                    "fs_read_file",
-                    "fs_write_file",
-                    "fs_edit_file",
-                    "shell_run_command",
-                    "search_grep",
-                ];
-                self.registry.retrieve(query, CORE_ALIASES, 8)
-            } else {
-                all_specs
-            };
+            let tools = self.select_tools_for_turn(history);
             let prepared = self.context.prepare_context(system_prompt, &tools, history);
 
             if should_trigger_handoff(
