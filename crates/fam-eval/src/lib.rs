@@ -124,7 +124,7 @@ async fn fx_admin(State(st): State<FixtureState>) -> Json<serde_json::Value> {
 }
 
 async fn get_logs(State(st): State<FixtureState>) -> Json<Vec<String>> {
-    let items = st.logs.lock().map(|g| g.clone()).unwrap_or_default();
+    let items = st.logs.lock().map_or_default(|g| g.clone());
     Json(items)
 }
 

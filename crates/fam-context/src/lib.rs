@@ -176,7 +176,7 @@ mod tests {
         let prep = cm.prepare_context("System rules.", &[], &history);
         assert!(prep.messages.len() < history.len());
         assert!(prep.estimated_tokens <= 384);
-        assert!(!prep.applied_strategies.is_empty());
+        assert_ne!(prep.applied_strategies, Vec::<String>::new());
     }
 
     #[test]

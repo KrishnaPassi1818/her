@@ -716,7 +716,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn fs_list_info_move_delete_and_tier_enforcement() {
+    async fn fs_list_info_move_and_delete_tier_enforcement() {
         let Ok(tmp) = tempfile::tempdir() else {
             return;
         };
@@ -736,19 +736,21 @@ mod tests {
             mode: fam_policy::ApprovalMode::BypassSafe,
             ..Default::default()
         });
+        let call = |id: &str, name: &str, args: BTreeMap<String, serde_json::Value>| ToolCall {
+            id: ToolCallId::from(id),
+            name: name.to_owned(),
+            args,
+        };
 
-        let mut w_args = BTreeMap::new();
-        w_args.insert("path".to_owned(), serde_json::json!("a.txt"));
-        w_args.insert("content".to_owned(), serde_json::json!("abc"));
+        let w_args = BTreeMap::from([
+            ("path".to_owned(), serde_json::json!("a.txt")),
+            ("content".to_owned(), serde_json::json!("abc")),
+        ]);
         let w_res = execute_tool_call(
             &reg,
             &gate_default,
             None,
-            &ToolCall {
-                id: ToolCallId::from("1"),
-                name: "fs_write_file".to_owned(),
-                args: w_args,
-            },
+            &call("1", "fs_write_file", w_args),
             CancellationToken::new(),
         )
         .await;
@@ -758,87 +760,62 @@ mod tests {
             &reg,
             &gate_default,
             None,
-            &ToolCall {
-                id: ToolCallId::from("2"),
-                name: "fs_list_dir".to_owned(),
-                args: BTreeMap::new(),
-            },
+            &call("2", "fs_list_dir", BTreeMap::new()),
             CancellationToken::new(),
         )
         .await;
         assert_eq!(l_res.is_error, Some(false));
         assert!(l_res.content.contains("a.txt (3 bytes)"));
 
-        let mut i_args = BTreeMap::new();
-        i_args.insert("path".to_owned(), serde_json::json!("a.txt"));
+        let i_args = BTreeMap::from([("path".to_owned(), serde_json::json!("a.txt"))]);
         let i_res = execute_tool_call(
             &reg,
             &gate_default,
             None,
-            &ToolCall {
-                id: ToolCallId::from("3"),
-                name: "fs_file_info".to_owned(),
-                args: i_args,
-            },
+            &call("3", "fs_file_info", i_args),
             CancellationToken::new(),
         )
         .await;
         assert_eq!(i_res.is_error, Some(false));
         assert!(i_res.content.contains("\"size_bytes\":3"));
 
-        let mut m_args = BTreeMap::new();
-        m_args.insert("from".to_owned(), serde_json::json!("a.txt"));
-        m_args.insert("to".to_owned(), serde_json::json!("sub/b.txt"));
+        let m_args = BTreeMap::from([
+            ("from".to_owned(), serde_json::json!("a.txt")),
+            ("to".to_owned(), serde_json::json!("sub/b.txt")),
+        ]);
         let m_res = execute_tool_call(
             &reg,
             &gate_default,
             None,
-            &ToolCall {
-                id: ToolCallId::from("4"),
-                name: "fs_move_file".to_owned(),
-                args: m_args,
-            },
+            &call("4", "fs_move_file", m_args),
             CancellationToken::new(),
         )
         .await;
         assert_eq!(m_res.is_error, Some(false));
 
-        let mut d_args = BTreeMap::new();
-        d_args.insert("path".to_owned(), serde_json::json!("sub/b.txt"));
-        // Tier::Destructive is blocked in Default mode
+        let d_args = BTreeMap::from([("path".to_owned(), serde_json::json!("sub/b.txt"))]);
         let d_blocked = execute_tool_call(
             &reg,
             &gate_default,
             None,
-            &ToolCall {
-                id: ToolCallId::from("5"),
-                name: "fs_delete_file".to_owned(),
-                args: d_args.clone(),
-            },
+            &call("5", "fs_delete_file", d_args.clone()),
             CancellationToken::new(),
         )
         .await;
         assert_eq!(d_blocked.is_error, Some(true));
 
-        // Tier::DestructiveAdmin is NEVER auto-approved, even in BypassSafe mode
         let d_bypass = execute_tool_call(
             &reg,
             &gate_bypass,
             None,
-            &ToolCall {
-                id: ToolCallId::from("6"),
-                name: "fs_delete_file".to_owned(),
-                args: d_args,
-            },
+            &call("6", "fs_delete_file", d_args),
             CancellationToken::new(),
         )
         .await;
         assert_eq!(d_bypass.is_error, Some(true));
         assert!(tmp.path().join("sub/b.txt").exists());
 
-        // Direct post-approval execution deletes the file
-        let d_tool = DeleteFileTool::new(Arc::clone(&root));
-        let d_direct = d_tool
+        let d_direct = DeleteFileTool::new(Arc::clone(&root))
             .call(
                 ToolCtx {
                     cancel: CancellationToken::new(),
