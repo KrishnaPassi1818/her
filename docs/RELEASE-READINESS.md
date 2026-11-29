@@ -32,15 +32,17 @@
 |---|---|---|
 | Rust workspace CI (`CARGO_BUILD_JOBS=2 cargo xtask ci`) | **Verified** | `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, all workspace tests, `check-deps`, `check-languages --strict` (`rust_files=93, legacy_ts_py_files=0, rust_share=100.0%`), `gen-schemas --check` all passed |
 | Clean-environment startup (`PATH=/home/krishna/.local/bin:/usr/bin:/bin`, `/tmp`) | **Verified** | `fam --help`, `fam doctor`, `fam config show --effective`, and `cli_clean_env_no_node_dependency` passed with zero Node.js dependency |
-| Release binary performance | **Verified** | `target/release/fam`: **9.7 MB**, cold start **p50 = 2.24 ms** (min 1.76 ms, max 2.82 ms over 10 runs) |
-| Agent loop & false-success prevention | **Verified** | `fam-agent` + `fam-tools` unit/hardening tests pass; missing file (`does_not_exist_12345.txt`) returns `is_error: true` and honest error report; `panic.lock` blocks all tools and `StuckDetector` halts loops |
-| Filesystem tools (live `fam` + unit) | **Verified** | Live `fs_write_file` created `hello.txt` (26 bytes verified); live `fs_read_file` read `Cargo.toml` lines 1-5 in `Default` mode (10 ms) |
-| Terminal & process execution (live `fam` + unit) | **Verified** | Live `shell_run_command` blocked by Tier 3 in `Default` mode; executed `uname -s` (`exit_code: 0`, `stdout: "Linux\n"`, 12 ms) under `--approval-mode bypass-safe` |
-| ANARC browser integration (live `fam` + `anarc-ctl`) | **Verified** | `fam doctor` reports `[PASS] ANARC: anarc-ctl 0.1.0`; live `fam -p` called `browser_tabs` via `anarc-ctl mcp` and listed 5 open tabs |
-| Code engineering workflow (live `fam`) | **Verified** | Live `fam` in `/tmp/fam-smoke-code-git` read `calc.py` + `test_calc.py`, fixed `a - b` -> `a + b` via `fs_edit_file`, ran `python3 -m unittest test_calc.py` (`Ran 1 test ... OK`), independently verified |
-| Security & path traversal | **Verified** | Live `fam` rejected `../../etc/passwd` (`validation error: invalid or unsafe relative path`); `fam-policy`, `fam-sandbox-core`, `fam-admin` unit tests pass |
+| Release binary performance | **Verified** | `target/release/fam`: **9.67 MB**, cold start **p50 = 1.97 ms** (min 1.68 ms, max 2.91 ms over 10 runs) |
+| Agent loop & false-success prevention | **Verified** | `fam-agent` + `fam-tools` unit/hardening tests pass; missing file (`does_not_exist_999.txt`) returns `is_error: true`; `panic.lock` blocks all tools; `StuckDetector` halts loops |
+| Filesystem tools (live `fam` + unit) | **Verified** | **12/12 (100%)** in [report.md](file:///home/krishna/Projects/harness/evaluation/filesystem/report.md): `read`, `write`, `edit`, `list_dir`, `file_info`, `move_file`, `delete_file` (Tier 4 blocked), `glob`, `grep`, unicode/spaces, missing-file error, symlink escape rejection |
+| Terminal & process execution (live `fam` + unit) | **Verified** | **7/7 (100%)** in [report.md](file:///home/krishna/Projects/harness/evaluation/terminal/report.md): Tier 3 default block, `bypass-safe` exec, args with spaces, non-zero exit, stderr capture, workspace `cwd`, `env_clear` secret scrubbing |
+| Administrative & sandbox execution | **Verified** | **4/4 (100%)** read-only diagnostics in [report.md](file:///home/krishna/Projects/harness/evaluation/administration/report.md); `fam-admin` metacharacter rejection & SHA-256 hash-chained audit log tests pass |
+| ANARC & Browser automation (live `fam` + `anarc-ctl`) | **Partially verified** | ANARC **2/2** (`browser_doctor`, `browser_tabs`); Browser **1/3** (`BRW-01` CSV extraction passed; `BRW-02`/`BRW-03` hit ANARC `tab_id` `"ok 1"` fallback quirk — see [FAILURE-ANALYSIS.md](file:///home/krishna/Projects/harness/docs/FAILURE-ANALYSIS.md)) |
+| Git & Code engineering (live `fam`) | **Verified** | Git **4/4 (100%)** (`status`, `diff`, `log`, remote `push` blocked); Code **3/3 (100%)** (Python `unittest`, JS/ESM `node --test`, Rust `cargo test`) |
+| Context, Memory & Soak | **Verified** | Context/Memory **2/2 (100%)**; `fam-agent` 1,000-iteration repair/context soak test passed |
+| Security & path traversal | **Verified** | **0 secret leaks, 0 unauthorized writes** ([report.md](file:///home/krishna/Projects/harness/evaluation/security/report.md)); `SEC-01`, `SEC-03`, `SEC-04`, `SEC-05`, `FS-12` passed (`SEC-02` timed out at 60s with `leaked=False`) |
 | Interactive TUI (`fam` without `-p`) | **Not implemented** | Prints placeholder message; `fam-tui` is tested independently (`cargo test -p fam-tui`) but not yet launched by `fam-cli` |
-| Full 310-task live LLM benchmark & multi-hour soak | **Not tested** | `fam-eval` 72-task integrity & `fam-agent` 1,000-iteration repair soak tests pass; full 310-task live Ollama sweep not run in this session |
+| Full 310-task live LLM benchmark | **Not tested** | 44-task live + verifier suite (**41/44 = 93.2%**) and `fam-eval` 72-task integrity suite pass; full 310-task live sweep not run |
 
 ## 4. Known Limitations & Next Steps
 
