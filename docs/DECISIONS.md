@@ -154,6 +154,66 @@
   - Zero panics in non-test code paths (enforced by workspace lints).
   - Tool dispatch avoids JSON-RPC serialization overhead for in-process tools while preserving MCP compatibility for external extensions.
 
+## ADR-012: Rebase of Automation Hardening Plan (AX-0..AX-8) onto Rust-Only Workspace
+- **Date**: 2026-12-12
+- **Status**: Accepted
+- **Context**: The `AX-0..AX-8` automation hardening and precision test suite plan was drafted against `main` (`7fe06e9`, hybrid TypeScript + Rust servers), whereas the active development branch `feat/fam-rust-runtime-integrity` (`29b3587`) is post-`rust/P10-cutover` (100% Rust product code per ADR-010, 35 Cargo workspace members, no `packages/*`).
+- **Decision**:
+  1. Rebase all TypeScript-targeted tasks onto their Rust workspace equivalents:
+     - Policy & permission matrix (`packages/core/src/tools/permission.ts`) → `crates/fam-policy`, `crates/fam-config`, `crates/fam-tools`, `crates/fam-cli`.
+     - Browser adapter (`packages/browser`) → `crates/fam-browser`, `crates/fam-cli/src/mcp_bridge.rs`, `config/servers.toml`.
+     - Desktop / `fam-system` server (`servers/system`) → consolidate and expand existing `servers/desktop` + `crates/fam-desktop` (`fam-desktop-core`) + `crates/fam-platform` (`LinuxBackend`, `MockBackend`) while keeping `servers/desktop` MCP server + native in-process tools in `fam-cli` (no duplicate parallel desktop crate).
+     - Test harness & E2E (`vitest`, `ScriptedAdapter`) → Rust integration tests in `fam-testkit`, `fam-eval`, `fam-agent`, `fam-policy`, `fam-tools`, `fam-cli` and `cargo test` / `cargo xtask`.
+     - Local fixture web server (`scripts/fixture-server.ts`) → expand `crates/fam-eval`'s `axum` fixture router (preserving `xtask check-languages --strict` 100% Rust product compliance).
+  2. Maintain strict Rust lints (`unwrap_used = "deny"`, `expect_used = "deny"`, `panic = "deny"`, `indexing_slicing = "deny"`, `#![forbid(unsafe_code)]` outside `fam-sys`).
+- **Consequences**:
+  - All automation, policy, sandbox, desktop, browser, and eval improvements ship natively in the single Rust workspace and `fam` binary without reintroducing Node.js runtime dependencies.
+
+## ADR-013 (D1): Canonical Browser Surface via ANARC MCP Primitives
+- **Date**: 2026-12-12
+- **Status**: Accepted
+- **Context**: Legacy `packages/browser` exposed ~35 semantic `browser_*` tools alongside ANARC's 9 primitive MCP tools (`see`, `do`, `read`, `find`, `tabs`, `tab`, `upload`, `doctor`, `shot`), causing tool-selection noise and policy table drift (G6). On `feat/fam-rust-runtime-integrity`, ANARC `anarc-ctl mcp` is the live browser MCP server, while `config/policy.toml` retains obsolete `browser_get_dom`/`browser_execute_script` entries and `config/servers.toml` hardcodes `/home/krishna/anarc/target/release/anarc-ctl` (G5).
+- **Decision**:
+  1. Adopt the 9 ANARC MCP primitive tools (`browser_see`, `browser_do`, `browser_read`, `browser_find`, `browser_tabs`, `browser_tab`, `browser_upload`, `browser_doctor`, `browser_shot`) as the sole canonical browser surface exposed to models.
+  2. Remove obsolete `browser_get_dom` / `browser_execute_script` entries from `config/policy.toml` and map all 9 canonical `browser_*` tools explicitly.
+  3. Resolve `anarc-ctl` dynamically in `fam-config` / `fam-cli` / `mcp_bridge`: `FAM_ANARC_CTL` env → configured `servers.browser.command` (when non-empty and not `"anarc-ctl"`) → `PATH` lookup (`anarc-ctl`). Change committed `config/servers.toml` default from hardcoded `/home/krishna/...` to `"anarc-ctl"`.
+  4. Enforce bounded output truncation and post-action snapshot hints in `mcp_bridge` / `fam-browser` so small models observe post-condition URL/title/state without extra calls.
+- **Consequences**:
+  - Zero duplicate browser tool schemas in context; portable config across developer machines and CI.
+
+## ADR-014 (D2): Desktop Input & Window Backend on Wayland/Hyprland (with X11 CI Fallback)
+- **Date**: 2026-12-12
+- **Status**: Accepted
+- **Context**: Host verification confirmed `XDG_SESSION_TYPE=wayland`, `XDG_CURRENT_DESKTOP=Hyprland` (`Hyprland 0.57.2`), with `hyprctl`, `wtype`, `grim`, `wl-copy`, `wl-paste`, `notify-send`, `xdg-open`, `gtk-launch` installed (`ydotool`, `xdotool`, `Xvfb` absent). `fam-platform::PlatformBackend` currently stubs `screenshot`, `input`, and `ui_tree` as `Unsupported`, and `fam-desktop` / `servers/desktop` lack window focus/close, input, clipboard, notify, process, and wait tools.
+- **Decision**:
+  1. Target **Hyprland/Wayland** as primary Linux desktop backend: `hyprctl` (`clients -j`, `activewindow -j`, `dispatch focuswindow/closewindow`), `wtype` for keyboard text/chords, `ydotool` (optional, when available) for pointer clicks, `grim` for screenshots, `wl-copy`/`wl-paste` for clipboard, and `notify-send` for desktop notifications.
+  2. Support **X11 fallback** (`xdotool`/`wmctrl`/`import` or `xclip`) when `DISPLAY` is set without Wayland/Hyprland (used by Xvfb in CI).
+  3. Keep macOS (`#[cfg(target_os = "macos")]`) and Windows (`#[cfg(target_os = "windows")]`) backends stubbed with `PlatformError::Unsupported` behind `PlatformBackend`.
+  4. Gate live GUI desktop tests (`@desktop-live`) behind `FAM_LIVE_DESKTOP=1` so default test runs use `MockBackend` (or headless Xvfb in CI) without spawning windows on the user's desktop.
+- **Consequences**:
+  - Deterministic unit/L4 tests run headless via `MockBackend`/Xvfb; real Hyprland workflows are testable on demand with `FAM_LIVE_DESKTOP=1`.
+
+## ADR-015 (D3): Sandbox Isolation Mode & Process-Group Containment
+- **Date**: 2026-12-12
+- **Status**: Accepted
+- **Context**: `servers/sandbox/src/tools.rs` spawns `bash -c` directly with no env scrub, process-group kill, output cap, or `cwd` confinement, while `crates/fam-sandbox` (`run_sandboxed`) scrubs env and caps output but does not spawn/kill process groups or invoke `bwrap` (G2). `bwrap` is installed on the host (`/usr/bin/bwrap`).
+- **Decision**:
+  1. Make `bwrap` isolation **optional behind a backend mode** (`--unshare-net` by default, `--ro-bind /usr /usr` etc., `--bind <workspace> <workspace>`), falling back to host-scrubbed execution when `bwrap` is unavailable (e.g., restricted container CI), and **always emit `sandbox_mode`: `"bwrap"` or `"unconfined"`** in sandbox tool results.
+  2. In both modes, enforce: own process group (`setpgid` / `process_group(0)` in `fam-sys` or `CommandExt`) with `SIGTERM` → 2s grace → `SIGKILL` to the negative PGID on timeout, `kill_on_drop(true)`, stdout/stderr byte cap with `truncated` flag, allowlist env scrubbing (never inheriting `*_KEY`, `*_TOKEN`, `*SECRET*`, `GEMINI_*`, `MISTRAL_*`), canonicalized `cwd` root confinement, and tracked-PID registry for `terminate_process`.
+- **Consequences**:
+  - No background orphan processes survive timeouts; traces and tool outputs honestly report whether namespace isolation was active.
+
+## ADR-016 (D4): Write-Root Policy & Fail-Closed Unknown Tool Tiers
+- **Date**: 2026-12-12
+- **Status**: Accepted
+- **Context**: `PermissionGate` ignores `PolicyConfig.tool_tier_overrides` (G3), `mcp_bridge::infer_mcp_tier` falls back to Tier 2 instead of Tier 3, `servers/fs/src/confinement.rs` auto-authorizes all of `$HOME` for both reads and writes (G4), and `batch_operations` lacks per-sub-operation gating.
+- **Decision**:
+  1. **Fail closed**: Wire `PolicyConfig.tool_tier_overrides` into `PermissionGate`. Any tool not explicitly configured in `config/policy.toml` (or `PolicyOptions::tool_tier_overrides`) resolves to `Tier::ShellControl` (Tier 3) and emits a `policy.unknown_tool` trace event.
+  2. **Write-root vs read-root split**: Keep configured read roots readable (Tier 0), but confine writes/deletes to `WorkspaceRoot` plus explicit `FAM_WRITE_ROOTS`; operations outside write roots escalate by at least one tier (or fail confinement in strict workspace-only servers).
+  3. **Per-sub-operation gating**: `batch_operations` evaluates permission tiers and path roots for every sub-operation before executing any mutation.
+- **Consequences**:
+  - New or misnamed tools cannot silently run at Tier 0/1/2; an automated L2/L3 test verifies every registered tool has an explicit policy tier.
+
 
 
 

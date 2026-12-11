@@ -11,4 +11,9 @@ coverage/
 .harness-data/
 tmp/
 fam-evaluation/
+__pycache__/
+*.pyc
+evals/fixtures/web/*.js
+evals/fixtures/web/*.d.ts
+evals/fixtures/web/*.map
 
