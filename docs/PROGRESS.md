@@ -1,5 +1,19 @@
 # Development Progress Log
 
+## 2026-12-12 antigravity AX-0 (T12.0.1–T12.0.5): Baseline, ADRs, CI Workflow & Repo Hygiene (status: done)
+- **Commit**: `5ef50ce`
+- **What changed**:
+  - **AX-0.1 & AX-0.2 (`docs/engineering/AX_BASELINE.md`, `docs/integration/anarc-tools-list.json`)**: Verified baseline workspace build/tests, `fam doctor`, desktop/CLI/Ollama probes, captured ANARC MCP `tools/list` (9 tools), and re-verified G1–G10 on `feat/fam-rust-runtime-integrity` (`29b3587`).
+  - **AX-0.3 (`.github/workflows/ci.yml`)**: Added deterministic L0–L4 automation CI workflow (fmt, clippy, xtask boundary/language/schema gates, workspace unit/contract/policy tests, Xvfb E2E job).
+  - **AX-0.4 (`docs/tasks.md`, `docs/DECISIONS.md`)**: Mirrored AX-0..AX-8 tasks as `T12.*` and recorded ADR-012 (Rust rebase), ADR-013 (canonical browser surface), ADR-014 (Wayland/Hyprland + X11 fallback), ADR-015 (sandbox isolation/process-group), and ADR-016 (write-roots & fail-closed tiers).
+  - **AX-0.5 (`.gitignore`)**: Removed 14 tracked `__pycache__/*.pyc` and compiled `evals/fixtures/web/server.{js,js.map,d.ts,d.ts.map}` artifacts from git index and updated `.gitignore`.
+- **Commands run + real output**:
+  - `CARGO_BUILD_JOBS=2 cargo test --workspace`: `Total test binaries/suites: 76, Passed: 99, Failed: 0, Ignored: 0`
+  - `CARGO_BUILD_JOBS=2 cargo xtask ci`: `check-deps: boundary edges valid`, `check-languages: rust_files=93, legacy_ts_py_files=0, rust_share=100.0%`, `schemas: verified`, `xtask ci: ALL CHECKS PASSED`
+  - `./target/debug/fam doctor`: `[PASS] OS`, `Config`, `Ollama` (`1 models`), `Git`, `LibreOffice`, `Bubblewrap`, `ANARC` (`anarc-ctl 0.1.0`)
+- **Open issues / next step**:
+  - AX-0 exit gate passed (note: `.github/workflows/ci.yml` will execute on push/PR to GitHub). Proceeding to **AX-1 (Safety foundation: policy + sandbox)**.
+
 ## 2026-11-28 antigravity plan-rust-migration Phase 10: Cutover & Rust-Only Release (status: done)
 - **What changed**:
   - **R-P10-01 (`xtask/src/main.rs`)**: Removed all TypeScript/JS/Python product code (`packages/`, `servers/{code,git,office,web}`, `scripts/`, `evals/env/`, `evals/generate-72.ts`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig*.json`, `eslint.config.js`, `vitest.config.ts`, `.prettierrc`) while preserving exempt test fixtures (`evals/fixtures/`, `test-projects/`).
