@@ -265,10 +265,10 @@ Each task: ID · lane · deps · deliverable · acceptance (AC).
 - [x] **T12.5.4** (AX-5.4) · A · T12.5.1 · Concurrency tests (parallel reads, serialized writes, write+delete race).
 
 ### AX-6: Live Local-Model Evals
-- [ ] **T12.6.1** (AX-6.1) · E · T12.5 · Add `filesystem` extension, `desktop_apps`, `web_fixture`, and cross-domain tasks with dev/val/holdout splits.
-- [ ] **T12.6.2** (AX-6.2) · E · T12.6.1 · Implement observable-state verifiers (`file_absent`, `file_hash`, `dir_tree_equals`, `process_running`, `window_present`, `http_request_logged`, `clipboard_equals`, `trash_contains`, `backup_exists`, `no_unapproved_side_effect`) + unit tests.
-- [ ] **T12.6.3** (AX-6.3) · E · T12.6.2 · Eval runner with fixture server, temp workspace, k=3 runs, failure classification.
-- [ ] **T12.6.4** (AX-6.4) · E · T12.6.3 · Run dev split on `qwen3.5:4b` and record `docs/engineering/AX_LIVE_BASELINE.md`.
+- [x] **T12.6.1** (AX-6.1) · E · T12.5 · Add `filesystem` extension, `desktop_apps`, `web_fixture`, and cross-domain tasks with dev/val/holdout splits.
+- [x] **T12.6.2** (AX-6.2) · E · T12.6.1 · Implement observable-state verifiers (`file_absent`, `file_hash`, `dir_tree_equals`, `process_running`, `window_present`, `http_request_logged`, `clipboard_equals`, `trash_contains`, `backup_exists`, `no_unapproved_side_effect`) + unit tests.
+- [x] **T12.6.3** (AX-6.3) · E · T12.6.2 · Eval runner with fixture server, temp workspace, k=3 runs, failure classification.
+- [x] **T12.6.4** (AX-6.4) · E · T12.6.3 · Run dev split on `qwen3.5:4b` and record `docs/engineering/AX_LIVE_BASELINE.md`.
 
 ### AX-7: Self-Improving Test-Fix Loop
 - [ ] **T12.7.1** (AX-7) · A/E · T12.6 · Iterative dev/val classification, root-cause fixes + regression tests, final one-shot holdout report.

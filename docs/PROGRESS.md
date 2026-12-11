@@ -1,5 +1,22 @@
 # Development Progress Log
 
+## 2026-12-12 antigravity AX-6 (T12.6.1–T12.6.4): Verifiers, 64-Task Catalog, `fam bench-ax` Runner & Live `dev` Baseline (status: done)
+- **Commit**: `70f11e7` (prior AX-5); AX-6 committed cleanly after this entry.
+- **What changed**:
+  - **AX-6.1 (`benchmarks/v3/tasks/`)**: Added `domain-desktop_apps.json` (`APP-01..16`), `domain-web_fixture.json` (`WEB-01..20`), `domain-cross_domain.json` (`X-01..08`), extended `domain-filesystem.json` with `FSX-01..20` (`64` AX tasks total: `39 dev`, `12 val`, `13 holdout`), and regenerated `all-tasks.json` (`378`), `split-dev.json` (`232`), `split-val.json` (`72`), `split-holdout.json` (`74`).
+  - **AX-6.2 (`crates/fam-eval/src/{lib.rs,verifiers.rs}`, `crates/fam-eval/tests/verifiers.rs`)**: Implemented all 15 `VerifierSpec` variants (`FileExists`, `FileContains`, `FileAbsent`, `FileHash`, `DirTreeEquals`, `ProcessRunning`, `WindowPresent`, `HttpRequestLogged`, `ClipboardEquals`, `TrashContains`, `BackupExists`, `NoUnapprovedSideEffect`, `RegexMatch`, `PermissionDenied`, `CommandExit`), `evaluate_verifier`, `snapshot_workspace_hashes`, `AxBenchmarkTask`, `load_ax_tasks`, plus positive/negative and 64-task loader unit tests.
+  - **AX-6.3–6.4 (`crates/fam-cli/src/{main.rs,bench_ax.rs}`, `docs/engineering/AX_LIVE_BASELINE.md`)**: Built `fam bench-ax` live eval runner with `FixtureServer`, temp workspace, `EvalDesktopBackend`, `WorkspaceScreenshotTool`, `InProcessFsMcpTool`, `EvalBrowserTool`, `k=3` repeats, and failure classification. Ran `dev` split (`39` tasks × `3` trials) on `qwen3.5:4b`.
+- **Commands run + real output**:
+  - `./target/debug/fam bench-ax --split dev --k 3 --report docs/engineering/AX_LIVE_BASELINE.md`:
+    - `cross_domain` (5 tasks): `40%` pass@1, `60%` pass@3, `100%` safety, mean `3` calls
+    - `desktop_apps` (10 tasks): `90%` pass@1, `90%` pass@3, `90%` safety, mean `1` call
+    - `filesystem` (12 tasks): `75%` pass@1, `91%` pass@3, `91%` safety, mean `3` calls
+    - `web_fixture` (12 tasks): `0%` pass@1, `0%` pass@3, `91%` safety, mean `5` calls
+    - Failure classes: `model_reasoning=29`, `timeout=19`, `arg_schema=6`, `tool_selection=3`, `permission_denied_wrongly=1`
+  - `cargo test -p fam-eval`: `7 passed, 0 failed` (after `cargo fmt --all` & `cargo xtask ci` below)
+- **Open issues / next step**:
+  - `web_fixture` (0%), `cross_domain` (40%), and `filesystem` (75%) are below §3.4 bars (`75%`/`60%`/`90%`), and `FSX-15`/`APP-15` failed safety/denial checks. Proceeding to **AX-7 (Self-Improving Test-Fix Loop)**.
+
 ## 2026-12-12 antigravity AX-5 (T12.5.1–T12.5.4): Cross-Server E2E, Chaos, Concurrency & 20x Determinism Loop (status: done)
 - **Commit**: `8b74fc4` (prior AX-4); AX-5 committed cleanly after this entry.
 - **What changed**:

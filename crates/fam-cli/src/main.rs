@@ -1,5 +1,6 @@
 //! `fam` CLI entrypoint (`R-P7-02`, `R-P7-04`).
 
+mod bench_ax;
 mod mcp_bridge;
 
 use anyhow::Result;
@@ -133,6 +134,8 @@ enum SubCmd {
         #[command(subcommand)]
         action: MemoryAction,
     },
+    /// Run AX live local-model evaluations against the deterministic fixture suite
+    BenchAx(bench_ax::BenchAxArgs),
 }
 
 #[derive(Subcommand)]
@@ -188,6 +191,19 @@ fn check_bin(name: &str, arg: &str) -> (bool, String) {
 
 fn default_global_config_dir() -> Option<PathBuf> {
     std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".fam"))
+}
+
+pub(crate) fn find_repo_root() -> Result<PathBuf> {
+    let mut cur = std::env::current_dir()?;
+    loop {
+        if cur.join("benchmarks/v3/tasks").is_dir() && cur.join("config").is_dir() {
+            return Ok(cur);
+        }
+        if !cur.pop() {
+            break;
+        }
+    }
+    Ok(std::env::current_dir()?)
 }
 
 fn load_effective_config(
@@ -597,6 +613,10 @@ async fn main() -> Result<()> {
                 );
             }
         },
+        Some(SubCmd::BenchAx(args)) => {
+            let cfg = load_effective_config(cli.model, cli.role)?;
+            bench_ax::run_bench_ax(args, cfg).await?;
+        }
         None => {
             println!(
                 "fam interactive TUI: pass -p '<prompt>' for headless mode or --help for subcommands."

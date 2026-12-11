@@ -1,10 +1,15 @@
 //! 72-task eval loader, integrity verifiers, and `axum` fixture web server (`R-P8-01`, `R-P8-02`).
 
 pub mod fixture;
+pub mod verifiers;
 
 pub use fixture::{
     FixtureState, LoggedRequest, REPORT_CSV, TableRow, build_fixture_router, report_csv_sha256,
     spawn_fixture_server, table_rows,
+};
+pub use verifiers::{
+    AxBenchmarkTask, VerificationContext, VerifierOutcome, VerifierSpec, evaluate_verifier,
+    load_ax_tasks, snapshot_workspace_hashes,
 };
 
 use serde::{Deserialize, Serialize};

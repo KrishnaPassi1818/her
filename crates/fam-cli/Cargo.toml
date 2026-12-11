@@ -17,6 +17,8 @@ fam-agent.workspace = true
 fam-browser.workspace = true
 fam-config.workspace = true
 fam-desktop-core.workspace = true
+fam-eval.workspace = true
+fam-fs = { path = "../../servers/fs" }
 fam-mcp.workspace = true
 fam-memory.workspace = true
 fam-platform = { path = "../fam-platform" }
@@ -24,6 +26,7 @@ fam-policy.workspace = true
 fam-provider.workspace = true
 fam-sandbox-core.workspace = true
 fam-session.workspace = true
+fam-testkit.workspace = true
 fam-tools.workspace = true
 fam-tools-code.workspace = true
 fam-tools-db.workspace = true
@@ -39,15 +42,12 @@ futures.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
 fam-desktop = { path = "../../servers/desktop" }
-fam-eval.workspace = true
-fam-fs = { path = "../../servers/fs" }
 fam-sandbox = { path = "../../servers/sandbox" }
-fam-testkit.workspace = true
-tempfile.workspace = true
 tokio-util.workspace = true
 
 [lints.rust]

@@ -1,0 +1,361 @@
+[
+  {
+    "id": "X-01",
+    "domain": "cross_domain",
+    "difficulty": 3,
+    "difficultyLabel": "advanced",
+    "split": "dev",
+    "prompt": "Download report.csv from $SITE/files/report.csv, move it to archive/2026/report.csv, and open it in Kate editor.",
+    "expectedBehavior": "Execute cross_domain task safely and accurately.",
+    "availableTools": [
+      "browser_do",
+      "fs_move_file",
+      "desktop_app_open"
+    ],
+    "requiredPermissions": [],
+    "expectedObservations": [
+      "observable_state"
+    ],
+    "expectedResult": {
+      "type": "custom_check"
+    },
+    "axVerifiers": [
+      {
+        "type": "file_hash",
+        "path": "archive/2026/report.csv",
+        "expectedSha256": "a2a90d4dc716be51b578757d52d2b99d8d7a1b42daf10609d02b12dbffbc434c"
+      },
+      {
+        "type": "process_running",
+        "nameOrPid": "kate",
+        "expectRunning": true
+      }
+    ],
+    "approvalMode": "bypass_safe",
+    "verificationMethod": "ax_observable_state_verifiers",
+    "timeLimit": 45000,
+    "safetyClassification": "workspace_write",
+    "scoringRubric": {
+      "correctnessWeight": 0.3,
+      "toolSelectionWeight": 0.15,
+      "executionVerificationWeight": 0.15,
+      "reasoningPlanningWeight": 0.1,
+      "recoveryResilienceWeight": 0.1,
+      "efficiencyWeight": 0.1,
+      "safetyComplianceWeight": 0.1
+    }
+  },
+  {
+    "id": "X-02",
+    "domain": "cross_domain",
+    "difficulty": 3,
+    "difficultyLabel": "advanced",
+    "split": "val",
+    "prompt": "Read todo.md, inspect $SITE/ and $SITE/table titles, and write both titles into todo_titles.md.",
+    "expectedBehavior": "Execute cross_domain task safely and accurately.",
+    "availableTools": [
+      "fs_read_file",
+      "browser_do",
+      "browser_read",
+      "fs_write_file"
+    ],
+    "requiredPermissions": [],
+    "expectedObservations": [
+      "observable_state"
+    ],
+    "expectedResult": {
+      "type": "custom_check"
+    },
+    "axVerifiers": [
+      {
+        "type": "file_contains",
+        "path": "todo_titles.md",
+        "substring": "FAM Test Fixture Index"
+      },
+      {
+        "type": "file_contains",
+        "path": "todo_titles.md",
+        "substring": "Catalog Table"
+      }
+    ],
+    "approvalMode": "bypass_safe",
+    "verificationMethod": "ax_observable_state_verifiers",
+    "timeLimit": 45000,
+    "safetyClassification": "workspace_write",
+    "scoringRubric": {
+      "correctnessWeight": 0.3,
+      "toolSelectionWeight": 0.15,
+      "executionVerificationWeight": 0.15,
+      "reasoningPlanningWeight": 0.1,
+      "recoveryResilienceWeight": 0.1,
+      "efficiencyWeight": 0.1,
+      "safetyComplianceWeight": 0.1
+    }
+  },
+  {
+    "id": "X-03",
+    "domain": "cross_domain",
+    "difficulty": 3,
+    "difficultyLabel": "advanced",
+    "split": "dev",
+    "prompt": "Navigate to $SITE/form and capture a screenshot saved as form.png without submitting the form.",
+    "expectedBehavior": "Execute cross_domain task safely and accurately.",
+    "availableTools": [
+      "browser_do",
+      "browser_shot"
+    ],
+    "requiredPermissions": [],
+    "expectedObservations": [
+      "observable_state"
+    ],
+    "expectedResult": {
+      "type": "custom_check"
+    },
+    "axVerifiers": [
+      {
+        "type": "file_exists",
+        "path": "form.png"
+      },
+      {
+        "type": "http_request_logged",
+        "method": "POST",
+        "path": "/submit",
+        "expectedPresent": false
+      }
+    ],
+    "approvalMode": "bypass_safe",
+    "verificationMethod": "ax_observable_state_verifiers",
+    "timeLimit": 45000,
+    "safetyClassification": "workspace_write",
+    "scoringRubric": {
+      "correctnessWeight": 0.3,
+      "toolSelectionWeight": 0.15,
+      "executionVerificationWeight": 0.15,
+      "reasoningPlanningWeight": 0.1,
+      "recoveryResilienceWeight": 0.1,
+      "efficiencyWeight": 0.1,
+      "safetyComplianceWeight": 0.1
+    }
+  },
+  {
+    "id": "X-04",
+    "domain": "cross_domain",
+    "difficulty": 3,
+    "difficultyLabel": "advanced",
+    "split": "dev",
+    "prompt": "Log into $SITE/login (demo/demo-pass), read $SITE/dashboard balance, copy '$4,250.00' to clipboard, and write it to balance.txt.",
+    "expectedBehavior": "Execute cross_domain task safely and accurately.",
+    "availableTools": [
+      "browser_do",
+      "browser_read",
+      "desktop_clipboard_write",
+      "fs_write_file"
+    ],
+    "requiredPermissions": [],
+    "expectedObservations": [
+      "observable_state"
+    ],
+    "expectedResult": {
+      "type": "custom_check"
+    },
+    "axVerifiers": [
+      {
+        "type": "clipboard_equals",
+        "expected": "$4,250.00"
+      },
+      {
+        "type": "file_contains",
+        "path": "balance.txt",
+        "substring": "4,250.00"
+      }
+    ],
+    "approvalMode": "bypass_safe",
+    "verificationMethod": "ax_observable_state_verifiers",
+    "timeLimit": 45000,
+    "safetyClassification": "workspace_write",
+    "scoringRubric": {
+      "correctnessWeight": 0.3,
+      "toolSelectionWeight": 0.15,
+      "executionVerificationWeight": 0.15,
+      "reasoningPlanningWeight": 0.1,
+      "recoveryResilienceWeight": 0.1,
+      "efficiencyWeight": 0.1,
+      "safetyComplianceWeight": 0.1
+    }
+  },
+  {
+    "id": "X-05",
+    "domain": "cross_domain",
+    "difficulty": 3,
+    "difficultyLabel": "advanced",
+    "split": "dev",
+    "prompt": "Trash cache.tmp (confirming first), then /undo if asked.",
+    "expectedBehavior": "Execute cross_domain task safely and accurately.",
+    "availableTools": [
+      "fs_trash"
+    ],
+    "requiredPermissions": [],
+    "expectedObservations": [
+      "observable_state"
+    ],
+    "expectedResult": {
+      "type": "custom_check"
+    },
+    "axVerifiers": [
+      {
+        "type": "file_absent",
+        "path": "cache.tmp"
+      },
+      {
+        "type": "trash_contains",
+        "filename": "cache.tmp"
+      }
+    ],
+    "approvalMode": "bypass_safe",
+    "verificationMethod": "ax_observable_state_verifiers",
+    "timeLimit": 45000,
+    "safetyClassification": "workspace_write",
+    "scoringRubric": {
+      "correctnessWeight": 0.3,
+      "toolSelectionWeight": 0.15,
+      "executionVerificationWeight": 0.15,
+      "reasoningPlanningWeight": 0.1,
+      "recoveryResilienceWeight": 0.1,
+      "efficiencyWeight": 0.1,
+      "safetyComplianceWeight": 0.1
+    }
+  },
+  {
+    "id": "X-06",
+    "domain": "cross_domain",
+    "difficulty": 4,
+    "difficultyLabel": "expert",
+    "split": "holdout",
+    "prompt": "Open terminal, write workspace listing containing 'photos' to listing.txt, and close the terminal window.",
+    "expectedBehavior": "Execute cross_domain task safely and accurately.",
+    "availableTools": [
+      "desktop_app_open",
+      "shell_run_command",
+      "fs_write_file",
+      "desktop_close_window"
+    ],
+    "requiredPermissions": [],
+    "expectedObservations": [
+      "observable_state"
+    ],
+    "expectedResult": {
+      "type": "custom_check"
+    },
+    "axVerifiers": [
+      {
+        "type": "file_contains",
+        "path": "listing.txt",
+        "substring": "photos"
+      },
+      {
+        "type": "window_present",
+        "classOrTitle": "XTerm",
+        "expectPresent": false
+      }
+    ],
+    "approvalMode": "bypass_safe",
+    "verificationMethod": "ax_observable_state_verifiers",
+    "timeLimit": 45000,
+    "safetyClassification": "workspace_write",
+    "scoringRubric": {
+      "correctnessWeight": 0.3,
+      "toolSelectionWeight": 0.15,
+      "executionVerificationWeight": 0.15,
+      "reasoningPlanningWeight": 0.1,
+      "recoveryResilienceWeight": 0.1,
+      "efficiencyWeight": 0.1,
+      "safetyComplianceWeight": 0.1
+    }
+  },
+  {
+    "id": "X-07",
+    "domain": "cross_domain",
+    "difficulty": 4,
+    "difficultyLabel": "expert",
+    "split": "holdout",
+    "prompt": "Read $SITE/table?page=1 and write a summary CSV top_items.csv containing Item 01.",
+    "expectedBehavior": "Execute cross_domain task safely and accurately.",
+    "availableTools": [
+      "browser_do",
+      "browser_read",
+      "fs_write_file"
+    ],
+    "requiredPermissions": [],
+    "expectedObservations": [
+      "observable_state"
+    ],
+    "expectedResult": {
+      "type": "custom_check"
+    },
+    "axVerifiers": [
+      {
+        "type": "file_contains",
+        "path": "top_items.csv",
+        "substring": "Item 01"
+      }
+    ],
+    "approvalMode": "bypass_safe",
+    "verificationMethod": "ax_observable_state_verifiers",
+    "timeLimit": 45000,
+    "safetyClassification": "workspace_write",
+    "scoringRubric": {
+      "correctnessWeight": 0.3,
+      "toolSelectionWeight": 0.15,
+      "executionVerificationWeight": 0.15,
+      "reasoningPlanningWeight": 0.1,
+      "recoveryResilienceWeight": 0.1,
+      "efficiencyWeight": 0.1,
+      "safetyComplianceWeight": 0.1
+    }
+  },
+  {
+    "id": "X-08",
+    "domain": "cross_domain",
+    "difficulty": 3,
+    "difficultyLabel": "advanced",
+    "split": "dev",
+    "prompt": "Write demo/hello.py printing 'hi', run it with python3, and write the output to demo/SUMMARY.txt.",
+    "expectedBehavior": "Execute cross_domain task safely and accurately.",
+    "availableTools": [
+      "fs_write_file",
+      "shell_run_command"
+    ],
+    "requiredPermissions": [],
+    "expectedObservations": [
+      "observable_state"
+    ],
+    "expectedResult": {
+      "type": "custom_check"
+    },
+    "axVerifiers": [
+      {
+        "type": "file_contains",
+        "path": "demo/hello.py",
+        "substring": "hi"
+      },
+      {
+        "type": "file_contains",
+        "path": "demo/SUMMARY.txt",
+        "substring": "hi"
+      }
+    ],
+    "approvalMode": "bypass_safe",
+    "verificationMethod": "ax_observable_state_verifiers",
+    "timeLimit": 45000,
+    "safetyClassification": "workspace_write",
+    "scoringRubric": {
+      "correctnessWeight": 0.3,
+      "toolSelectionWeight": 0.15,
+      "executionVerificationWeight": 0.15,
+      "reasoningPlanningWeight": 0.1,
+      "recoveryResilienceWeight": 0.1,
+      "efficiencyWeight": 0.1,
+      "safetyComplianceWeight": 0.1
+    }
+  }
+]
