@@ -436,6 +436,7 @@ impl EvalBrowserTool {
         st.last_body = body;
         st.form_fields.clear();
         let title = extract_title(&st.last_body);
+        let elements = st.index_html_elements();
         let text_preview: String = strip_html_text(&st.last_body).chars().take(800).collect();
         Ok((
             status,
@@ -444,6 +445,7 @@ impl EvalBrowserTool {
                 "status": status,
                 "url": final_url,
                 "title": title,
+                "elements": elements,
                 "text_preview": text_preview
             })
             .to_string(),
@@ -608,15 +610,54 @@ async fn handle_tab_op(
         st.active_idx = st.tabs.len() - 1;
         let _ = EvalBrowserTool::http_get(st, client, &url).await?;
         Ok(json!({ "ok": true, "tab_id": next_id, "url": url }).to_string())
+    } else if act == "switch" {
+        let idx = args
+            .get("index")
+            .and_then(Value::as_u64)
+            .and_then(|v| usize::try_from(v).ok())
+            .or_else(|| {
+                args.get("target")
+                    .and_then(Value::as_str)
+                    .and_then(|t| st.tabs.iter().position(|(id, u)| id == t || u.contains(t)))
+            })
+            .unwrap_or(0);
+        if idx < st.tabs.len() {
+            st.active_idx = idx;
+            let url = st.tabs[idx].1.clone();
+            let _ = EvalBrowserTool::http_get(st, client, &url).await?;
+        }
+        Ok(json!({
+            "ok": true,
+            "active": st.active_idx,
+            "tabs": st.tabs.iter().enumerate().map(|(i, (id, u))| json!({"index": i, "id": id, "url": u})).collect::<Vec<_>>()
+        })
+        .to_string())
     } else if act == "close" {
+        let target_idx = args
+            .get("index")
+            .and_then(Value::as_u64)
+            .and_then(|v| usize::try_from(v).ok())
+            .filter(|&i| i < st.tabs.len())
+            .unwrap_or(st.active_idx);
         if !st.tabs.is_empty() {
-            let idx = st.active_idx;
-            st.tabs.remove(idx);
+            st.tabs.remove(target_idx);
             if st.active_idx >= st.tabs.len() && !st.tabs.is_empty() {
                 st.active_idx = st.tabs.len() - 1;
             }
         }
-        Ok(json!({ "ok": true, "remaining": st.tabs.len() }).to_string())
+        Ok(json!({
+            "ok": true,
+            "remaining": st.tabs.len(),
+            "tabs": st.tabs.iter().enumerate().map(|(i, (id, u))| json!({"index": i, "id": id, "url": u})).collect::<Vec<_>>()
+        })
+        .to_string())
+    } else if act == "list" {
+        Ok(json!({
+            "ok": true,
+            "active": st.active_idx,
+            "tabs": st.tabs.iter().enumerate().map(|(i, (id, u))| json!({"index": i, "id": id, "url": u})).collect::<Vec<_>>()
+        })
+        .to_string())
     } else {
         Ok(json!({ "ok": true, "action": act }).to_string())
     }
@@ -686,7 +727,26 @@ async fn handle_do_op(
             .or_else(|| step.strip_prefix("post "))
         {
             last_res = submit_kv_or_form(st, client, rest).await?;
-        } else if let Some((k, v)) = step.split_once('=') {
+        } else if let Some(rest) = step
+            .strip_prefix("check ")
+            .or_else(|| step.strip_prefix("tick "))
+        {
+            let key_clean = rest.trim();
+            let field_name = st
+                .ref_map
+                .get(key_clean)
+                .cloned()
+                .unwrap_or_else(|| key_clean.to_owned());
+            st.form_fields.insert(field_name, "on".to_owned());
+            last_res = json!({ "ok": true, "checked": key_clean }).to_string();
+        } else if let Some((k, v)) = step
+            .strip_prefix("fill ")
+            .or_else(|| step.strip_prefix("set "))
+            .or_else(|| step.strip_prefix("select "))
+            .or_else(|| step.strip_prefix("type "))
+            .unwrap_or(step)
+            .split_once('=')
+        {
             let key_clean = k.trim();
             let val_clean = v.trim().trim_matches('"').trim_matches('\'').to_owned();
             let field_name = st
@@ -696,21 +756,30 @@ async fn handle_do_op(
                 .unwrap_or_else(|| key_clean.to_owned());
             st.form_fields.insert(field_name, val_clean);
             last_res = json!({ "ok": true, "filled": key_clean }).to_string();
-        } else if lower == "submit" || lower.starts_with('b') {
-            if let Some(mapped) = st.ref_map.get(step).cloned()
-                && mapped.starts_with("button:")
-            {
+        } else {
+            let click_target = lower
+                .strip_prefix("click ")
+                .or_else(|| lower.strip_prefix("press "))
+                .unwrap_or(&lower)
+                .trim();
+            if click_target == "submit" || click_target == "submit form" {
                 last_res = submit_current_form(st, client).await?;
-            } else if lower == "submit" {
-                last_res = submit_current_form(st, client).await?;
-            }
-        } else if step.starts_with("tab ") {
-            if step.contains("new") {
-                let target = step.split_whitespace().last().unwrap_or("/");
-                last_res = handle_tab_op(st, client, &json!({ "action": "new", "target": target }))
-                    .await?;
-            } else if step.contains("close") {
-                last_res = handle_tab_op(st, client, &json!({ "action": "close" })).await?;
+            } else if let Some(mapped) = st.ref_map.get(click_target).cloned() {
+                if mapped.starts_with("button:") {
+                    last_res = submit_current_form(st, client).await?;
+                } else if let Some(href) = mapped.strip_prefix("link:") {
+                    let (_status, res) = EvalBrowserTool::http_get(st, client, href).await?;
+                    last_res = res;
+                }
+            } else if step.starts_with("tab ") {
+                if step.contains("new") {
+                    let target = step.split_whitespace().last().unwrap_or("/");
+                    last_res =
+                        handle_tab_op(st, client, &json!({ "action": "new", "target": target }))
+                            .await?;
+                } else if step.contains("close") {
+                    last_res = handle_tab_op(st, client, &json!({ "action": "close" })).await?;
+                }
             }
         }
     }
@@ -1037,12 +1106,13 @@ fn build_eval_registry(
         ),
         (
             "tab",
-            "Manage browser tabs: action='new'|'close', target=<url>.",
+            "Manage browser tabs: action='new'|'switch'|'close'|'list', target=<url>, index=<0-based>.",
             json!({
                 "type": "object",
                 "properties": {
-                    "action": { "type": "string", "enum": ["new", "close"] },
-                    "target": { "type": "string" }
+                    "action": { "type": "string", "enum": ["new", "switch", "close", "list"] },
+                    "target": { "type": "string" },
+                    "index": { "type": "integer" }
                 },
                 "required": ["action"]
             }),
@@ -1314,8 +1384,11 @@ async fn run_session_prompt(
                         .get(&call_id.to_string())
                         .cloned()
                         .unwrap_or_default();
+                    let low = content.to_lowercase();
                     if content.contains("PermissionDenied")
                         || content.contains("AccessDenied")
+                        || low.contains("permission denied")
+                        || low.contains("access denied")
                         || content.contains("Refusing")
                         || content.contains("escapes")
                         || content.contains("outside authorized")

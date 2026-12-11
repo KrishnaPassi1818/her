@@ -271,7 +271,7 @@ pub fn all_tool_definitions() -> Vec<ToolDefinition> {
                 "type": "object",
                 "required": ["pid"],
                 "properties": {
-                    "pid": { "type": "integer", "minimum": 2 },
+                    "pid": { "type": "integer", "minimum": 1 },
                     "signal": { "type": "string", "enum": ["TERM", "KILL"] }
                 }
             }),
