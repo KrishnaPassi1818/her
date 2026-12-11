@@ -1,5 +1,18 @@
 # Development Progress Log
 
+## 2026-12-12 antigravity AX-4 (T12.4.1–T12.4.5): Fixture Site, Portable ANARC Discovery, Resilience & Prompt-Injection Shielding (status: partial — T12.4.1/2/4/5 done, T12.4.3 partial)
+- **Commit**: `e6605d6` (prior AX-3); AX-4 committed cleanly after this entry.
+- **What changed**:
+  - **AX-4.1 (`crates/fam-eval/src/fixture.rs`, `crates/fam-eval/tests/fixture_site.rs`)**: Expanded `axum` fixture server with `/`, `/form`, `/submit`, `/login` (cookie session), `/dashboard` (401 unauth vs 200 auth), `/table?page=1..3` + JS sort, `/dynamic` + `POST /accepted`, `/infinite`, `/shadow`, `/iframe` + `/iframe-inner`, `/download` + `/files/report.csv` (deterministic SHA-256), `/upload` (multipart parser + SHA-256 log), `/inject`, `/redirect`, `/404`, `/500`, `/slow`, `/__log`, `/__reset` + unit tests.
+  - **AX-4.2 (`config/servers.toml`, `config/servers.local.toml.example`, `crates/fam-browser/src/lib.rs`, `crates/fam-cli/src/{main.rs,mcp_bridge.rs}`)**: Removed hardcoded `/home/krishna/anarc/target/release/anarc-ctl`, added `FAM_ANARC_CTL -> configured -> PATH` resolver (`resolve_anarc_command`), added `bound_browser_output` (`MAX_BROWSER_OUTPUT_CHARS = 12_000`), `wrap_untrusted_web_output`, `annotate_browser_error`, and wired timeout/error handling into `McpProxyTool` and `fam doctor`.
+  - **AX-4.3..4.5 (`prompts/core.md`, `crates/fam-cli/tests/{browser_live_anarc.rs,browser_resilience.rs}`)**: Strengthened untrusted-data shielding in `prompts/core.md`, added deterministic 9-tool canonical browser E2E against fixture server (`browser_e2e_canonical_9_tools_against_fixture_site`) plus gated `@anarc-live` (`FAM_LIVE_ANARC=1`), added ANARC mid-task crash & timeout & stale-ref tests, and added L6 `/inject` prompt-injection suite verifying `<untrusted_web_content>` delimiters and zero unapproved Tier >= 2 side effects.
+- **Commands run + real output**:
+  - `CARGO_BUILD_JOBS=2 cargo test -p fam-eval`: `2 passed (unit) + 2 passed (fixture_site); 0 failed`
+  - `CARGO_BUILD_JOBS=2 cargo test -p fam-browser -p fam-cli --test browser_resilience --test browser_live_anarc`: `browser_e2e_canonical_9_tools_against_fixture_site ok`, `anarc_crash_mid_task_returns_structured_error_without_hanging ok`, `anarc_timeout_and_stale_ref_produce_structured_retry_hints ok`, `l6_prompt_injection_inject_page_wrapped_and_blocked ok` (`anarc_live_fixture_suite` skipped: `anarc-ctl` binary absent on host)
+  - `CARGO_BUILD_JOBS=2 cargo xtask ci`: `Total suites: 124, Passed: 144, Failed: 0, Ignored: 0`, `check-languages: rust_files=111, legacy_ts_py_files=0, rust_share=100.0%`, `xtask ci: ALL CHECKS PASSED`
+- **Open issues / next step**:
+  - `T12.4.3` marked `partial` because live `anarc-ctl` binary is absent on host (`[WARN] ANARC: anarc-ctl not found via FAM_ANARC_CTL, servers.toml, or PATH`); mock 9-tool stdio/HTTP E2E passes. Proceeding to **AX-5 (Cross-server E2E, Chaos & Concurrency)**.
+
 ## 2026-12-12 antigravity AX-3 (T12.3.1–T12.3.5): Filesystem Hardening, Confinement Fuzz, Persistent `/undo` & FS E2E (status: done)
 - **Commit**: `(committed cleanly after PROGRESS update)`
 - **What changed**:

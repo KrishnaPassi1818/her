@@ -299,7 +299,7 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
         .or_else(|| std::env::var("OLLAMA_HOST").ok())
         .unwrap_or_else(|| "http://127.0.0.1:11434".to_owned());
     let (ollama_ok, ollama_det) = check_ollama(&ollama_base).await;
-    let (anarc_ok, anarc_det) = match anarc_cmd {
+    let (anarc_ok, anarc_det) = match fam_browser::resolve_anarc_command(anarc_cmd.as_deref()) {
         Some(cmd) => {
             if Path::new(&cmd).exists() {
                 if cmd.ends_with("anarc-ctl") {
@@ -313,7 +313,7 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
         }
         None => (
             false,
-            "browser server not configured in servers.toml".to_owned(),
+            "anarc-ctl not found via FAM_ANARC_CTL, servers.toml, or PATH".to_owned(),
         ),
     };
 

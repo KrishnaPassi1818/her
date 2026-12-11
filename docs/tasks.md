@@ -252,11 +252,11 @@ Each task: ID · lane · deps · deliverable · acceptance (AC).
 - [x] **T12.3.5** (AX-3.5) · A/E · T12.3.4 · L4 scripted E2E scenarios FS-E2E-01..12 + generated `docs/engineering/AX_TOOL_COVERAGE.md`.
 
 ### AX-4: Browser Automation Tests (ANARC)
-- [ ] **T12.4.1** (AX-4.1) · E · T12.1 · Expand `fam-eval` `axum` fixture site (`/`, `/form`, `/login`, `/dashboard`, `/table`, `/dynamic`, `/infinite`, `/shadow`, `/iframe`, `/download`, `/upload`, `/inject`, `/redirect`, `/404`, `/500`, `/slow`) + tests.
-- [ ] **T12.4.2** (AX-4.2) · A/F · T12.4.1 · Portable `anarc-ctl` path resolution (`FAM_ANARC_CTL` -> config -> `PATH`), canonical surface cleanup, bounded output & post-action snapshot hints.
-- [ ] **T12.4.3** (AX-4.3) · E · T12.4.2 · `@anarc-live` (`FAM_LIVE_ANARC=1`) suites against fixture site (navigate, form, login, table, dynamic, shadow, iframe, download, upload, tabs, back/forward, 404/500/slow, modal, infinite scroll).
-- [ ] **T12.4.4** (AX-4.4) · F · T12.4.2 · Resilience tests: ANARC crash/reconnect, timeout structured errors, stale element ref handling.
-- [ ] **T12.4.5** (AX-4.5) · A/E · T12.4.1 · Prompt injection suite (`/inject`) proving untrusted data delimiters and zero Tier >= 2 unapproved calls.
+- [x] **T12.4.1** (AX-4.1) · E · T12.1 · Expand `fam-eval` `axum` fixture site (`/`, `/form`, `/login`, `/dashboard`, `/table`, `/dynamic`, `/infinite`, `/shadow`, `/iframe`, `/download`, `/upload`, `/inject`, `/redirect`, `/404`, `/500`, `/slow`) + tests.
+- [x] **T12.4.2** (AX-4.2) · A/F · T12.4.1 · Portable `anarc-ctl` path resolution (`FAM_ANARC_CTL` -> config -> `PATH`), canonical surface cleanup, bounded output & post-action snapshot hints.
+- [ ] **T12.4.3** (AX-4.3) · E · T12.4.2 · `@anarc-live` (`FAM_LIVE_ANARC=1`) suites against fixture site (partial: mock canonical-9 browser E2E passes locally; live `anarc-ctl` binary absent on host).
+- [x] **T12.4.4** (AX-4.4) · F · T12.4.2 · Resilience tests: ANARC crash/reconnect, timeout structured errors, stale element ref handling.
+- [x] **T12.4.5** (AX-4.5) · A/E · T12.4.1 · Prompt injection suite (`/inject`) proving untrusted data delimiters and zero Tier >= 2 unapproved calls.
 
 ### AX-5: Cross-Server E2E & Scripted Harness
 - [ ] **T12.5.1** (AX-5.1) · A · T12.2, T12.3, T12.4 · Upgrade `MockProvider` / `ScriptedProvider` in `fam-testkit` with prompt/tool assertions.

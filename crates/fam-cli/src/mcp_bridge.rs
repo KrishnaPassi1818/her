@@ -1,15 +1,21 @@
 //! Bridges configured stdio MCP servers (such as ANARC) into `fam-tools::ToolRegistry`.
 
+use fam_browser::{
+    MAX_BROWSER_OUTPUT_CHARS, annotate_browser_error, bound_browser_output, resolve_anarc_command,
+    wrap_untrusted_web_output,
+};
 use fam_config::FamConfig;
 use fam_mcp::{McpStdioClient, sanitize_tool_alias};
 use fam_tools::{Tool, ToolCtx, ToolError, ToolOutput, ToolRegistry};
 use fam_types::{TaintLevel, Tier, ToolAnnotations, ToolSpec};
 use futures::future::BoxFuture;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::Mutex;
 
 struct McpProxyTool {
     spec: ToolSpec,
+    server_name: String,
     remote_name: String,
     client: Arc<Mutex<McpStdioClient>>,
 }
@@ -26,14 +32,47 @@ impl Tool for McpProxyTool {
     ) -> BoxFuture<'_, Result<ToolOutput, ToolError>> {
         Box::pin(async move {
             let mut client = self.client.lock().await;
-            let resp = client
-                .call_tool(&self.remote_name, args)
-                .await
-                .map_err(|e| ToolError::Execution(e.to_string()))?;
+            let timeout_dur = Duration::from_millis(self.spec.timeout_ms.max(100));
+            let call_res =
+                tokio::time::timeout(timeout_dur, client.call_tool(&self.remote_name, args)).await;
+
+            let resp = match call_res {
+                Ok(Ok(r)) => r,
+                Ok(Err(e)) => {
+                    let msg = if self.server_name == "browser" {
+                        annotate_browser_error(&self.spec.alias, &e.to_string())
+                    } else {
+                        e.to_string()
+                    };
+                    return Ok(ToolOutput {
+                        content: msg,
+                        is_error: true,
+                        taint: TaintLevel::LocalOnly,
+                    });
+                }
+                Err(_) => {
+                    let msg = if self.server_name == "browser" {
+                        annotate_browser_error(&self.spec.alias, "request timed out")
+                    } else {
+                        "MCP tool call timed out".to_owned()
+                    };
+                    return Ok(ToolOutput {
+                        content: msg,
+                        is_error: true,
+                        taint: TaintLevel::LocalOnly,
+                    });
+                }
+            };
 
             if let Some(err) = resp.get("error") {
+                let err_str = err.to_string();
+                let msg = if self.server_name == "browser" {
+                    annotate_browser_error(&self.spec.alias, &err_str)
+                } else {
+                    err_str
+                };
                 return Ok(ToolOutput {
-                    content: err.to_string(),
+                    content: msg,
                     is_error: true,
                     taint: TaintLevel::LocalOnly,
                 });
@@ -45,13 +84,24 @@ impl Tool for McpProxyTool {
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false);
 
-            let content = if let Some(arr) = result.get("content").and_then(|c| c.as_array()) {
+            let raw_content = if let Some(arr) = result.get("content").and_then(|c| c.as_array()) {
                 arr.iter()
                     .filter_map(|item| item.get("text").and_then(|t| t.as_str()))
                     .collect::<Vec<_>>()
                     .join("\n")
             } else {
                 result.to_string()
+            };
+
+            let content = if self.server_name == "browser" {
+                if is_error {
+                    annotate_browser_error(&self.spec.alias, &raw_content)
+                } else {
+                    let (bounded, _) = bound_browser_output(&raw_content, MAX_BROWSER_OUTPUT_CHARS);
+                    wrap_untrusted_web_output(&bounded)
+                }
+            } else {
+                raw_content
             };
 
             Ok(ToolOutput {
@@ -92,11 +142,16 @@ pub async fn attach_mcp_servers(cfg: &FamConfig, registry: &mut ToolRegistry) {
         if server_cfg.transport != "stdio" {
             continue;
         }
-        let Some(cmd) = server_cfg.command.as_deref() else {
+        let resolved_cmd = if server_name == "browser" {
+            resolve_anarc_command(server_cfg.command.as_deref())
+        } else {
+            server_cfg.command.clone()
+        };
+        let Some(cmd) = resolved_cmd else {
             continue;
         };
         let args: Vec<&str> = server_cfg.args.iter().map(String::as_str).collect();
-        let Ok(mut client) = McpStdioClient::connect(cmd, &args).await else {
+        let Ok(mut client) = McpStdioClient::connect(&cmd, &args).await else {
             continue;
         };
         let Ok(tools) = client.list_tools().await else {
@@ -129,6 +184,7 @@ pub async fn attach_mcp_servers(cfg: &FamConfig, registry: &mut ToolRegistry) {
             };
             registry.register(Arc::new(McpProxyTool {
                 spec,
+                server_name: server_name.clone(),
                 remote_name: info.name,
                 client: Arc::clone(&shared),
             }));

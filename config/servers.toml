@@ -6,7 +6,7 @@
 
 [servers.browser]
 transport = "stdio"
-command = "/home/krishna/anarc/target/release/anarc-ctl"
+command = "anarc-ctl"
 args = ["mcp"]
 autoStart = true
 enabled = true

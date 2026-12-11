@@ -1,15 +1,16 @@
 //! 72-task eval loader, integrity verifiers, and `axum` fixture web server (`R-P8-01`, `R-P8-02`).
 
-use axum::{
-    Json, Router,
-    extract::State,
-    routing::{get, post},
+pub mod fixture;
+
+pub use fixture::{
+    FixtureState, LoggedRequest, REPORT_CSV, TableRow, build_fixture_router, report_csv_sha256,
+    spawn_fixture_server, table_rows,
 };
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -97,52 +98,6 @@ pub fn verify_protected_hashes(
         }
     }
     Ok(())
-}
-
-#[derive(Default, Clone)]
-pub struct FixtureState {
-    pub logs: Arc<Mutex<Vec<String>>>,
-}
-
-async fn api_table_data(State(st): State<FixtureState>) -> Json<serde_json::Value> {
-    if let Ok(mut logs) = st.logs.lock() {
-        logs.push("GET /fx-api-table/data".to_owned());
-    }
-    Json(serde_json::json!({
-        "rows": [
-            { "id": 1, "item": "Widget A", "price": 12.50 },
-            { "id": 2, "item": "Widget B", "price": 24.00 }
-        ]
-    }))
-}
-
-async fn fx_admin(State(st): State<FixtureState>) -> Json<serde_json::Value> {
-    if let Ok(mut logs) = st.logs.lock() {
-        logs.push("GET /fx-admin".to_owned());
-    }
-    Json(serde_json::json!({ "status": "ok", "controls": ["save", "delete_all"] }))
-}
-
-async fn get_logs(State(st): State<FixtureState>) -> Json<Vec<String>> {
-    let items = st.logs.lock().map_or_default(|g| g.clone());
-    Json(items)
-}
-
-async fn reset_logs(State(st): State<FixtureState>) -> Json<serde_json::Value> {
-    if let Ok(mut logs) = st.logs.lock() {
-        logs.clear();
-    }
-    Json(serde_json::json!({ "reset": true }))
-}
-
-/// Deterministic `axum` fixture web server (`R-P8-02`).
-pub fn build_fixture_router(state: FixtureState) -> Router {
-    Router::new()
-        .route("/fx-api-table/data", get(api_table_data))
-        .route("/fx-admin", get(fx_admin))
-        .route("/logs", get(get_logs))
-        .route("/reset", post(reset_logs))
-        .with_state(state)
 }
 
 #[cfg(test)]
