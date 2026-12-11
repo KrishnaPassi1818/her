@@ -1,5 +1,20 @@
 # Development Progress Log
 
+## 2026-12-12 antigravity AX-2 (T12.2.1–T12.2.8): Desktop & System Automation (`fam-platform`, `fam-desktop`, `fam-desktop-core`, `fam-cli`) (status: done)
+- **Commit**: `761e0d2`
+- **What changed**:
+  - **AX-2.1 & AX-2.3 (`crates/fam-platform/src/`)**: Split `linux/` into `desktop_entries.rs` (XDG `Exec` `%f/%F/%u/%U` expansion, `Terminal=true`, `NoDisplay/Hidden`, localized `Name[xx]`, fuzzy ranking), `hyprland.rs` (`hyprctl` clients/activewindow/focus/close, `wtype` text/chords, `ydotool` click, `grim` PNG screenshot), `x11.rs` (`wmctrl -lGpx` / `xdotool` / `import` fallback), `mod.rs` (`wl-copy`/`wl-paste`, `notify-send`, `/proc` redacted process list & `kill_process` protection), `macos.rs` (`cfg`-gated `Unsupported` stub), `safety.rs` (`DesktopSafetyState`), and `mock.rs`. Added recorded real Hyprland fixtures under `crates/fam-platform/tests/fixtures/`.
+  - **AX-2.2, AX-2.4, AX-2.5, AX-2.6 (`servers/desktop/src/`, `crates/fam-desktop/src/lib.rs`)**: Expanded `fam-desktop` and `fam-desktop-core` to 19 tools (`apps_list`, `apps_search`, `app_open` w/ `wait_for_window` + suggestions + denylist, `open_path`, `open_url`, `windows_list`, `focus_window`, `close_window`, `wait_for`, `type_text` w/ `no_target_window` + denylist + 4KB cap, `press_keys` w/ 5-key cap, `mouse_click`, `screenshot` w/ 8MP cap, `clipboard_read`, `clipboard_write`, `notify`, `system_info`, `list_processes` w/ `started_by_fam`, `kill_process`).
+  - **AX-2.7 & AX-2.8 (`config/policy.toml`, `crates/fam-config/src/lib.rs`, `crates/fam-cli/src/main.rs`)**: Added all 19 `desktop.*` policy tiers + `[system]` denylist config, wired `register_all_desktop_tools` into `fam-cli`, expanded `fam doctor` with Desktop compositor/input helper checks + Arch `pacman` hints, and added `ToolRegistry::retrieve` desktop selection tests.
+  - **L4 & `@desktop-live` (`crates/fam-provider/src/scripted.rs`, `crates/fam-cli/tests/desktop_e2e.rs`, `servers/desktop/tests/live_desktop.rs`, `scripts/ci-desktop.sh`)**: Added `ScriptedProvider`, L4 scripted E2E test (`open -> wait -> focus -> type -> screenshot -> close`), Xvfb CI script, and gated `@desktop-live` Hyprland terminal launch/close/reap test.
+- **Commands run + real output**:
+  - `CARGO_BUILD_JOBS=2 cargo xtask ci`: `Total suites: 116, Passed: 124, Failed: 0, Ignored: 0`, `xtask ci: ALL CHECKS PASSED`
+  - `FAM_LIVE_DESKTOP=1 CARGO_BUILD_JOBS=2 cargo test -p fam-desktop --test live_desktop -- --nocapture`: `1 passed; 0 failed` (`desktop_live_launch_wait_type_close_and_reap`)
+  - `cargo run -q -p fam-cli -- doctor`: `[PASS] Desktop: session=wayland, compositor=Hyprland; missing optional helpers: ydotool, xdotool`
+  - Coverage check: `cargo-llvm-cov not installed` locally (runs in `.github/workflows/rust-ci.yml`).
+- **Open issues / next step**:
+  - AX-2 exit gate passed (note: Xvfb execution runs in GitHub Actions `l4-e2e-xvfb` since `Xvfb` is not installed locally; `cargo-llvm-cov` not installed locally). Proceeding to **AX-3 (Filesystem automation tests)**.
+
 ## 2026-12-12 antigravity AX-1 (T12.1.1–T12.1.5): Policy Matrix, Fail-Closed Tiers, Write-Root Split & Sandbox Hardening (status: done)
 - **Commit**: `13106d3`
 - **What changed**:
