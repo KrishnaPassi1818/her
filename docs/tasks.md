@@ -228,11 +228,11 @@ Each task: ID · lane · deps · deliverable · acceptance (AC).
 - [x] **T12.0.5** (AX-0.5) · A · none · Remove tracked `__pycache__/*.pyc` and compiled `evals/fixtures/web/server.{js,d.ts,js.map,d.ts.map}` from git index; update `.gitignore` (G9).
 
 ### AX-1: Safety Foundation (Policy + Sandbox)
-- [ ] **T12.1.1** (AX-1.1) · A · T12.0 · Write L3 policy-matrix test + L2 "every tool has an explicit tier" test (red initially).
-- [ ] **T12.1.2** (AX-1.2) · A · T12.1.1 · Wire `tool_tier_overrides` into `PermissionGate`, complete `config/policy.toml`, fail-closed Tier 3 + `policy.unknown_tool` trace on unknown tools, clean dead browser keys.
-- [ ] **T12.1.3** (AX-1.3) · A/B · T12.1.2 · Write-root vs read-root split (`FAM_WRITE_ROOTS`), per-sub-operation gating for `batch_operations`, document in `docs/security.md`.
-- [ ] **T12.1.4** (AX-1.4) · B · T12.0 · Harden `fam-sandbox` & `servers/sandbox`: process-group kill on timeout, `kill_on_drop`, output cap, env scrub, server-side `cwd` confinement, tracked-PID termination.
-- [ ] **T12.1.5** (AX-1.5) · B · T12.1.4 · Optional `bwrap` isolation backend (`--unshare-net`), `sandbox_mode` reporting, `fam doctor` update, accurate `README.md`.
+- [x] **T12.1.1** (AX-1.1) · A · T12.0 · Write L3 policy-matrix test + L2 "every tool has an explicit tier" test (red initially).
+- [x] **T12.1.2** (AX-1.2) · A · T12.1.1 · Wire `tool_tier_overrides` into `PermissionGate`, complete `config/policy.toml`, fail-closed Tier 3 + `policy.unknown_tool` trace on unknown tools, clean dead browser keys.
+- [x] **T12.1.3** (AX-1.3) · A/B · T12.1.2 · Write-root vs read-root split (`FAM_WRITE_ROOTS`), per-sub-operation gating for `batch_operations`, document in `docs/security.md`.
+- [x] **T12.1.4** (AX-1.4) · B · T12.0 · Harden `fam-sandbox` & `servers/sandbox`: process-group kill on timeout, `kill_on_drop`, output cap, env scrub, server-side `cwd` confinement, tracked-PID termination.
+- [x] **T12.1.5** (AX-1.5) · B · T12.1.4 · Optional `bwrap` isolation backend (`--unshare-net`), `sandbox_mode` reporting, `fam doctor` update, accurate `README.md`.
 
 ### AX-2: Desktop / System Automation (`fam-platform`, `fam-desktop`, `servers/desktop`)
 - [ ] **T12.2.1** (AX-2.1) · B · T12.1 · `.desktop` parser (`%f/%U`, `Terminal=true`, `NoDisplay=true`, localized names), fuzzy matcher, `DesktopBackend`/`PlatformBackend` + `MockBackend` tests.

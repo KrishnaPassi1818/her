@@ -87,6 +87,9 @@ impl Tool for RunCommandTool {
                     "stdout": out.stdout,
                     "stderr": out.stderr,
                     "truncated": out.truncated,
+                    "stdout_bytes": out.stdout_bytes,
+                    "stderr_bytes": out.stderr_bytes,
+                    "sandbox_mode": out.sandbox_mode.as_str(),
                 })
                 .to_string(),
                 is_error: out.exit_code != 0,

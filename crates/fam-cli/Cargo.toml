@@ -41,6 +41,9 @@ serde_json.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+fam-desktop = { path = "../../servers/desktop" }
+fam-fs = { path = "../../servers/fs" }
+fam-sandbox = { path = "../../servers/sandbox" }
 fam-testkit.workspace = true
 tempfile.workspace = true
 tokio-util.workspace = true

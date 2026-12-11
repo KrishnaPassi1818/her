@@ -41,7 +41,7 @@ Measured on `AMD Ryzen 7 7435HS`, `23.1 GB RAM`, `Omarchy Linux` ([docs/perf.md]
 - `crates/fam-context`: Append-only `HistoryStore`, token budgeting, `BlobStore`, deterministic handoff
 - `crates/fam-memory`: SQLite WAL memory store, `TodoManager`, `Scratchpad`, `fam migrate`
 - `crates/fam-policy`: 5-tier `PermissionGate`, `PrivacyGate`, taint tracking, `SecretValue` (`secrecy`/`zeroize`)
-- `crates/fam-sandbox`: `WorkspaceRoot` (`cap-std`), `SafePath`, `run_sandboxed`
+- `crates/fam-sandbox`: `WorkspaceRoot` (`cap-std`), `SafePath`, `run_sandboxed` (process-group kill on timeout, env scrubbing, 256 KB output cap, optional `bwrap --unshare-net` isolation with honest `sandbox_mode` reporting)
 - `crates/fam-tools`: `Tool` trait, `ToolRegistry`, panic-isolated execution pipeline
 - `crates/fam-tools-{fs,search,shell,git,code,web,db,office}`: In-process native domain tools
 - `crates/fam-mcp`, `crates/fam-browser`, `crates/fam-desktop`, `crates/fam-admin`: MCP stdio host, CDP browser + G5 guard, desktop + G4 guard, privileged helper with SHA-256 hash-chained audit

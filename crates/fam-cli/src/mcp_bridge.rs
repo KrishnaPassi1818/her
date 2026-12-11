@@ -63,12 +63,22 @@ impl Tool for McpProxyTool {
     }
 }
 
-fn infer_mcp_tier(tool_name: &str) -> Tier {
-    match tool_name {
-        "see" | "read" | "find" | "tabs" | "doctor" | "shot" | "read_file" | "list_dir"
-        | "grep" | "glob" | "repo_map" => Tier::ReadOnly,
-        _ => Tier::PromptWrite,
+pub fn infer_mcp_tier(
+    overrides: &std::collections::BTreeMap<String, Tier>,
+    server_name: &str,
+    tool_name: &str,
+) -> Tier {
+    let canonical = format!("{server_name}.{tool_name}");
+    let alias = sanitize_tool_alias(server_name, tool_name);
+    if let Some(&t) = overrides
+        .get(&canonical)
+        .or_else(|| overrides.get(&alias))
+        .or_else(|| overrides.get(tool_name))
+    {
+        return t;
     }
+    // Fail closed to Tier 3 (ShellControl) for any unlisted MCP tool.
+    Tier::ShellControl
 }
 
 /// Connects to enabled `autoStart` stdio MCP servers and registers their tools.
@@ -98,7 +108,7 @@ pub async fn attach_mcp_servers(cfg: &FamConfig, registry: &mut ToolRegistry) {
             if registry.get(&alias).is_some() {
                 continue;
             }
-            let tier = infer_mcp_tier(&info.name);
+            let tier = infer_mcp_tier(&cfg.policy.tool_tier_overrides, server_name, &info.name);
             let spec = ToolSpec {
                 name: format!("{server_name}.{}", info.name),
                 alias,

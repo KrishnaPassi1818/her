@@ -135,6 +135,54 @@ fn err_result(call: &ToolCall, name: String, msg: impl Into<String>) -> ToolResu
     }
 }
 
+fn evaluate_tool_permission(
+    gate: &PermissionGate,
+    resolved_name: &str,
+    spec: &ToolSpec,
+    args_value: &serde_json::Value,
+) -> fam_policy::PermissionDecision {
+    let cmd_arg = args_value.get("command").and_then(|v| v.as_str());
+    let is_write = spec.tier >= fam_types::Tier::WorkspaceWrite
+        || spec.annotations.read_only_hint == Some(false);
+    let mut path_bufs: Vec<std::path::PathBuf> = Vec::new();
+    for key in ["path", "source", "destination", "from", "to"] {
+        if let Some(p) = args_value.get(key).and_then(|v| v.as_str()) {
+            path_bufs.push(std::path::PathBuf::from(p));
+        }
+    }
+    let path_refs: Vec<&std::path::Path> =
+        path_bufs.iter().map(std::path::PathBuf::as_path).collect();
+
+    let mut batch_storage: Vec<(String, Option<std::path::PathBuf>)> = Vec::new();
+    if let Some(ops) = args_value.get("operations").and_then(|v| v.as_array()) {
+        for op in ops {
+            if let Some(op_name) = op.get("op").and_then(|v| v.as_str()) {
+                let p = op
+                    .get("path")
+                    .or_else(|| op.get("destination"))
+                    .or_else(|| op.get("to"))
+                    .and_then(|v| v.as_str())
+                    .map(std::path::PathBuf::from);
+                batch_storage.push((op_name.to_owned(), p));
+            }
+        }
+    }
+    let batch_refs: Vec<(&str, Option<&std::path::Path>)> = batch_storage
+        .iter()
+        .map(|(op, p)| (op.as_str(), p.as_deref()))
+        .collect();
+
+    gate.check_tool_with_context(
+        resolved_name,
+        Some(&spec.name),
+        spec.tier,
+        cmd_arg,
+        is_write,
+        &path_refs,
+        &batch_refs,
+    )
+}
+
 /// Single execution pipeline: repair -> validate -> policy -> timeout/panic-isolated run -> blobify.
 pub async fn execute_tool_call(
     registry: &ToolRegistry,
@@ -165,15 +213,14 @@ pub async fn execute_tool_call(
         return err_result(call, resolved_name, format!("Validation error: {err}"));
     }
 
-    let cmd_arg = args_value.get("command").and_then(|v| v.as_str());
-    let decision = gate.check(&resolved_name, spec.tier, cmd_arg);
+    let decision = evaluate_tool_permission(gate, &resolved_name, &spec, &args_value);
     if !decision.granted {
         return err_result(
             call,
             resolved_name.clone(),
             format!(
                 "PermissionDenied ({resolved_name} spec_tier={:?}): {}",
-                spec.tier, decision.reason
+                decision.tier, decision.reason
             ),
         );
     }

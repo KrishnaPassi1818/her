@@ -1,0 +1,166 @@
+use fam_config::{LoadConfigOptions, load_config};
+use fam_desktop_core::WindowsListTool;
+use fam_sandbox_core::WorkspaceRoot;
+use fam_tools::ToolRegistry;
+use fam_tools_code::TestRunTool;
+use fam_tools_db::SqlQueryTool;
+use fam_tools_fs::{
+    DeleteFileTool, EditFileTool, FileInfoTool, GlobTool, ListDirTool, MoveFileTool, ReadFileTool,
+    WriteFileTool,
+};
+use fam_tools_git::GitTool;
+use fam_tools_office::DocxReadTool;
+use fam_tools_search::GrepTool;
+use fam_tools_shell::RunCommandTool;
+use fam_tools_web::HttpRequestTool;
+use fam_types::Tier;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+#[test]
+fn l2_every_registered_and_server_tool_has_explicit_policy_tier()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = repo_root();
+    let cfg = load_config(&LoadConfigOptions {
+        defaults_dir: Some(root.join("config")),
+        global_dir: None,
+        project_dir: None,
+        ..Default::default()
+    })?;
+
+    let overrides = &cfg.policy.tool_tier_overrides;
+    let tmp = tempfile::tempdir()?;
+    let ws = Arc::new(WorkspaceRoot::open(tmp.path())?);
+    let mut reg = ToolRegistry::new();
+    reg.register(Arc::new(ReadFileTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(WriteFileTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(EditFileTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(GlobTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(ListDirTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(FileInfoTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(MoveFileTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(DeleteFileTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(GrepTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(RunCommandTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(GitTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(TestRunTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(HttpRequestTool::new(Vec::new())));
+    reg.register(Arc::new(SqlQueryTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(DocxReadTool::new(ws)));
+    let platform: Arc<dyn fam_platform::PlatformBackend> =
+        Arc::from(fam_platform::default_backend());
+    reg.register(Arc::new(WindowsListTool::new(platform)));
+
+    let mut missing = Vec::new();
+    for spec in reg.specs() {
+        if !overrides.contains_key(&spec.name) && !overrides.contains_key(&spec.alias) {
+            missing.push(format!("native:{} ({})", spec.name, spec.alias));
+        }
+    }
+
+    for td in fam_fs::tools::all_tool_definitions() {
+        let key = format!("fs.{}", td.name);
+        if !overrides.contains_key(&key) {
+            missing.push(key);
+        }
+    }
+
+    for td in fam_sandbox::tools::all_tool_definitions() {
+        let key = format!("sandbox.{}", td.name);
+        if !overrides.contains_key(&key) {
+            missing.push(key);
+        }
+    }
+
+    for td in fam_desktop::tools::all_tool_definitions() {
+        let key = format!("desktop.{}", td.name);
+        if !overrides.contains_key(&key) {
+            missing.push(key);
+        }
+    }
+
+    let anarc_raw = std::fs::read_to_string(root.join("docs/integration/anarc-tools-list.json"))?;
+    let anarc_json: serde_json::Value = serde_json::from_str(&anarc_raw)?;
+    let anarc_tools = anarc_json
+        .get("result")
+        .and_then(|r| r.get("tools"))
+        .and_then(|t| t.as_array())
+        .ok_or("invalid anarc-tools-list.json")?;
+    let mut canonical_browser = BTreeSet::new();
+    for t in anarc_tools {
+        if let Some(name) = t.get("name").and_then(|n| n.as_str()) {
+            let dot_key = format!("browser.{name}");
+            let underscore_key = format!("browser_{name}");
+            canonical_browser.insert(dot_key.clone());
+            canonical_browser.insert(underscore_key.clone());
+            if !overrides.contains_key(&dot_key) && !overrides.contains_key(&underscore_key) {
+                missing.push(underscore_key);
+            }
+        }
+    }
+
+    assert!(
+        missing.is_empty(),
+        "Tools missing explicit tier in config/policy.toml: {missing:?}"
+    );
+
+    // Ensure obsolete semantic browser keys (G3/G6) are cleaned up.
+    let stale_browser: Vec<&String> = overrides
+        .keys()
+        .filter(|k| k.starts_with("browser") && !canonical_browser.contains(*k))
+        .collect();
+    assert!(
+        stale_browser.is_empty(),
+        "Obsolete browser keys still present in config/policy.toml: {stale_browser:?}"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn l3_unknown_tool_tier_fails_closed_to_tier3() -> Result<(), Box<dyn std::error::Error>> {
+    let root = repo_root();
+    let cfg = load_config(&LoadConfigOptions {
+        defaults_dir: Some(root.join("config")),
+        global_dir: None,
+        project_dir: None,
+        ..Default::default()
+    })?;
+    let gate = fam_policy::PermissionGate::new(&fam_policy::PolicyOptions {
+        allow: cfg.policy.allow.clone(),
+        deny: cfg.policy.deny.clone(),
+        command_prefix_allowlist: cfg.policy.command_prefix_allowlist.clone(),
+        mode: fam_policy::ApprovalMode::Default,
+        tool_tier_overrides: cfg.policy.tool_tier_overrides.clone(),
+        write_roots: Vec::new(),
+        strict_unknown_tools: true,
+    });
+    assert_eq!(
+        gate.resolve_tier_fail_closed("brand_new_unlisted_tool", None),
+        Tier::ShellControl
+    );
+    let dec = gate.check_tool_with_context(
+        "brand_new_unlisted_tool",
+        None,
+        Tier::ReadOnly,
+        None,
+        false,
+        &[],
+        &[],
+    );
+    assert!(!dec.granted);
+    assert!(dec.requires_prompt);
+    assert_eq!(dec.tier, Tier::ShellControl);
+    assert!(
+        !cfg.policy
+            .tool_tier_overrides
+            .contains_key("browser_execute_script"),
+        "G3 mismatch: stale browser_execute_script still in config/policy.toml"
+    );
+    Ok(())
+}

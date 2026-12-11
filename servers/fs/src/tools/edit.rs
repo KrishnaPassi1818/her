@@ -460,7 +460,7 @@ pub fn strip_line_gutters(content: &str) -> String {
 }
 
 pub fn execute_write_file(conf: &Confinement, args: WriteFileArgs) -> ToolCallResult {
-    let resolved = match conf.resolve(&args.path) {
+    let resolved = match conf.resolve_write(&args.path) {
         Ok(p) => p,
         Err(e) => return ToolCallResult::error(e.to_string()),
     };
@@ -555,7 +555,7 @@ pub fn execute_create_file(conf: &Confinement, args: CreateFileArgs) -> ToolCall
 }
 
 pub fn execute_create_directory(conf: &Confinement, args: CreateDirectoryArgs) -> ToolCallResult {
-    let resolved = match conf.resolve(&args.path) {
+    let resolved = match conf.resolve_write(&args.path) {
         Ok(p) => p,
         Err(e) => return ToolCallResult::error(e.to_string()),
     };
@@ -607,7 +607,7 @@ pub fn execute_append_file(conf: &Confinement, args: AppendFileArgs) -> ToolCall
 }
 
 pub fn execute_write_binary(conf: &Confinement, args: WriteBinaryArgs) -> ToolCallResult {
-    let resolved = match conf.resolve(&args.path) {
+    let resolved = match conf.resolve_write(&args.path) {
         Ok(p) => p,
         Err(e) => return ToolCallResult::error(e.to_string()),
     };
@@ -659,7 +659,7 @@ pub fn execute_replace_file(conf: &Confinement, args: ReplaceFileArgs) -> ToolCa
 }
 
 pub fn execute_apply_edit(conf: &Confinement, args: ApplyEditArgs) -> ToolCallResult {
-    let resolved = match conf.resolve(&args.path) {
+    let resolved = match conf.resolve_write(&args.path) {
         Ok(p) => p,
         Err(e) => return ToolCallResult::error(e.to_string()),
     };
@@ -881,7 +881,7 @@ pub fn execute_copy(conf: &Confinement, args: CopyArgs) -> ToolCallResult {
         Ok(p) => p,
         Err(e) => return ToolCallResult::error(format!("Source error: {e}")),
     };
-    let dst = match conf.resolve(dst_p) {
+    let dst = match conf.resolve_write(dst_p) {
         Ok(p) => p,
         Err(e) => return ToolCallResult::error(format!("Destination error: {e}")),
     };
@@ -950,11 +950,11 @@ pub fn execute_move(conf: &Confinement, args: MoveArgs) -> ToolCallResult {
         }
     };
 
-    let src = match conf.resolve(src_p) {
+    let src = match conf.resolve_write(src_p) {
         Ok(p) => p,
         Err(e) => return ToolCallResult::error(format!("Source error: {e}")),
     };
-    let dst = match conf.resolve(dst_p) {
+    let dst = match conf.resolve_write(dst_p) {
         Ok(p) => p,
         Err(e) => return ToolCallResult::error(format!("Destination error: {e}")),
     };
@@ -1007,7 +1007,7 @@ pub fn execute_rename(conf: &Confinement, args: RenameArgs) -> ToolCallResult {
         None => return ToolCallResult::error("Missing 'path' parameter"),
     };
 
-    let src = match conf.resolve(p_str) {
+    let src = match conf.resolve_write(p_str) {
         Ok(p) => p,
         Err(e) => return ToolCallResult::error(e.to_string()),
     };
@@ -1037,7 +1037,7 @@ pub fn execute_rename(conf: &Confinement, args: RenameArgs) -> ToolCallResult {
 }
 
 pub fn execute_trash(conf: &Confinement, args: TrashArgs) -> ToolCallResult {
-    let resolved = match conf.resolve(&args.path) {
+    let resolved = match conf.resolve_write(&args.path) {
         Ok(p) => p,
         Err(e) => return ToolCallResult::error(e.to_string()),
     };
@@ -1060,7 +1060,7 @@ pub fn execute_trash(conf: &Confinement, args: TrashArgs) -> ToolCallResult {
 }
 
 pub fn execute_delete(conf: &Confinement, args: DeleteArgs) -> ToolCallResult {
-    let resolved = match conf.resolve(&args.path) {
+    let resolved = match conf.resolve_write(&args.path) {
         Ok(p) => p,
         Err(e) => return ToolCallResult::error(e.to_string()),
     };

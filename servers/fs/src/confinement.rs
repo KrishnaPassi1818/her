@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 pub struct Confinement {
     workspace: PathBuf,
     authorized_roots: Vec<PathBuf>,
+    write_roots: Vec<PathBuf>,
 }
 
 impl Confinement {
@@ -76,10 +77,43 @@ impl Confinement {
             }
         }
 
+        let mut write_roots = vec![canonical_workspace.clone()];
+        if let Ok(env_write_roots) = std::env::var("FAM_WRITE_ROOTS") {
+            for part in std::env::split_paths(&env_write_roots) {
+                if !part.as_os_str().is_empty() {
+                    if let Ok(c) = std::fs::canonicalize(&part) {
+                        if !write_roots.contains(&c) {
+                            write_roots.push(c);
+                        }
+                    } else if !write_roots.contains(&part) {
+                        write_roots.push(part);
+                    }
+                }
+            }
+        }
+
         Ok(Self {
             workspace: canonical_workspace,
             authorized_roots: roots,
+            write_roots,
         })
+    }
+
+    pub fn with_roots(
+        workspace: impl AsRef<Path>,
+        read_roots: Vec<PathBuf>,
+        write_roots: Vec<PathBuf>,
+    ) -> Result<Self> {
+        let mut conf = Self::with_authorized_roots(workspace, read_roots)?;
+        let mut w_roots = vec![conf.workspace.clone()];
+        for r in write_roots {
+            let c = std::fs::canonicalize(&r).unwrap_or(r);
+            if !w_roots.contains(&c) {
+                w_roots.push(c);
+            }
+        }
+        conf.write_roots = w_roots;
+        Ok(conf)
     }
 
     pub fn workspace(&self) -> &Path {
@@ -94,8 +128,39 @@ impl Confinement {
         &self.authorized_roots
     }
 
+    pub fn write_roots(&self) -> &[PathBuf] {
+        &self.write_roots
+    }
+
     pub fn is_authorized(&self, path: &Path) -> bool {
         self.authorized_roots.iter().any(|r| path.starts_with(r))
+    }
+
+    pub fn is_write_authorized(&self, path: &Path) -> bool {
+        self.write_roots.iter().any(|r| path.starts_with(r))
+    }
+
+    fn write_roots_display(&self) -> String {
+        self.write_roots
+            .iter()
+            .map(|r| r.to_string_lossy().to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    /// Resolve a target path and verify it falls within `write_roots` (workspace + `FAM_WRITE_ROOTS`).
+    pub fn resolve_write(&self, user_path: impl AsRef<Path>) -> Result<PathBuf> {
+        let p = user_path.as_ref();
+        let resolved = self.resolve(p)?;
+        if !self.is_write_authorized(&resolved) {
+            bail!(
+                "AccessDenied: Write path '{}' (resolved: '{}') escapes write roots [{}]. Set FAM_WRITE_ROOTS to permit writes outside workspace.",
+                p.display(),
+                resolved.display(),
+                self.write_roots_display()
+            );
+        }
+        Ok(resolved)
     }
 
     fn authorized_roots_display(&self) -> String {
@@ -285,5 +350,36 @@ mod tests {
         let res = conf.resolve("link_to_secret");
         assert!(res.is_err());
         assert!(res.unwrap_err().to_string().contains("AccessDenied"));
+    }
+
+    #[test]
+    fn test_confinement_write_roots_split_from_read_roots() {
+        let tmp_ws = tempfile::tempdir().unwrap();
+        let tmp_read_only = tempfile::tempdir().unwrap();
+        let tmp_extra_write = tempfile::tempdir().unwrap();
+
+        let ro_file = tmp_read_only.path().join("notes.txt");
+        fs::write(&ro_file, "read me").unwrap();
+
+        let conf = Confinement::with_roots(
+            tmp_ws.path(),
+            vec![
+                tmp_read_only.path().to_path_buf(),
+                tmp_extra_write.path().to_path_buf(),
+            ],
+            vec![tmp_extra_write.path().to_path_buf()],
+        )
+        .unwrap();
+
+        // Read root permits read resolution
+        assert!(conf.resolve(&ro_file).is_ok());
+        // Write resolution rejects read-only root
+        let write_err = conf.resolve_write(&ro_file).unwrap_err().to_string();
+        assert!(write_err.contains("escapes write roots"));
+        // Write resolution allows workspace and explicit write root
+        assert!(conf.resolve_write("inside.txt").is_ok());
+        assert!(conf
+            .resolve_write(tmp_extra_write.path().join("ok.txt"))
+            .is_ok());
     }
 }

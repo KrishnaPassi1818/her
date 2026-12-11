@@ -8,9 +8,9 @@ use fam_agent::{AgentConfig, Session};
 use fam_config::{FamConfig, LoadConfigOptions, load_config, show_effective_json};
 use fam_desktop_core::WindowsListTool;
 use fam_memory::{MemoryDatabase, migrate_fam_home};
-use fam_policy::{ApprovalMode, PolicyOptions};
+use fam_policy::{ApprovalMode, PolicyOptions, collect_write_roots};
 use fam_provider::ollama::{OllamaConfig, OllamaProvider};
-use fam_sandbox_core::{WorkspaceRoot, bwrap_available};
+use fam_sandbox_core::{WorkspaceRoot, bwrap_available, bwrap_usable};
 use fam_tools::ToolRegistry;
 use fam_tools_code::TestRunTool;
 use fam_tools_db::SqlQueryTool;
@@ -265,6 +265,7 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
     let (git_ok, git_det) = check_bin("git", "--version");
     let (soffice_ok, soffice_det) = check_bin("soffice", "--version");
     let bwrap_ok = bwrap_available();
+    let bwrap_exec_ok = bwrap_usable();
     let cfg_res = load_effective_config(None, None);
     let (cfg_ok, cfg_det, anarc_cmd) = match cfg_res {
         Ok(ref cfg) => {
@@ -336,10 +337,12 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
         DoctorCheck {
             component: "Bubblewrap",
             ok: bwrap_ok,
-            detail: if bwrap_ok {
-                "available".to_owned()
+            detail: if bwrap_exec_ok {
+                "available (sandbox_mode=bwrap active)".to_owned()
+            } else if bwrap_ok {
+                "installed, userns restricted (sandbox_mode=unconfined)".to_owned()
             } else {
-                "not installed".to_owned()
+                "not installed (sandbox_mode=unconfined)".to_owned()
             },
         },
         DoctorCheck {
@@ -403,11 +406,15 @@ async fn run_headless(
         cfg.role = r;
     }
 
+    let cwd = std::env::current_dir()?;
     let policy = PolicyOptions {
         allow: loaded_cfg.policy.allow.clone(),
         deny: loaded_cfg.policy.deny.clone(),
         command_prefix_allowlist: loaded_cfg.policy.command_prefix_allowlist.clone(),
         mode: approval_mode.into(),
+        tool_tier_overrides: loaded_cfg.policy.tool_tier_overrides.clone(),
+        write_roots: collect_write_roots(Some(&cwd)),
+        strict_unknown_tools: true,
     };
     let panic_lock = default_panic_lock_path();
     let pause_reason = if panic_lock.exists() {
@@ -419,7 +426,6 @@ async fn run_headless(
         None
     };
 
-    let cwd = std::env::current_dir()?;
     let mut registry = build_tool_registry(&cwd)?;
     mcp_bridge::attach_mcp_servers(&loaded_cfg, &mut registry).await;
     let mut session = Session::spawn_with_policy(
@@ -570,6 +576,9 @@ mod tests {
                     deny: cfg.policy.deny.clone(),
                     command_prefix_allowlist: cfg.policy.command_prefix_allowlist.clone(),
                     mode: ApprovalMode::Default,
+                    tool_tier_overrides: cfg.policy.tool_tier_overrides.clone(),
+                    write_roots: collect_write_roots(Some(Path::new("."))),
+                    strict_unknown_tools: true,
                 });
                 let dec = gate.check("fs_read_file", spec.tier, None);
                 assert!(dec.granted, "denied: {}", dec.reason);
