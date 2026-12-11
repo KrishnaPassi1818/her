@@ -774,12 +774,15 @@ dependencies = [
  "clap",
  "fam-agent",
  "fam-config",
+ "fam-desktop",
  "fam-desktop-core",
+ "fam-fs",
  "fam-mcp",
  "fam-memory",
  "fam-platform",
  "fam-policy",
  "fam-provider",
+ "fam-sandbox",
  "fam-sandbox-core",
  "fam-session",
  "fam-testkit",
@@ -947,6 +950,7 @@ dependencies = [
  "secrecy",
  "serde",
  "thiserror 2.0.21",
+ "tracing",
  "zeroize",
 ]
 
@@ -972,9 +976,11 @@ name = "fam-sandbox"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "fam-sandbox-core",
  "libc",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
 ]

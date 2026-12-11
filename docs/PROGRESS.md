@@ -1,5 +1,20 @@
 # Development Progress Log
 
+## 2026-12-12 antigravity AX-1 (T12.1.1–T12.1.5): Policy Matrix, Fail-Closed Tiers, Write-Root Split & Sandbox Hardening (status: done)
+- **Commit**: `13106d3`
+- **What changed**:
+  - **AX-1.1 (`crates/fam-policy/tests/policy_matrix.rs`, `crates/fam-cli/tests/policy_coverage.rs`)**: Added L3 policy matrix tests and L2 tool-tier coverage tests (initially red, flagging 42 unlisted tools and stale `browser_execute_script`).
+  - **AX-1.2 (`config/policy.toml`, `crates/fam-policy/src/lib.rs`, `crates/fam-tools/src/lib.rs`, `crates/fam-cli/src/{main.rs,mcp_bridge.rs}`)**: Completed `[policy.toolTierOverrides]` across all native, `fam-fs`, `fam-sandbox`, `fam-desktop`, and canonical 9-tool ANARC `browser_*` tools; wired `tool_tier_overrides` and `strict_unknown_tools` into `PermissionGate`; failed closed to Tier 3 (`policy.unknown_tool` trace warning) for unknown tools.
+  - **AX-1.3 (`crates/fam-policy/src/lib.rs`, `servers/fs/src/{confinement.rs,tools/edit.rs}`, `docs/security.md`)**: Split read roots vs write roots (`FAM_WRITE_ROOTS`, tier escalation outside write roots, `resolve_write` in `servers/fs`), added per-sub-operation gating for `batch_operations`, and updated `docs/security.md`.
+  - **AX-1.4 & AX-1.5 (`crates/fam-sandbox/src/lib.rs`, `servers/sandbox/src/tools.rs`, `crates/fam-tools-shell/src/lib.rs`, `crates/fam-cli/src/main.rs`, `README.md`)**: Implemented dedicated PGID spawning + `SIGTERM`/2s/`SIGKILL` group kill on timeout + RAII `ProcessGroupGuard` on drop, env allowlist scrubbing, 256 KB capped stdout/stderr (`truncated`, `stdout_bytes`, `stderr_bytes`), canonicalized `cwd` root confinement, tracked-PID check on `terminate_process`, optional `bwrap --unshare-net` isolation with honest `sandbox_mode` (`"bwrap"` / `"unconfined"`) reporting, and updated `fam doctor` + `README.md`.
+- **Commands run + real output**:
+  - `CARGO_BUILD_JOBS=2 cargo test -p fam-sandbox-core --test sandbox_hardening -- --test-threads=1`: `4 passed; 0 failed` (`cwd_outside_roots_and_symlink_escape_rejected`, `kill_on_drop_terminates_spawned_group`, `output_cap_truncates_large_stdout_and_stderr`, `timeout_kills_process_group`)
+  - `CARGO_BUILD_JOBS=2 cargo test -p fam-sandbox -- --test-threads=1`: `7 passed; 0 failed` (unit) + `4 passed; 0 failed` (`sandbox_hardening`)
+  - `CARGO_BUILD_JOBS=2 cargo xtask ci`: `Total suites: 112, Passed: 114, Failed: 0, Ignored: 0`, `check-deps: boundary edges valid`, `check-languages: rust_files=93, legacy_ts_py_files=0, rust_share=100.0%`, `schemas: verified`, `xtask ci: ALL CHECKS PASSED`
+  - `cargo run -q -p fam-cli -- doctor`: `[PASS] Bubblewrap: available (sandbox_mode=bwrap active)`
+- **Open issues / next step**:
+  - AX-1 exit gate passed. Proceeding to **AX-2 (`fam-platform`, `fam-desktop`, `servers/desktop` desktop/system automation)**.
+
 ## 2026-12-12 antigravity AX-0 (T12.0.1–T12.0.5): Baseline, ADRs, CI Workflow & Repo Hygiene (status: done)
 - **Commit**: `5ef50ce`
 - **What changed**:
