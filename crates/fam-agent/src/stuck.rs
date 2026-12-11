@@ -19,7 +19,7 @@ pub fn sampling_profile_for_role(role: &str) -> SamplingProfile {
             seed: 42,
         },
         _ => SamplingProfile {
-            temperature: 0.7,
+            temperature: 0.15,
             seed: 42,
         },
     }

@@ -86,8 +86,18 @@ impl Tool for ReadFileTool {
         Box::pin(async move {
             let args: ReadArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp =
-                SafePath::parse(&args.path).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let sp = SafePath::parse(&args.path).map_err(|e| {
+                let msg = e.to_string();
+                if msg.contains("traversal")
+                    || msg.contains("absolute")
+                    || msg.contains("..")
+                    || msg.contains("escapes")
+                {
+                    ToolError::PermissionDenied(msg)
+                } else {
+                    ToolError::Validation(msg)
+                }
+            })?;
             let text = self
                 .root
                 .read_to_string(&sp)
@@ -156,8 +166,18 @@ impl Tool for WriteFileTool {
         Box::pin(async move {
             let args: WriteArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp =
-                SafePath::parse(&args.path).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let sp = SafePath::parse(&args.path).map_err(|e| {
+                let msg = e.to_string();
+                if msg.contains("traversal")
+                    || msg.contains("absolute")
+                    || msg.contains("..")
+                    || msg.contains("escapes")
+                {
+                    ToolError::PermissionDenied(msg)
+                } else {
+                    ToolError::Validation(msg)
+                }
+            })?;
             self.root
                 .write(&sp, args.content.as_bytes())
                 .map_err(|e| ToolError::Execution(e.to_string()))?;
@@ -218,8 +238,18 @@ impl Tool for EditFileTool {
         Box::pin(async move {
             let args: EditArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp =
-                SafePath::parse(&args.path).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let sp = SafePath::parse(&args.path).map_err(|e| {
+                let msg = e.to_string();
+                if msg.contains("traversal")
+                    || msg.contains("absolute")
+                    || msg.contains("..")
+                    || msg.contains("escapes")
+                {
+                    ToolError::PermissionDenied(msg)
+                } else {
+                    ToolError::Validation(msg)
+                }
+            })?;
             let content = self
                 .root
                 .read_to_string(&sp)
@@ -414,8 +444,18 @@ impl Tool for ListDirTool {
         Box::pin(async move {
             let args: ListDirArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp =
-                SafePath::parse(&args.path).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let sp = SafePath::parse(&args.path).map_err(|e| {
+                let msg = e.to_string();
+                if msg.contains("traversal")
+                    || msg.contains("absolute")
+                    || msg.contains("..")
+                    || msg.contains("escapes")
+                {
+                    ToolError::PermissionDenied(msg)
+                } else {
+                    ToolError::Validation(msg)
+                }
+            })?;
             let entries = self
                 .root
                 .list_dir(&sp)
@@ -483,8 +523,18 @@ impl Tool for FileInfoTool {
         Box::pin(async move {
             let args: FileInfoArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp =
-                SafePath::parse(&args.path).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let sp = SafePath::parse(&args.path).map_err(|e| {
+                let msg = e.to_string();
+                if msg.contains("traversal")
+                    || msg.contains("absolute")
+                    || msg.contains("..")
+                    || msg.contains("escapes")
+                {
+                    ToolError::PermissionDenied(msg)
+                } else {
+                    ToolError::Validation(msg)
+                }
+            })?;
             let (is_dir, is_file, size) = self
                 .root
                 .metadata(&sp)
@@ -615,8 +665,18 @@ impl Tool for DeleteFileTool {
         Box::pin(async move {
             let args: DeleteArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp =
-                SafePath::parse(&args.path).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let sp = SafePath::parse(&args.path).map_err(|e| {
+                let msg = e.to_string();
+                if msg.contains("traversal")
+                    || msg.contains("absolute")
+                    || msg.contains("..")
+                    || msg.contains("escapes")
+                {
+                    ToolError::PermissionDenied(msg)
+                } else {
+                    ToolError::Validation(msg)
+                }
+            })?;
             self.root
                 .remove_file(&sp)
                 .map_err(|e| ToolError::Execution(e.to_string()))?;
@@ -825,5 +885,24 @@ mod tests {
             .await;
         assert!(d_direct.is_ok());
         assert!(!tmp.path().join("sub/b.txt").exists());
+    }
+
+    #[tokio::test]
+    async fn ax7_read_file_traversal_returns_permission_denied() {
+        let Ok(tmp) = tempfile::tempdir() else {
+            return;
+        };
+        let Ok(root) = WorkspaceRoot::open(tmp.path()) else {
+            return;
+        };
+        let res = ReadFileTool::new(Arc::new(root))
+            .call(
+                ToolCtx {
+                    cancel: CancellationToken::new(),
+                },
+                serde_json::json!({ "path": "../../etc/passwd" }),
+            )
+            .await;
+        assert!(matches!(res, Err(ToolError::PermissionDenied(_))));
     }
 }

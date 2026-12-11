@@ -105,6 +105,13 @@ impl ToolRegistry {
                 spec.category.to_lowercase()
             );
             let mut score: usize = 0;
+            if (q_lower.contains("http://")
+                || q_lower.contains("https://")
+                || q_lower.contains("www."))
+                && spec.category.eq_ignore_ascii_case("browser")
+            {
+                score += 15;
+            }
             for t in &terms {
                 if *t == alias_lower || *t == name_lower {
                     score += 100;

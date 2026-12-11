@@ -61,6 +61,7 @@ pub struct AgentConfig {
     pub repetition_threshold: usize,
     pub workspace_root: Option<PathBuf>,
     pub checkpoint_dir: Option<PathBuf>,
+    pub system_prompt: Option<String>,
 }
 
 impl Default for AgentConfig {
@@ -73,6 +74,7 @@ impl Default for AgentConfig {
             repetition_threshold: 3,
             workspace_root: None,
             checkpoint_dir: None,
+            system_prompt: None,
         }
     }
 }
@@ -206,8 +208,18 @@ impl AgentLoop {
             "shell_run_command",
             "search_grep",
         ];
+        const WEB_ALIASES: &[&str] = &[
+            "fs_read_file",
+            "fs_write_file",
+            "browser_do",
+            "browser_read",
+            "browser_see",
+            "browser_find",
+            "browser_tab",
+            "browser_upload",
+        ];
         let all_specs = self.registry.specs();
-        if all_specs.len() <= 10 {
+        if all_specs.len() <= 12 {
             return all_specs;
         }
         let query = history
@@ -218,7 +230,20 @@ impl AgentLoop {
                 _ => None,
             })
             .unwrap_or("");
-        self.registry.retrieve(query, CORE_ALIASES, 8)
+        let ql = query.to_lowercase();
+        let active_core = if ql.contains("http://")
+            || ql.contains("https://")
+            || ql.contains("browser")
+            || ql.contains("website")
+            || ql.contains("webpage")
+            || ql.contains("login")
+            || ql.contains("form")
+        {
+            WEB_ALIASES
+        } else {
+            CORE_ALIASES
+        };
+        self.registry.retrieve(query, active_core, 12)
     }
 
     /// Runs one user turn through the explicit state machine, emitting `AgentEvent`s.
@@ -496,8 +521,20 @@ impl Session {
                             content: text,
                             parts: None,
                         });
+                        let sys_prompt = agent.cfg.system_prompt.clone().unwrap_or_else(|| {
+                            let profile = if agent.cfg.model.to_lowercase().contains("qwen") {
+                                Some(include_str!("../../../prompts/profiles/qwen35.md"))
+                            } else {
+                                None
+                            };
+                            assemble_system_prompt(
+                                include_str!("../../../prompts/core.md"),
+                                include_str!("../../../prompts/roles/assistant.medium.md"),
+                                profile,
+                            )
+                        });
                         if let Err(err) = agent
-                            .run_turn(&mut history, "", &event_tx, cancel.clone())
+                            .run_turn(&mut history, &sys_prompt, &event_tx, cancel.clone())
                             .await
                         {
                             let _ = event_tx
@@ -609,6 +646,34 @@ mod tests {
             }
         }
         assert!(got_finish);
+        let _ = session.send(SessionCommand::Exit).await;
+    }
+
+    #[tokio::test]
+    async fn ax7_session_wires_system_prompt_low_temp_and_web_retrieval() {
+        use fam_provider::scripted::{ScriptedProvider, ScriptedTurn};
+        assert!(sampling_profile_for_role("assistant").temperature <= 0.2);
+
+        let provider = Arc::new(ScriptedProvider::new(vec![ScriptedTurn::Text(
+            "ok".to_owned(),
+        )]));
+        let mut session = Session::spawn(
+            Arc::clone(&provider) as Arc<dyn Provider>,
+            Arc::new(ToolRegistry::new()),
+            AgentConfig::default(),
+        );
+        let _ = session.next_event().await;
+        let _ = session
+            .send(SessionCommand::UserInput {
+                text: "Go to http://127.0.0.1:8080/".to_owned(),
+            })
+            .await;
+        while let Some(ev) = session.next_event().await {
+            if matches!(ev, AgentEvent::Finish { .. }) {
+                break;
+            }
+        }
+        assert!(provider.system_contains(0, "untrusted_web_content"));
         let _ = session.send(SessionCommand::Exit).await;
     }
 }

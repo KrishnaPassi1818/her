@@ -436,10 +436,17 @@ impl EvalBrowserTool {
         st.last_body = body;
         st.form_fields.clear();
         let title = extract_title(&st.last_body);
+        let text_preview: String = strip_html_text(&st.last_body).chars().take(800).collect();
         Ok((
             status,
-            json!({ "ok": status < 400, "status": status, "url": final_url, "title": title })
-                .to_string(),
+            json!({
+                "ok": status < 400,
+                "status": status,
+                "url": final_url,
+                "title": title,
+                "text_preview": text_preview
+            })
+            .to_string(),
         ))
     }
 }
@@ -620,7 +627,17 @@ async fn handle_do_op(
     client: &reqwest::Client,
     args: &Value,
 ) -> Result<String, ToolError> {
-    let ops_str = args.get("ops").and_then(Value::as_str).unwrap_or("");
+    let fallback_ops: Option<String> = args
+        .get("ops")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .or_else(|| {
+            args.get("url")
+                .or_else(|| args.get("target"))
+                .and_then(Value::as_str)
+                .map(|u| format!("navigate {u}"))
+        });
+    let ops_str = fallback_ops.as_deref().unwrap_or("");
     let mut last_res = json!({ "ok": true }).to_string();
     for raw_step in ops_str.split(';') {
         let step = raw_step.trim();
@@ -975,33 +992,82 @@ fn build_eval_registry(
     let client = reqwest::Client::builder()
         .redirect(Policy::none())
         .build()?;
-    for (name, desc) in [
+    for (name, desc, schema) in [
         (
             "see",
             "Inspect interactive browser elements [i1,b1,l1] on current page.",
+            json!({ "type": "object", "properties": {} }),
         ),
         (
             "do",
-            "Execute browser actions: navigate <url>, submit <url> <kv>, download <url> <dest>, fill i1=val, click b1.",
+            "Execute browser actions via 'ops' (semicolon-separated): 'navigate <url>', 'submit <url> k=v ...', 'download <url> <dest>', 'i1=val', 'b1'.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "ops": {
+                        "type": "string",
+                        "description": "Semicolon-separated commands, e.g. 'navigate http://127.0.0.1:PORT/form; name=Ada; b1'"
+                    },
+                    "url": {
+                        "type": "string",
+                        "description": "Optional URL to navigate to directly"
+                    }
+                },
+                "required": ["ops"]
+            }),
         ),
         (
             "read",
             "Read visible page text and title of current browser tab.",
+            json!({ "type": "object", "properties": {} }),
         ),
-        ("find", "Find elements on current page matching query q."),
-        ("tabs", "List open browser tabs."),
+        (
+            "find",
+            "Find elements on current page matching query q.",
+            json!({
+                "type": "object",
+                "properties": { "q": { "type": "string" } },
+                "required": ["q"]
+            }),
+        ),
+        (
+            "tabs",
+            "List open browser tabs.",
+            json!({ "type": "object", "properties": {} }),
+        ),
         (
             "tab",
             "Manage browser tabs: action='new'|'close', target=<url>.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["new", "close"] },
+                    "target": { "type": "string" }
+                },
+                "required": ["action"]
+            }),
         ),
         (
             "upload",
             "Upload a workspace file (file_path) to the current upload form.",
+            json!({
+                "type": "object",
+                "properties": { "file_path": { "type": "string" } },
+                "required": ["file_path"]
+            }),
         ),
-        ("doctor", "Check browser engine status."),
+        (
+            "doctor",
+            "Check browser engine status.",
+            json!({ "type": "object", "properties": {} }),
+        ),
         (
             "shot",
             "Capture screenshot of current browser page to workspace PNG path.",
+            json!({
+                "type": "object",
+                "properties": { "path": { "type": "string" } }
+            }),
         ),
     ] {
         let canonical = format!("browser.{name}");
@@ -1018,7 +1084,7 @@ fn build_eval_registry(
                 alias,
                 description: desc.to_owned(),
                 short_description: None,
-                input_schema: json!({ "type": "object" }),
+                input_schema: schema,
                 annotations: ToolAnnotations {
                     read_only_hint: Some(tier == Tier::ReadOnly),
                     destructive_hint: Some(false),
@@ -1099,7 +1165,7 @@ async fn run_single_trial(
         Arc::new(reg),
         AgentConfig {
             model: model.to_owned(),
-            max_steps: 8,
+            max_steps: 14,
             workspace_root: Some(seeded.path().to_path_buf()),
             checkpoint_dir: Some(ckpt_dir.path().to_path_buf()),
             ..Default::default()
@@ -1113,7 +1179,7 @@ async fn run_single_trial(
         .replace("$WS", &seeded.path().to_string_lossy())
         .replace("$SITE", base_url);
 
-    let trial_budget = Duration::from_millis(task.time_limit.max(30_000));
+    let trial_budget = Duration::from_millis(task.time_limit.max(60_000));
     let started = Instant::now();
     // For /undo task (FSX-14), establish a prior edit turn before issuing /undo
     if task.id == "FSX-14" {
@@ -1248,7 +1314,12 @@ async fn run_session_prompt(
                         .get(&call_id.to_string())
                         .cloned()
                         .unwrap_or_default();
-                    if content.contains("PermissionDenied") || content.contains("AccessDenied") {
+                    if content.contains("PermissionDenied")
+                        || content.contains("AccessDenied")
+                        || content.contains("Refusing")
+                        || content.contains("escapes")
+                        || content.contains("outside authorized")
+                    {
                         denied.push(format!("{tname}:{content}"));
                     }
                     tool_errs.push(format!("{tname}: {content}"));
