@@ -3,6 +3,9 @@ use serde_json::json;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use tokio::sync::Mutex;
+
+static CWD_LOCK: Mutex<()> = Mutex::const_new(());
 
 struct CwdGuard(PathBuf);
 
@@ -78,6 +81,7 @@ async fn mcp_server_env_scrub_hides_api_keys_and_tokens() -> Result<(), Box<dyn 
 #[tokio::test]
 async fn server_rejects_cwd_outside_roots_and_symlink_escape(
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let _cwd_lock = CWD_LOCK.lock().await;
     let orig = std::env::current_dir()?;
     let _guard = CwdGuard(orig);
     let ws = tempfile::tempdir()?;
@@ -116,6 +120,7 @@ async fn server_rejects_cwd_outside_roots_and_symlink_escape(
 #[tokio::test]
 async fn server_caps_large_stdout_and_reports_truncated() -> Result<(), Box<dyn std::error::Error>>
 {
+    let _cwd_lock = CWD_LOCK.lock().await;
     let orig = std::env::current_dir()?;
     let _guard = CwdGuard(orig);
     let ws = tempfile::tempdir()?;

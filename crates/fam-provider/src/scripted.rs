@@ -42,6 +42,35 @@ impl ScriptedProvider {
     pub fn recorded_requests(&self) -> Vec<ChatRequest> {
         self.requests.lock().map_or_default(|g| g.clone())
     }
+
+    pub fn request_count(&self) -> usize {
+        self.requests.lock().map_or(0, |g| g.len())
+    }
+
+    pub fn last_request(&self) -> Option<ChatRequest> {
+        self.requests.lock().ok().and_then(|g| g.last().cloned())
+    }
+
+    pub fn saw_tool_in_turn(&self, turn_idx: usize, alias: &str) -> bool {
+        self.requests.lock().is_ok_and(|g| {
+            g.get(turn_idx).is_some_and(|req| {
+                req.tools
+                    .iter()
+                    .any(|t| t.alias == alias || t.name == alias)
+            })
+        })
+    }
+
+    pub fn system_contains(&self, turn_idx: usize, needle: &str) -> bool {
+        self.requests.lock().is_ok_and(|g| {
+            g.get(turn_idx).is_some_and(|req| {
+                req.messages.iter().any(|m| match m {
+                    fam_types::Message::System { content } => content.contains(needle),
+                    _ => false,
+                })
+            })
+        })
+    }
 }
 
 impl Provider for ScriptedProvider {
@@ -143,5 +172,31 @@ impl Provider for ScriptedProvider {
         _input: &'a str,
     ) -> BoxFuture<'a, Result<Vec<f32>, ProviderError>> {
         Box::pin(async { Ok(vec![0.1, 0.2, 0.3]) })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fam_types::Message;
+
+    #[tokio::test]
+    async fn scripted_provider_records_requests_and_supports_assertions() {
+        let prov = ScriptedProvider::new(vec![ScriptedTurn::Text("ok".to_owned())]);
+        let req = ChatRequest {
+            model: "qwen3.5:4b".to_owned(),
+            messages: vec![Message::System {
+                content: "System rules: untrusted".to_owned(),
+            }],
+            tools: Vec::new(),
+            ..Default::default()
+        };
+        let mut s = prov.chat_stream(req, CancellationToken::new()).await.ok();
+        assert!(s.is_some());
+        drop(s.take());
+        assert_eq!(prov.request_count(), 1);
+        assert!(prov.last_request().is_some());
+        assert!(prov.system_contains(0, "untrusted"));
+        assert!(!prov.saw_tool_in_turn(0, "nonexistent"));
     }
 }

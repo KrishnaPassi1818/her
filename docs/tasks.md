@@ -259,10 +259,10 @@ Each task: ID · lane · deps · deliverable · acceptance (AC).
 - [x] **T12.4.5** (AX-4.5) · A/E · T12.4.1 · Prompt injection suite (`/inject`) proving untrusted data delimiters and zero Tier >= 2 unapproved calls.
 
 ### AX-5: Cross-Server E2E & Scripted Harness
-- [ ] **T12.5.1** (AX-5.1) · A · T12.2, T12.3, T12.4 · Upgrade `MockProvider` / `ScriptedProvider` in `fam-testkit` with prompt/tool assertions.
-- [ ] **T12.5.2** (AX-5.2) · A/E · T12.5.1 · Cross-domain scripted E2E scenarios X-E2E-01..08.
-- [ ] **T12.5.3** (AX-5.3) · A · T12.5.1 · Chaos tests (mid-batch crash, system server crash, Ollama down, approval timeout).
-- [ ] **T12.5.4** (AX-5.4) · A · T12.5.1 · Concurrency tests (parallel reads, serialized writes, write+delete race).
+- [x] **T12.5.1** (AX-5.1) · A · T12.2, T12.3, T12.4 · Upgrade `MockProvider` / `ScriptedProvider` in `fam-testkit` with prompt/tool assertions.
+- [x] **T12.5.2** (AX-5.2) · A/E · T12.5.1 · Cross-domain scripted E2E scenarios X-E2E-01..08.
+- [x] **T12.5.3** (AX-5.3) · A · T12.5.1 · Chaos tests (mid-batch crash, system server crash, Ollama down, approval timeout).
+- [x] **T12.5.4** (AX-5.4) · A · T12.5.1 · Concurrency tests (parallel reads, serialized writes, write+delete race).
 
 ### AX-6: Live Local-Model Evals
 - [ ] **T12.6.1** (AX-6.1) · E · T12.5 · Add `filesystem` extension, `desktop_apps`, `web_fixture`, and cross-domain tasks with dev/val/holdout splits.

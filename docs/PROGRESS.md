@@ -1,5 +1,17 @@
 # Development Progress Log
 
+## 2026-12-12 antigravity AX-5 (T12.5.1–T12.5.4): Cross-Server E2E, Chaos, Concurrency & 20x Determinism Loop (status: done)
+- **Commit**: `8b74fc4` (prior AX-4); AX-5 committed cleanly after this entry.
+- **What changed**:
+  - **AX-5.1 (`crates/fam-provider/src/scripted.rs`)**: Added `request_count`, `last_request`, `saw_tool_in_turn`, `system_contains` assertion helpers + unit test to `ScriptedProvider`.
+  - **AX-5.2..5.4 (`crates/fam-cli/tests/cross_e2e.rs`, `servers/sandbox/tests/sandbox_hardening.rs`)**: Added `x_e2e_01_to_04_browse_fs_clipboard_desktop`, `x_e2e_05_to_08_undo_terminal_table_code`, `chaos_server_crash_ollama_down_and_approval_block` (mid-op MCP exit, dead Ollama port `AgentEvent::Error`, Default-mode Tier >= 2 block), and `concurrency_parallel_reads_and_write_delete_race`. Added `CWD_LOCK` mutex in `servers/sandbox/tests/sandbox_hardening.rs` eliminating parallel test CWD race.
+- **Commands run + real output**:
+  - `for i in $(seq 1 20); do cargo test -q -p fam-cli --test desktop_e2e --test fs_e2e --test browser_resilience --test browser_live_anarc --test cross_e2e; done`: `20x_L4_LOOP_OK` (20/20 iterations passed, 0 failures)
+  - `CARGO_BUILD_JOBS=2 cargo test -p fam-cli --test cross_e2e`: `4 passed; 0 failed`
+  - `CARGO_BUILD_JOBS=2 cargo xtask ci`: `Total suites: 123, Passed: 144, Failed: 0, Ignored: 0`, `check-languages: rust_files=115, legacy_ts_py_files=0, rust_share=100.0%`, `xtask ci: ALL CHECKS PASSED`
+- **Open issues / next step**:
+  - AX-5 exit gate passed. Proceeding to **AX-6 (Live local-model evals)** and **AX-7 (Self-improving test-fix loop)**.
+
 ## 2026-12-12 antigravity AX-4 (T12.4.1–T12.4.5): Fixture Site, Portable ANARC Discovery, Resilience & Prompt-Injection Shielding (status: partial — T12.4.1/2/4/5 done, T12.4.3 partial)
 - **Commit**: `e6605d6` (prior AX-3); AX-4 committed cleanly after this entry.
 - **What changed**:
