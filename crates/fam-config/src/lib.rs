@@ -237,6 +237,13 @@ impl Default for RoutingConfig {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
+pub struct SystemPolicyConfig {
+    pub denylist_apps: Vec<String>,
+    pub denylist_window_classes: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct FamConfig {
     pub general: GeneralConfig,
     pub models: ModelsConfig,
@@ -244,6 +251,7 @@ pub struct FamConfig {
     pub privacy: PrivacyConfig,
     pub servers: ServersConfig,
     pub routing: RoutingConfig,
+    pub system: SystemPolicyConfig,
 }
 
 /// Options controlling layered config loading.

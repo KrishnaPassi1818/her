@@ -6,6 +6,7 @@
 pub mod ollama;
 pub mod repair;
 pub mod scheduler;
+pub mod scripted;
 
 use fam_types::{Message, ModelCapabilities, ProviderErrorCode, ProviderId, ToolCall, ToolSpec};
 use futures::stream::BoxStream;

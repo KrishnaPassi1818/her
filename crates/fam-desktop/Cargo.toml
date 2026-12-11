@@ -6,6 +6,7 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+fam-desktop = { path = "../../servers/desktop" }
 fam-platform = { path = "../fam-platform" }
 fam-tools.workspace = true
 fam-types.workspace = true

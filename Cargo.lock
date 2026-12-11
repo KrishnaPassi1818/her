@@ -847,6 +847,7 @@ dependencies = [
 name = "fam-desktop-core"
 version = "0.1.0"
 dependencies = [
+ "fam-desktop",
  "fam-platform",
  "fam-tools",
  "fam-types",

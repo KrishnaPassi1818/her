@@ -1,16 +1,18 @@
 use std::path::PathBuf;
 
 use anyhow::Result;
+use fam_platform::safety::DesktopSafetyState;
 use fam_platform::PlatformBackend;
 use serde_json::json;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use crate::protocol::{JsonRpcError, JsonRpcRequest, JsonRpcResponse};
-use crate::tools::{all_tool_definitions, dispatch_tool_call};
+use crate::tools::{all_tool_definitions, dispatch_tool_call_with_state};
 
 pub struct DesktopServer {
     backend: Box<dyn PlatformBackend>,
     apps_toml_path: PathBuf,
+    safety: DesktopSafetyState,
 }
 
 impl DesktopServer {
@@ -18,6 +20,7 @@ impl DesktopServer {
         Self {
             backend,
             apps_toml_path,
+            safety: DesktopSafetyState::new(),
         }
     }
 
@@ -119,8 +122,13 @@ impl DesktopServer {
                 let tool_name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
                 let args = params.get("arguments").cloned().unwrap_or(json!({}));
 
-                let call_result =
-                    dispatch_tool_call(&*self.backend, &self.apps_toml_path, tool_name, args);
+                let call_result = dispatch_tool_call_with_state(
+                    &*self.backend,
+                    &self.apps_toml_path,
+                    &self.safety,
+                    tool_name,
+                    args,
+                );
                 JsonRpcResponse {
                     jsonrpc: "2.0".into(),
                     id,

@@ -109,5 +109,46 @@ commandPrefixAllowlist = [
 "desktop.apps_search" = 0
 "desktop.windows_list" = 0
 "desktop.system_info" = 0
+"desktop.wait_for" = 0
+"desktop.clipboard_read" = 0
+"desktop.notify" = 0
+"desktop.list_processes" = 0
+"desktop.focus_window" = 1
+"desktop.screenshot" = 1
+"desktop.clipboard_write" = 1
 "desktop.open_url" = 2
+"desktop.open_path" = 2
 "desktop.app_open" = 2
+"desktop.close_window" = 2
+"desktop.type_text" = 3
+"desktop.press_keys" = 3
+"desktop.mouse_click" = 3
+"desktop.kill_process" = 3
+
+[system]
+denylistApps = [
+  "sudo",
+  "pkexec",
+  "doas",
+  "pacman",
+  "yay",
+  "paru",
+  "apt",
+  "apt-get",
+  "dnf",
+  "1password",
+  "bitwarden",
+  "keepassxc",
+  "keepass"
+]
+denylistWindowClasses = [
+  "1password",
+  "bitwarden",
+  "keepass",
+  "keepassxc",
+  "polkit",
+  "pinentry",
+  "hyprlock",
+  "swaylock",
+  "i3lock"
+]

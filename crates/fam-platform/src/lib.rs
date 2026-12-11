@@ -1,16 +1,20 @@
 //! Cross-platform OS abstraction for `fam` desktop and admin MCP servers.
 //!
 //! Provides the [`PlatformBackend`] trait with OS-specific implementations
-//! for Linux (`linux`) and Windows (`windows`), plus a [`MockBackend`] for
-//! cross-platform unit testing.
+//! for Linux (`linux`, Hyprland/Wayland primary + X11 fallback), Windows (`windows` stub),
+//! macOS (`macos` stub), plus [`MockBackend`] for deterministic unit testing.
 
 pub mod mock;
+pub mod safety;
 
 #[cfg(target_os = "linux")]
 pub mod linux;
 
 #[cfg(target_os = "windows")]
 pub mod windows;
+
+#[cfg(target_os = "macos")]
+pub mod macos;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -34,6 +38,12 @@ pub struct AppEntry {
     pub exec: String,
     pub categories: Vec<String>,
     pub source: AppSource,
+    #[serde(default)]
+    pub generic_name: Option<String>,
+    #[serde(default)]
+    pub keywords: Vec<String>,
+    #[serde(default)]
+    pub terminal: bool,
 }
 
 /// Origin of a discovered application.
@@ -56,6 +66,17 @@ pub struct Window {
     pub width: u32,
     pub height: u32,
     pub focused: bool,
+    #[serde(default)]
+    pub pid: Option<Pid>,
+}
+
+/// Host process summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProcessInfo {
+    pub pid: Pid,
+    pub ppid: Pid,
+    pub name: String,
+    pub cmdline: String,
 }
 
 /// Screenshot capture target.
@@ -183,6 +204,12 @@ pub struct SystemInfo {
     pub mem_total_mb: u64,
     pub mem_available_mb: u64,
     pub disk_summary: String,
+    #[serde(default)]
+    pub session_type: String,
+    #[serde(default)]
+    pub compositor: String,
+    #[serde(default)]
+    pub battery: Option<String>,
 }
 
 /// Errors returned by [`PlatformBackend`] implementations.
@@ -204,7 +231,62 @@ pub enum PlatformError {
     Backend(String),
 }
 
-/// Unified OS control trait implemented per platform (Linux & Windows).
+/// Fuzzy-rank discovered applications by id, name, generic name, keywords, categories, and exec.
+pub fn fuzzy_match_apps<'a>(
+    entries: &'a [AppEntry],
+    query: &str,
+    limit: usize,
+) -> Vec<(i32, &'a AppEntry)> {
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return entries.iter().take(limit).map(|e| (10, e)).collect();
+    }
+    let mut scored: Vec<(i32, &'a AppEntry)> = entries
+        .iter()
+        .filter_map(|e| {
+            let id_l = e.id.0.to_lowercase();
+            let name_l = e.name.to_lowercase();
+            let gen_l = e.generic_name.as_deref().unwrap_or("").to_lowercase();
+            let kw_l = e.keywords.join(" ").to_lowercase();
+            let cats_l = e.categories.join(" ").to_lowercase();
+            let exec_l = e.exec.to_lowercase();
+
+            let score = if id_l == q || name_l == q {
+                100
+            } else if name_l.starts_with(&q) || id_l.starts_with(&q) {
+                80
+            } else {
+                let mut s = 0;
+                for term in q.split_whitespace().filter(|t| !t.is_empty()) {
+                    if name_l.contains(term) {
+                        s += 40;
+                    } else if id_l.contains(term) {
+                        s += 35;
+                    } else if gen_l.contains(term) {
+                        s += 30;
+                    } else if kw_l.contains(term) {
+                        s += 25;
+                    } else if cats_l.contains(term) {
+                        s += 20;
+                    } else if exec_l.contains(term) {
+                        s += 15;
+                    }
+                }
+                s
+            };
+            if score > 0 {
+                Some((score, e))
+            } else {
+                None
+            }
+        })
+        .collect();
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.name.cmp(&b.1.name)));
+    scored.truncate(limit);
+    scored
+}
+
+/// Unified OS control trait implemented per platform (Linux, Windows/macOS stubs, Mock).
 pub trait PlatformBackend: Send + Sync {
     fn list_apps(&self) -> Result<Vec<AppEntry>, PlatformError>;
     fn launch(&self, app: &AppId, args: &[String]) -> Result<Pid, PlatformError>;
@@ -217,6 +299,32 @@ pub trait PlatformBackend: Send + Sync {
     fn input(&self, ev: &InputEvent) -> Result<(), PlatformError>;
     fn ui_tree(&self, win: &WindowId) -> Result<UiTree, PlatformError>;
     fn elevate(&self, spec: &CommandSpec) -> Result<CommandOutput, PlatformError>;
+
+    fn open_path(&self, _path: &str, _with_app: Option<&str>) -> Result<Pid, PlatformError> {
+        Err(PlatformError::Unsupported("open_path not implemented"))
+    }
+    fn clipboard_read(&self) -> Result<String, PlatformError> {
+        Err(PlatformError::Unsupported("clipboard_read not implemented"))
+    }
+    fn clipboard_write(&self, _text: &str) -> Result<(), PlatformError> {
+        Err(PlatformError::Unsupported(
+            "clipboard_write not implemented",
+        ))
+    }
+    fn notify(
+        &self,
+        _title: &str,
+        _body: &str,
+        _urgency: Option<&str>,
+    ) -> Result<(), PlatformError> {
+        Err(PlatformError::Unsupported("notify not implemented"))
+    }
+    fn list_processes(&self) -> Result<Vec<ProcessInfo>, PlatformError> {
+        Err(PlatformError::Unsupported("list_processes not implemented"))
+    }
+    fn kill_process(&self, _pid: Pid, _force: bool) -> Result<(), PlatformError> {
+        Err(PlatformError::Unsupported("kill_process not implemented"))
+    }
 }
 
 /// Construct the default [`PlatformBackend`] for the current operating system.
@@ -229,7 +337,11 @@ pub fn default_backend() -> Box<dyn PlatformBackend> {
     {
         Box::new(windows::WindowsBackend::new())
     }
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    #[cfg(target_os = "macos")]
+    {
+        Box::new(macos::MacosBackend::new())
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         Box::new(mock::MockBackend::default())
     }

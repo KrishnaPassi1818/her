@@ -235,14 +235,14 @@ Each task: ID · lane · deps · deliverable · acceptance (AC).
 - [x] **T12.1.5** (AX-1.5) · B · T12.1.4 · Optional `bwrap` isolation backend (`--unshare-net`), `sandbox_mode` reporting, `fam doctor` update, accurate `README.md`.
 
 ### AX-2: Desktop / System Automation (`fam-platform`, `fam-desktop`, `servers/desktop`)
-- [ ] **T12.2.1** (AX-2.1) · B · T12.1 · `.desktop` parser (`%f/%U`, `Terminal=true`, `NoDisplay=true`, localized names), fuzzy matcher, `DesktopBackend`/`PlatformBackend` + `MockBackend` tests.
-- [ ] **T12.2.2** (AX-2.2) · B · T12.2.1 · Read-only tools: `list_apps`, `find_app`, `list_windows`, `list_processes`, `sysinfo`, `wait_for`, `clipboard_read`, `notify`.
-- [ ] **T12.2.3** (AX-2.3) · B · T12.2.2 · Hyprland backend (`hyprctl`) + X11 fallback (`xdotool`/`wmctrl`) tested with recorded real fixtures in `servers/desktop/tests/fixtures/`.
-- [ ] **T12.2.4** (AX-2.4) · B · T12.2.3 · Launch tools: `open_app`, `open_path`, `open_url`, `focus_window`, `close_window`, exec-field expansion, argv-only, tracked PIDs, `@desktop-live` test.
-- [ ] **T12.2.5** (AX-2.5) · B · T12.2.4 · Input tools: `type_text`, `press_keys`, `mouse_click` (`wtype`/`ydotool`/`xdotool`) with target-window requirement, denylist classes, caps.
-- [ ] **T12.2.6** (AX-2.6) · B · T12.2.4 · `screenshot`, `clipboard_write`, `kill_process` (refusing PID 1, self, parent chain, fam/ANARC).
-- [ ] **T12.2.7** (AX-2.7) · B/D · T12.2.6 · Register desktop/system tools in `fam-cli` & `config/servers.toml` & `config/policy.toml` (`[system]` denylist) + `fam doctor` compositor/input checks.
-- [ ] **T12.2.8** (AX-2.8) · A/E · T12.2.7 · Short descriptions & `ToolRegistry::retrieve` eval tests for desktop/system tool selection.
+- [x] **T12.2.1** (AX-2.1) · B · T12.1 · `.desktop` parser (`%f/%U`, `Terminal=true`, `NoDisplay=true`, localized names), fuzzy matcher, `DesktopBackend`/`PlatformBackend` + `MockBackend` tests.
+- [x] **T12.2.2** (AX-2.2) · B · T12.2.1 · Read-only tools: `list_apps`, `find_app`, `list_windows`, `list_processes`, `sysinfo`, `wait_for`, `clipboard_read`, `notify`.
+- [x] **T12.2.3** (AX-2.3) · B · T12.2.2 · Hyprland backend (`hyprctl`) + X11 fallback (`xdotool`/`wmctrl`) tested with recorded real fixtures in `servers/desktop/tests/fixtures/`.
+- [x] **T12.2.4** (AX-2.4) · B · T12.2.3 · Launch tools: `open_app`, `open_path`, `open_url`, `focus_window`, `close_window`, exec-field expansion, argv-only, tracked PIDs, `@desktop-live` test.
+- [x] **T12.2.5** (AX-2.5) · B · T12.2.4 · Input tools: `type_text`, `press_keys`, `mouse_click` (`wtype`/`ydotool`/`xdotool`) with target-window requirement, denylist classes, caps.
+- [x] **T12.2.6** (AX-2.6) · B · T12.2.4 · `screenshot`, `clipboard_write`, `kill_process` (refusing PID 1, self, parent chain, fam/ANARC).
+- [x] **T12.2.7** (AX-2.7) · B/D · T12.2.6 · Register desktop/system tools in `fam-cli` & `config/servers.toml` & `config/policy.toml` (`[system]` denylist) + `fam doctor` compositor/input checks.
+- [x] **T12.2.8** (AX-2.8) · A/E · T12.2.7 · Short descriptions & `ToolRegistry::retrieve` eval tests for desktop/system tool selection.
 
 ### AX-3: Filesystem Automation Tests
 - [ ] **T12.3.1** (AX-3.1) · B/E · T12.1 · Deterministic workspace seed generator in `fam-testkit` + unit tests.

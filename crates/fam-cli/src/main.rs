@@ -6,7 +6,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand, ValueEnum};
 use fam_agent::{AgentConfig, Session};
 use fam_config::{FamConfig, LoadConfigOptions, load_config, show_effective_json};
-use fam_desktop_core::WindowsListTool;
+use fam_desktop_core::register_all_desktop_tools;
 use fam_memory::{MemoryDatabase, migrate_fam_home};
 use fam_policy::{ApprovalMode, PolicyOptions, collect_write_roots};
 use fam_provider::ollama::{OllamaConfig, OllamaProvider};
@@ -205,7 +205,7 @@ fn load_effective_config(
     })?)
 }
 
-fn build_tool_registry(workspace_root: &Path) -> Result<ToolRegistry> {
+fn build_tool_registry(workspace_root: &Path, cfg: Option<&FamConfig>) -> Result<ToolRegistry> {
     let root = Arc::new(WorkspaceRoot::open(workspace_root)?);
     let mut reg = ToolRegistry::new();
     reg.register(Arc::new(ReadFileTool::new(Arc::clone(&root))));
@@ -225,7 +225,16 @@ fn build_tool_registry(workspace_root: &Path) -> Result<ToolRegistry> {
     reg.register(Arc::new(DocxReadTool::new(root)));
     let platform: Arc<dyn fam_platform::PlatformBackend> =
         Arc::from(fam_platform::default_backend());
-    reg.register(Arc::new(WindowsListTool::new(platform)));
+    let (deny_apps, deny_wins) = cfg.map_or_else(
+        || (Vec::new(), Vec::new()),
+        |c| {
+            (
+                c.system.denylist_apps.clone(),
+                c.system.denylist_window_classes.clone(),
+            )
+        },
+    );
+    register_all_desktop_tools(&mut reg, &platform, None, deny_apps, deny_wins);
     Ok(reg)
 }
 
@@ -308,11 +317,56 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
         ),
     };
 
+    let desktop_compositor = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| {
+        if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+            "wayland".to_owned()
+        } else if std::env::var_os("DISPLAY").is_some() {
+            "x11".to_owned()
+        } else {
+            "headless".to_owned()
+        }
+    });
+    let session_type = std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "unknown".to_owned());
+    let helper_bins = [
+        "hyprctl",
+        "wtype",
+        "ydotool",
+        "grim",
+        "wl-copy",
+        "wl-paste",
+        "notify-send",
+        "xdotool",
+    ];
+    let mut missing_helpers = Vec::new();
+    for bin in helper_bins {
+        if !Command::new("which")
+            .arg(bin)
+            .output()
+            .is_ok_and(|o| o.status.success())
+        {
+            missing_helpers.push(bin);
+        }
+    }
+    let desktop_detail = if missing_helpers.is_empty() {
+        format!("session={session_type}, compositor={desktop_compositor} (all helpers installed)")
+    } else {
+        format!(
+            "session={session_type}, compositor={desktop_compositor}; missing optional helpers: {} (Arch: sudo pacman -S wtype ydotool grim wl-clipboard libnotify xdotool)",
+            missing_helpers.join(", ")
+        )
+    };
+
     let checks = vec![
         DoctorCheck {
             component: "OS",
             ok: true,
             detail: format!("{} ({})", std::env::consts::OS, std::env::consts::ARCH),
+        },
+        DoctorCheck {
+            component: "Desktop",
+            ok: std::env::var_os("WAYLAND_DISPLAY").is_some()
+                || std::env::var_os("DISPLAY").is_some(),
+            detail: desktop_detail,
         },
         DoctorCheck {
             component: "Config",
@@ -426,7 +480,7 @@ async fn run_headless(
         None
     };
 
-    let mut registry = build_tool_registry(&cwd)?;
+    let mut registry = build_tool_registry(&cwd, Some(&loaded_cfg))?;
     mcp_bridge::attach_mcp_servers(&loaded_cfg, &mut registry).await;
     let mut session = Session::spawn_with_policy(
         Arc::new(provider),
@@ -562,7 +616,7 @@ mod tests {
     async fn fs_read_file_is_tier_zero_and_allowed_in_default_mode() {
         let cfg_res = load_effective_config(None, None);
         assert!(cfg_res.is_ok());
-        let reg_res = build_tool_registry(Path::new("."));
+        let reg_res = build_tool_registry(Path::new("."), cfg_res.as_ref().ok());
         assert!(reg_res.is_ok());
         if let (Ok(cfg), Ok(mut reg)) = (cfg_res, reg_res) {
             mcp_bridge::attach_mcp_servers(&cfg, &mut reg).await;

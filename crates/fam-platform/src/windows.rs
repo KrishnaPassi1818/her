@@ -39,6 +39,9 @@ impl WindowsBackend {
                         exec: path.to_string_lossy().to_string(),
                         categories: vec![],
                         source,
+                        generic_name: None,
+                        keywords: vec![],
+                        terminal: false,
                     });
                 }
             }
@@ -157,6 +160,7 @@ impl PlatformBackend for WindowsBackend {
                 width: 0,
                 height: 0,
                 focused: false,
+                pid: None,
             })
             .collect())
     }
@@ -197,6 +201,9 @@ impl PlatformBackend for WindowsBackend {
             mem_total_mb: 0,
             mem_available_mb: 0,
             disk_summary: "C:\\".to_string(),
+            session_type: "win32".to_string(),
+            compositor: "dwm".to_string(),
+            battery: None,
         })
     }
 

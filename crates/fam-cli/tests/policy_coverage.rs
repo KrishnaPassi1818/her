@@ -1,5 +1,5 @@
 use fam_config::{LoadConfigOptions, load_config};
-use fam_desktop_core::WindowsListTool;
+use fam_desktop_core::register_all_desktop_tools;
 use fam_sandbox_core::WorkspaceRoot;
 use fam_tools::ToolRegistry;
 use fam_tools_code::TestRunTool;
@@ -54,7 +54,7 @@ fn l2_every_registered_and_server_tool_has_explicit_policy_tier()
     reg.register(Arc::new(DocxReadTool::new(ws)));
     let platform: Arc<dyn fam_platform::PlatformBackend> =
         Arc::from(fam_platform::default_backend());
-    reg.register(Arc::new(WindowsListTool::new(platform)));
+    register_all_desktop_tools(&mut reg, &platform, None, Vec::new(), Vec::new());
 
     let mut missing = Vec::new();
     for spec in reg.specs() {
