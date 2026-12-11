@@ -176,6 +176,10 @@ impl Confinement {
         let p = user_path.as_ref();
         let p_str = p.to_string_lossy();
 
+        if p_str.contains('\0') {
+            bail!("InvalidPath: Path contains a null byte");
+        }
+
         // Handle common synthetic agent environment aliases and placeholder paths
         if p_str == "/workspace"
             || p_str == "/home/user/workspace"
@@ -234,39 +238,74 @@ impl Confinement {
             return Ok(canonical);
         }
 
-        // If path does not exist yet (e.g. for write_file or create_directory),
-        // canonicalize the nearest existing parent to check confinement and avoid symlink escape.
-        let mut ancestors = target.ancestors();
-        ancestors.next(); // skip target itself
-
-        let mut existing_ancestor = None;
-        let mut relative_tail = Vec::new();
-
-        for anc in target.ancestors() {
-            if anc.exists() {
-                existing_ancestor = Some(anc);
-                break;
-            } else if let Some(file_name) = anc.file_name() {
-                relative_tail.push(file_name);
+        // Walk components left-to-right resolving existing symlinks and folding `.`/`..`
+        // so neither symlink escapes nor `nonexistent/../../outside` can slip past.
+        let mut cur = PathBuf::new();
+        for comp in target.components() {
+            match comp {
+                std::path::Component::Prefix(pre) => cur.push(pre.as_os_str()),
+                std::path::Component::RootDir => cur.push(comp.as_os_str()),
+                std::path::Component::CurDir => {}
+                std::path::Component::ParentDir => {
+                    if let Ok(canon) = std::fs::canonicalize(&cur) {
+                        cur = canon;
+                    }
+                    cur.pop();
+                }
+                std::path::Component::Normal(seg) => {
+                    cur.push(seg);
+                    if let Ok(meta) = std::fs::symlink_metadata(&cur) {
+                        if meta.file_type().is_symlink() {
+                            match std::fs::canonicalize(&cur) {
+                                Ok(canon) => cur = canon,
+                                Err(_) => {
+                                    // Dangling or cyclic symlink: check immediate read_link target
+                                    if let Ok(link_target) = std::fs::read_link(&cur) {
+                                        let resolved_link = if link_target.is_absolute() {
+                                            link_target
+                                        } else {
+                                            cur.parent()
+                                                .unwrap_or(&self.workspace)
+                                                .join(link_target)
+                                        };
+                                        let norm_link = normalize_lexical(&resolved_link);
+                                        if !self.is_authorized(&norm_link) {
+                                            bail!(
+                                                "AccessDenied: Broken symlink '{}' points outside authorized roots [{}]",
+                                                p.display(),
+                                                self.authorized_roots_display()
+                                            );
+                                        }
+                                    }
+                                    bail!(
+                                        "AccessDenied: Broken or cyclic symlink along path '{}'",
+                                        p.display()
+                                    );
+                                }
+                            }
+                        } else if cur.exists() {
+                            if let Ok(canon) = std::fs::canonicalize(&cur) {
+                                cur = canon;
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        let base_canonical = match existing_ancestor {
-            Some(anc) => std::fs::canonicalize(anc)?,
-            None => self.workspace.clone(),
+        let final_path = if cur.exists() {
+            std::fs::canonicalize(&cur)?
+        } else {
+            cur
         };
 
-        if !self.is_authorized(&base_canonical) {
+        if !self.is_authorized(&final_path) {
             bail!(
-                "AccessDenied: Path '{}' escapes authorized roots [{}]",
+                "AccessDenied: Path '{}' (resolved: '{}') escapes authorized roots [{}]",
                 p.display(),
+                final_path.display(),
                 self.authorized_roots_display()
             );
-        }
-
-        let mut final_path = base_canonical;
-        for component in relative_tail.into_iter().rev() {
-            final_path.push(component);
         }
 
         Ok(final_path)
@@ -285,6 +324,22 @@ impl Confinement {
         }
         path.to_path_buf()
     }
+}
+
+fn normalize_lexical(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            std::path::Component::Prefix(pre) => out.push(pre.as_os_str()),
+            std::path::Component::RootDir => out.push(comp.as_os_str()),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            std::path::Component::Normal(seg) => out.push(seg),
+        }
+    }
+    out
 }
 
 #[cfg(test)]

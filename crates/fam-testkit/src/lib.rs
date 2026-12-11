@@ -1,5 +1,7 @@
 //! Test helpers for `fam`: scripted mock providers, mock Ollama HTTP server,
-//! temporary workspaces, and golden oracle transcript loaders.
+//! temporary workspaces, deterministic seed fixtures, and golden oracle transcript loaders.
+
+pub mod seed;
 
 use fam_types::{ErrorCode, FamError, ToolCall};
 use std::collections::VecDeque;

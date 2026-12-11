@@ -769,7 +769,49 @@ fn apply_single_block(text: &str, search: &str, replace: &str) -> Result<String>
         );
     }
 
+    if let Some(hint) = closest_match_hint(text, search) {
+        bail!("Search block not found in file. Ensure exact or near-exact lines match. {hint}");
+    }
+
     bail!("Search block not found in file. Ensure exact or near-exact lines match.")
+}
+
+fn closest_match_hint(text: &str, search: &str) -> Option<String> {
+    let target_line = search.lines().map(str::trim).find(|l| !l.is_empty())?;
+    let target_tokens: Vec<&str> = target_line
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|t| !t.is_empty())
+        .collect();
+
+    let mut best: Option<(usize, usize, &str)> = None;
+    for (idx, line) in text.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let score = if trimmed.contains(target_line) || target_line.contains(trimmed) {
+            usize::MAX / 2
+        } else if !target_tokens.is_empty() {
+            target_tokens
+                .iter()
+                .filter(|tok| trimmed.contains(**tok))
+                .count()
+        } else {
+            0
+        };
+        if score > 0 && best.is_none_or(|(b_score, _, _)| score > b_score) {
+            best = Some((score, idx + 1, trimmed));
+        }
+    }
+
+    best.map(|(_, line_no, snippet)| {
+        let preview = if snippet.len() > 80 {
+            format!("{}...", &snippet[..80])
+        } else {
+            snippet.to_string()
+        };
+        format!("Closest match near line {line_no}: `{preview}`")
+    })
 }
 
 fn normalize_whitespace(s: &str) -> String {
@@ -813,7 +855,7 @@ fn line_by_line_fuzzy_replace(text: &str, search: &str, replace: &str) -> Option
 }
 
 pub fn execute_apply_patch(conf: &Confinement, args: ApplyPatchArgs) -> ToolCallResult {
-    let resolved = match conf.resolve(&args.path) {
+    let resolved = match conf.resolve_write(&args.path) {
         Ok(p) => p,
         Err(e) => return ToolCallResult::error(e.to_string()),
     };
@@ -981,14 +1023,28 @@ pub fn execute_move(conf: &Confinement, args: MoveArgs) -> ToolCallResult {
         // Fallback to copy + remove for cross-filesystem moves
         if src.is_dir() {
             if let Err(ce) = copy_dir_all(&src, &dst) {
+                let _ = fs::remove_dir_all(&dst);
                 return ToolCallResult::error(format!("Move failed: {ce}"));
             }
-            let _ = fs::remove_dir_all(&src);
+            if let Err(re) = fs::remove_dir_all(&src) {
+                let _ = fs::remove_dir_all(&dst);
+                return ToolCallResult::error(format!(
+                    "Move failed removing source '{}': {re} (rolled back destination)",
+                    src_p
+                ));
+            }
         } else {
             if let Err(ce) = fs::copy(&src, &dst) {
+                let _ = fs::remove_file(&dst);
                 return ToolCallResult::error(format!("Move failed: {ce} (rename error: {e})"));
             }
-            let _ = fs::remove_file(&src);
+            if let Err(re) = fs::remove_file(&src) {
+                let _ = fs::remove_file(&dst);
+                return ToolCallResult::error(format!(
+                    "Move failed removing source '{}': {re} (rolled back destination)",
+                    src_p
+                ));
+            }
         }
     }
 
@@ -1107,8 +1163,144 @@ pub fn execute_delete(conf: &Confinement, args: DeleteArgs) -> ToolCallResult {
     ToolCallResult::success(res_json.to_string())
 }
 
+enum BatchSnapshotState {
+    Absent,
+    File(Vec<u8>),
+    Dir {
+        dirs: Vec<std::path::PathBuf>,
+        files: Vec<(std::path::PathBuf, Vec<u8>)>,
+    },
+}
+
+struct BatchSnapshot {
+    path: std::path::PathBuf,
+    state: BatchSnapshotState,
+}
+
+fn snapshot_dir_tree(
+    root: &Path,
+    rel: &Path,
+    dirs: &mut Vec<std::path::PathBuf>,
+    files: &mut Vec<(std::path::PathBuf, Vec<u8>)>,
+) -> std::io::Result<()> {
+    dirs.push(rel.to_path_buf());
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let next_rel = if rel.as_os_str().is_empty() {
+            std::path::PathBuf::from(&name)
+        } else {
+            rel.join(&name)
+        };
+        if entry.file_type()?.is_dir() {
+            snapshot_dir_tree(&entry.path(), &next_rel, dirs, files)?;
+        } else if entry.file_type()?.is_file() {
+            let bytes = fs::read(entry.path())?;
+            files.push((next_rel, bytes));
+        }
+    }
+    Ok(())
+}
+
+fn collect_batch_snapshots(conf: &Confinement, ops: &[BatchOperation]) -> Vec<BatchSnapshot> {
+    let mut seen = std::collections::HashSet::new();
+    let mut snapshots = Vec::new();
+    let mut candidates = Vec::new();
+
+    for op in ops {
+        if let Some(p) = &op.path {
+            candidates.push(p.as_str());
+        }
+        if let Some(s) = &op.source {
+            candidates.push(s.as_str());
+        }
+        if let Some(d) = &op.destination {
+            candidates.push(d.as_str());
+        }
+    }
+
+    for raw in candidates {
+        let Ok(resolved) = conf.resolve_write(raw) else {
+            continue;
+        };
+        if !seen.insert(resolved.clone()) {
+            continue;
+        }
+        let state = if resolved.is_dir() {
+            let mut dirs = Vec::new();
+            let mut files = Vec::new();
+            if snapshot_dir_tree(&resolved, Path::new(""), &mut dirs, &mut files).is_ok() {
+                BatchSnapshotState::Dir { dirs, files }
+            } else {
+                continue;
+            }
+        } else if resolved.is_file() {
+            match fs::read(&resolved) {
+                Ok(bytes) => BatchSnapshotState::File(bytes),
+                Err(_) => continue,
+            }
+        } else {
+            BatchSnapshotState::Absent
+        };
+        snapshots.push(BatchSnapshot {
+            path: resolved,
+            state,
+        });
+    }
+
+    snapshots
+}
+
+fn restore_batch_snapshots(snapshots: Vec<BatchSnapshot>) -> Result<()> {
+    for snap in snapshots.into_iter().rev() {
+        match snap.state {
+            BatchSnapshotState::Absent => {
+                if snap.path.is_dir() {
+                    fs::remove_dir_all(&snap.path)?;
+                } else if snap.path.exists() {
+                    fs::remove_file(&snap.path)?;
+                }
+            }
+            BatchSnapshotState::File(bytes) => {
+                if snap.path.is_dir() {
+                    fs::remove_dir_all(&snap.path)?;
+                }
+                if let Some(parent) = snap.path.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                fs::write(&snap.path, bytes)?;
+            }
+            BatchSnapshotState::Dir { dirs, files } => {
+                if snap.path.is_dir() {
+                    fs::remove_dir_all(&snap.path)?;
+                } else if snap.path.exists() {
+                    fs::remove_file(&snap.path)?;
+                }
+                for rel_dir in dirs {
+                    let target = if rel_dir.as_os_str().is_empty() {
+                        snap.path.clone()
+                    } else {
+                        snap.path.join(rel_dir)
+                    };
+                    fs::create_dir_all(target)?;
+                }
+                for (rel_file, bytes) in files {
+                    let target = snap.path.join(rel_file);
+                    if let Some(parent) = target.parent() {
+                        fs::create_dir_all(parent)?;
+                    }
+                    fs::write(target, bytes)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn execute_batch_operations(conf: &Confinement, args: BatchOperationsArgs) -> ToolCallResult {
+    let snapshots = collect_batch_snapshots(conf, &args.operations);
     let mut results = Vec::new();
+    let mut failed_step: Option<usize> = None;
 
     for (idx, op) in args.operations.iter().enumerate() {
         let op_name = op.op.to_lowercase();
@@ -1211,18 +1403,38 @@ pub fn execute_batch_operations(conf: &Confinement, args: BatchOperationsArgs) -
             unknown => ToolCallResult::error(format!("Unknown batch operation '{unknown}'")),
         };
 
+        let step_err = res.is_error.unwrap_or(false);
         results.push(json!({
             "step": idx + 1,
             "op": op.op,
-            "is_error": res.is_error.unwrap_or(false),
-            "result": res.content[0].text
+            "is_error": step_err,
+            "result": res.content.first().map(|c| c.text.as_str()).unwrap_or("")
         }));
+        if step_err {
+            failed_step = Some(idx + 1);
+            break;
+        }
     }
 
-    let all_succeeded = results.iter().all(|r| r["is_error"] == false);
+    if let Some(step) = failed_step {
+        let rollback_err = restore_batch_snapshots(snapshots)
+            .err()
+            .map(|e| e.to_string());
+        let res_json = json!({
+            "total_operations": results.len(),
+            "all_succeeded": false,
+            "failed_step": step,
+            "rolled_back": rollback_err.is_none(),
+            "rollback_error": rollback_err,
+            "results": results
+        });
+        return ToolCallResult::error(res_json.to_string());
+    }
+
     let res_json = json!({
         "total_operations": results.len(),
-        "all_succeeded": all_succeeded,
+        "all_succeeded": true,
+        "rolled_back": false,
         "results": results
     });
 

@@ -1,5 +1,21 @@
 # Development Progress Log
 
+## 2026-12-12 antigravity AX-3 (T12.3.1–T12.3.5): Filesystem Hardening, Confinement Fuzz, Persistent `/undo` & FS E2E (status: done)
+- **Commit**: `(committed cleanly after PROGRESS update)`
+- **What changed**:
+  - **AX-3.1 (`crates/fam-testkit/src/seed.rs`)**: Added deterministic `SeededWorkspace` and `seed_workspace` generator covering nested dirs, unicode filenames (`résumé_日本語_🚀.txt`), spaces, 200-char filenames, in-root/outside/cyclic symlinks, read-only files (`0o444`), content duplicates, 5 MB binary, CRLF/LF mix, empty & no-trailing-newline files, plus CSV/JSON/Python fixtures and `make_tree_writable` cleanup.
+  - **AX-3.2 (`servers/fs/src/tools/edit.rs`, `servers/fs/tests/fs_coverage.rs`)**: Added `closest_match_hint` on `apply_edit` miss, switched `execute_apply_patch` to `conf.resolve_write`, added destination cleanup on `execute_move` fallback copy/remove errors, added full pre-batch snapshotting & rollback (`rolled_back: true`) in `execute_batch_operations`, and added `fs_coverage.rs` verifying all 30 MCP tools in `all_tool_definitions()` plus edge cases (including recoverable `XDG_DATA_HOME/Trash` check for `trash`).
+  - **AX-3.3 (`servers/fs/src/confinement.rs`, `servers/fs/tests/confinement_fuzz.rs`)**: Hardened `Confinement::resolve` to reject null bytes (`\0`), broken/cyclic symlinks, and non-existent traversal tails (`nonexistent/../../outside`) via left-to-right symlink + lexical resolution, and added `confinement_fuzz.rs` testing `..`, `./../`, `%2e%2e`, `~`, symlink loops, Windows `\\`, null bytes, `home/... -> /home/...` normalization, and verifying `etc/passwd` stays workspace-relative.
+  - **AX-3.4 (`crates/fam-session/src/lib.rs`, `crates/fam-agent/src/lib.rs`, `crates/fam-session/tests/undo_restart.rs`)**: Added disk-backed `CheckpointManager::open(dir)` (`checkpoints.json` atomic flush/reload), wired per-turn FS mutation snapshotting and `/undo` & `/rewind` handling into `AgentLoop`/`Session`, and tested write/delete/multi-write/restart rewind in `undo_restart.rs`.
+  - **AX-3.5 (`crates/fam-cli/tests/fs_e2e.rs`, `docs/engineering/AX_TOOL_COVERAGE.md`)**: Added L4 scripted E2E tests `fs_e2e_01_to_08_core_file_workflows`, `fs_e2e_09_to_11_gating_rollback_and_confinement`, and `fs_e2e_12_undo_across_session_restart`, plus generated tool coverage matrix.
+- **Commands run + real output**:
+  - `CARGO_BUILD_JOBS=2 cargo test -p fam-fs`: `12 passed (unit) + 2 passed (confinement_fuzz) + 1 passed (fs_coverage); 0 failed`
+  - `CARGO_BUILD_JOBS=2 cargo test -p fam-session --test undo_restart`: `1 passed; 0 failed`
+  - `CARGO_BUILD_JOBS=2 cargo test -p fam-cli --test fs_e2e`: `3 passed; 0 failed`
+  - `CARGO_BUILD_JOBS=2 cargo xtask ci`: `Total suites: 119, Passed: 131, Failed: 0, Ignored: 0`, `check-deps: boundary edges valid`, `check-languages: rust_files=106, legacy_ts_py_files=0, rust_share=100.0%`, `xtask ci: ALL CHECKS PASSED`
+- **Open issues / next step**:
+  - AX-3 exit gate passed. Proceeding to **AX-4 (Browser automation & ANARC)**.
+
 ## 2026-12-12 antigravity AX-2 (T12.2.1–T12.2.8): Desktop & System Automation (`fam-platform`, `fam-desktop`, `fam-desktop-core`, `fam-cli`) (status: done)
 - **Commit**: `761e0d2`
 - **What changed**:

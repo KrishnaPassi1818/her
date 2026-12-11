@@ -12,9 +12,11 @@ use fam_context::{
 };
 use fam_policy::{PermissionGate, PolicyOptions};
 use fam_provider::{ChatChunk, ChatRequest, Provider};
+use fam_session::{CheckpointManager, SessionError};
 use fam_tools::{ToolRegistry, execute_tool_call};
 use fam_types::{AgentEvent, ErrorCode, FamError, Message, SessionCommand, ToolCall};
 use futures::StreamExt;
+use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -57,6 +59,8 @@ pub struct AgentConfig {
     pub max_steps: usize,
     pub max_ctx: u32,
     pub repetition_threshold: usize,
+    pub workspace_root: Option<PathBuf>,
+    pub checkpoint_dir: Option<PathBuf>,
 }
 
 impl Default for AgentConfig {
@@ -67,6 +71,8 @@ impl Default for AgentConfig {
             max_steps: 30,
             max_ctx: 8192,
             repetition_threshold: 3,
+            workspace_root: None,
+            checkpoint_dir: None,
         }
     }
 }
@@ -76,6 +82,8 @@ pub struct AgentLoop {
     registry: Arc<ToolRegistry>,
     gate: Arc<PermissionGate>,
     context: ContextManager,
+    checkpoints: CheckpointManager,
+    turn_counter: u64,
     cfg: AgentConfig,
     pub generation: u32,
 }
@@ -92,13 +100,101 @@ impl AgentLoop {
             reserve_tokens: 1024,
             stub_tool_threshold_chars: 1200,
         });
+        let checkpoints = cfg
+            .checkpoint_dir
+            .as_deref()
+            .and_then(|dir| CheckpointManager::open(dir).ok())
+            .unwrap_or_default();
         Self {
             provider,
             registry,
             gate,
             context,
+            checkpoints,
+            turn_counter: 0,
             cfg,
             generation: 1,
+        }
+    }
+
+    pub fn rewind_last_turn(&mut self) -> Result<Vec<PathBuf>, SessionError> {
+        self.checkpoints.rewind_last()
+    }
+
+    fn resolve_checkpoint_path(&self, raw: &str) -> PathBuf {
+        let p = PathBuf::from(raw);
+        if p.is_absolute() {
+            p
+        } else if let Some(ws) = &self.cfg.workspace_root {
+            ws.join(p)
+        } else {
+            p
+        }
+    }
+
+    fn snapshot_before_tool(&mut self, tc: &ToolCall) {
+        let clean = tc
+            .name
+            .strip_prefix("fs_")
+            .or_else(|| tc.name.strip_prefix("fs."))
+            .unwrap_or(&tc.name);
+        let is_mutating_fs = matches!(
+            clean,
+            "write_file"
+                | "create_file"
+                | "append_file"
+                | "replace_file"
+                | "apply_edit"
+                | "apply_patch"
+                | "write_binary"
+                | "edit_file"
+                | "move_file"
+                | "move"
+                | "rename"
+                | "copy"
+                | "delete_file"
+                | "delete"
+                | "trash"
+                | "remove_file"
+                | "remove_dir"
+                | "batch_operations"
+        );
+        if !is_mutating_fs {
+            return;
+        }
+        let mut paths = Vec::new();
+        for key in ["path", "source", "from", "destination", "to"] {
+            if let Some(s) = tc.args.get(key).and_then(|v| v.as_str()) {
+                paths.push(self.resolve_checkpoint_path(s));
+            }
+        }
+        if clean == "rename"
+            && let (Some(src), Some(new_name)) = (
+                tc.args
+                    .get("path")
+                    .or_else(|| tc.args.get("source"))
+                    .and_then(|v| v.as_str()),
+                tc.args.get("new_name").and_then(|v| v.as_str()),
+            )
+        {
+            let src_path = self.resolve_checkpoint_path(src);
+            if let Some(parent) = src_path.parent() {
+                paths.push(parent.join(new_name));
+            }
+        }
+        if clean == "batch_operations"
+            && let Some(ops) = tc.args.get("operations").and_then(|v| v.as_array())
+        {
+            for op in ops {
+                for key in ["path", "source", "destination"] {
+                    if let Some(s) = op.get(key).and_then(|v| v.as_str()) {
+                        paths.push(self.resolve_checkpoint_path(s));
+                    }
+                }
+            }
+        }
+        for p in paths {
+            let _ = self.checkpoints.snapshot_before_write(&p);
         }
     }
 
@@ -137,6 +233,8 @@ impl AgentLoop {
         let mut stuck = StuckDetector::new(self.cfg.repetition_threshold);
         let mut total_tokens = 0_u64;
         let profile = sampling_profile_for_role(&self.cfg.role);
+        self.turn_counter += 1;
+        self.checkpoints.begin_turn(self.turn_counter);
 
         let _ = sm.transition(AgentState::Thinking);
 
@@ -179,33 +277,9 @@ impl AgentLoop {
                 ..Default::default()
             };
 
-            let mut stream = self
-                .provider
-                .chat_stream(req, cancel.clone())
-                .await
-                .map_err(|e| FamError::new(ErrorCode::ModelError, e.message))?;
-
-            let mut full_text = String::new();
-            let mut tool_calls: Vec<ToolCall> = Vec::new();
-            while let Some(item) = stream.next().await {
-                let chunk: ChatChunk =
-                    item.map_err(|e| FamError::new(ErrorCode::ModelError, e.message))?;
-                if !chunk.delta.is_empty() {
-                    full_text.push_str(&chunk.delta);
-                    let _ = tx
-                        .send(AgentEvent::Chunk {
-                            delta: chunk.delta,
-                            tokens_per_sec: None,
-                        })
-                        .await;
-                }
-                if !chunk.tool_calls.is_empty() {
-                    tool_calls.extend(chunk.tool_calls);
-                }
-                if let Some(u) = chunk.usage {
-                    total_tokens += u.prompt_tokens + u.completion_tokens;
-                }
-            }
+            let (full_text, tool_calls, turn_tokens) =
+                Self::collect_stream_response(self.provider.as_ref(), req, tx, &cancel).await?;
+            total_tokens += turn_tokens;
 
             if tool_calls.is_empty() {
                 history.push(Message::Assistant {
@@ -243,9 +317,45 @@ impl AgentLoop {
         ))
     }
 
+    async fn collect_stream_response(
+        provider: &dyn Provider,
+        req: ChatRequest,
+        tx: &mpsc::Sender<AgentEvent>,
+        cancel: &CancellationToken,
+    ) -> Result<(String, Vec<ToolCall>, u64), FamError> {
+        let mut stream = provider
+            .chat_stream(req, cancel.clone())
+            .await
+            .map_err(|e| FamError::new(ErrorCode::ModelError, e.message))?;
+
+        let mut full_text = String::new();
+        let mut tool_calls = Vec::new();
+        let mut tokens = 0_u64;
+        while let Some(item) = stream.next().await {
+            let chunk: ChatChunk =
+                item.map_err(|e| FamError::new(ErrorCode::ModelError, e.message))?;
+            if !chunk.delta.is_empty() {
+                full_text.push_str(&chunk.delta);
+                let _ = tx
+                    .send(AgentEvent::Chunk {
+                        delta: chunk.delta,
+                        tokens_per_sec: None,
+                    })
+                    .await;
+            }
+            if !chunk.tool_calls.is_empty() {
+                tool_calls.extend(chunk.tool_calls);
+            }
+            if let Some(u) = chunk.usage {
+                tokens += u.prompt_tokens + u.completion_tokens;
+            }
+        }
+        Ok((full_text, tool_calls, tokens))
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn execute_tool_batch(
-        &self,
+        &mut self,
         tool_calls: Vec<ToolCall>,
         step: usize,
         history: &mut Vec<Message>,
@@ -283,6 +393,7 @@ impl AgentLoop {
                 .await;
 
             let started = std::time::Instant::now();
+            self.snapshot_before_tool(&tc);
             let res =
                 execute_tool_call(&self.registry, &self.gate, None, &tc, cancel.clone()).await;
             let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -355,6 +466,32 @@ impl Session {
             while let Some(cmd) = cmd_rx.recv().await {
                 match cmd {
                     SessionCommand::UserInput { text } => {
+                        let trimmed = text.trim();
+                        if trimmed == "/undo" || trimmed == "/rewind" {
+                            match agent.rewind_last_turn() {
+                                Ok(paths) => {
+                                    let joined = paths
+                                        .iter()
+                                        .map(|p| p.display().to_string())
+                                        .collect::<Vec<_>>()
+                                        .join(", ");
+                                    let _ = event_tx
+                                        .send(AgentEvent::Finish {
+                                            response: format!("Rewound: {joined}"),
+                                            total_tokens: 0,
+                                        })
+                                        .await;
+                                }
+                                Err(err) => {
+                                    let _ = event_tx
+                                        .send(AgentEvent::Error {
+                                            message: err.to_string(),
+                                        })
+                                        .await;
+                                }
+                            }
+                            continue;
+                        }
                         history.push(Message::User {
                             content: text,
                             parts: None,

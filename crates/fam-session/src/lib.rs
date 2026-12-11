@@ -1,5 +1,6 @@
 //! Session persistence, per-turn file checkpoints, atomic restore, and `/rewind` (`R-P3-04`).
 
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
@@ -12,27 +13,62 @@ pub enum SessionError {
     NoCheckpoints,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct FileSnapshot {
     path: PathBuf,
     previous_bytes: Option<Vec<u8>>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TurnCheckpoint {
     pub turn: u64,
     snapshots: BTreeMap<PathBuf, FileSnapshot>,
 }
 
-/// Manages per-turn pre-write backups so `/rewind` atomically restores files.
+/// Manages per-turn pre-write backups so `/rewind` / `/undo` atomically restores files.
 #[derive(Debug, Default)]
 pub struct CheckpointManager {
     stack: Vec<TurnCheckpoint>,
+    storage_dir: Option<PathBuf>,
 }
 
 impl CheckpointManager {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Opens a disk-backed checkpoint store under `dir`, surviving process restarts.
+    pub fn open(dir: impl AsRef<Path>) -> Result<Self, SessionError> {
+        let storage_dir = dir.as_ref().to_path_buf();
+        std::fs::create_dir_all(&storage_dir)?;
+        let manifest_path = storage_dir.join("checkpoints.json");
+        let stack = if manifest_path.is_file() {
+            let raw = std::fs::read_to_string(&manifest_path)?;
+            if raw.trim().is_empty() {
+                Vec::new()
+            } else {
+                serde_json::from_str::<Vec<TurnCheckpoint>>(&raw).map_err(std::io::Error::other)?
+            }
+        } else {
+            Vec::new()
+        };
+        Ok(Self {
+            stack,
+            storage_dir: Some(storage_dir),
+        })
+    }
+
+    fn flush(&self) -> Result<(), SessionError> {
+        let Some(dir) = &self.storage_dir else {
+            return Ok(());
+        };
+        std::fs::create_dir_all(dir)?;
+        let manifest_path = dir.join("checkpoints.json");
+        let tmp_path = dir.join("checkpoints.json.tmp");
+        let encoded = serde_json::to_vec(&self.stack).map_err(std::io::Error::other)?;
+        std::fs::write(&tmp_path, encoded)?;
+        std::fs::rename(&tmp_path, &manifest_path)?;
+        Ok(())
     }
 
     pub fn begin_turn(&mut self, turn: u64) {
@@ -47,6 +83,7 @@ impl CheckpointManager {
         if self.stack.is_empty() {
             self.begin_turn(1);
         }
+        let mut inserted = false;
         if let Some(current) = self.stack.last_mut() {
             let key = path.to_path_buf();
             if !current.snapshots.contains_key(&key) {
@@ -62,14 +99,27 @@ impl CheckpointManager {
                         previous_bytes,
                     },
                 );
+                inserted = true;
             }
+        }
+        if inserted {
+            self.flush()?;
         }
         Ok(())
     }
 
-    /// Restores the most recent turn's snapshots atomically and returns modified paths.
+    /// Restores the most recent non-empty turn's snapshots atomically and returns modified paths.
     pub fn rewind_last(&mut self) -> Result<Vec<PathBuf>, SessionError> {
-        let cp = self.stack.pop().ok_or(SessionError::NoCheckpoints)?;
+        let cp = loop {
+            match self.stack.pop() {
+                Some(c) if c.snapshots.is_empty() => {}
+                Some(c) => break c,
+                None => {
+                    self.flush()?;
+                    return Err(SessionError::NoCheckpoints);
+                }
+            }
+        };
         let mut restored = Vec::new();
         for (_, snap) in cp.snapshots {
             match snap.previous_bytes {
@@ -89,6 +139,7 @@ impl CheckpointManager {
             }
             restored.push(snap.path);
         }
+        self.flush()?;
         Ok(restored)
     }
 

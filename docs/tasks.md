@@ -245,11 +245,11 @@ Each task: ID · lane · deps · deliverable · acceptance (AC).
 - [x] **T12.2.8** (AX-2.8) · A/E · T12.2.7 · Short descriptions & `ToolRegistry::retrieve` eval tests for desktop/system tool selection.
 
 ### AX-3: Filesystem Automation Tests
-- [ ] **T12.3.1** (AX-3.1) · B/E · T12.1 · Deterministic workspace seed generator in `fam-testkit` + unit tests.
-- [ ] **T12.3.2** (AX-3.2) · B · T12.3.1 · Success/failure/edge tests for all `servers/fs` and `fam-tools-fs` tools (`move`, `copy`, `trash`, `remove_dir`, `apply_edit` fuzzy hint, `batch_operations` rollback).
-- [ ] **T12.3.3** (AX-3.3) · B · T12.3.1 · Confinement fuzz/table tests (`..`, `%2e%2e`, `~`, symlink loops, null bytes, leading-slash checks).
-- [ ] **T12.3.4** (AX-3.4) · A · T12.3.1 · Backup & `/undo` round-trip L4 tests (write, delete, multi-write, restart).
-- [ ] **T12.3.5** (AX-3.5) · A/E · T12.3.4 · L4 scripted E2E scenarios FS-E2E-01..12 + generated `docs/engineering/AX_TOOL_COVERAGE.md`.
+- [x] **T12.3.1** (AX-3.1) · B/E · T12.1 · Deterministic workspace seed generator in `fam-testkit` + unit tests.
+- [x] **T12.3.2** (AX-3.2) · B · T12.3.1 · Success/failure/edge tests for all `servers/fs` and `fam-tools-fs` tools (`move`, `copy`, `trash`, `remove_dir`, `apply_edit` fuzzy hint, `batch_operations` rollback).
+- [x] **T12.3.3** (AX-3.3) · B · T12.3.1 · Confinement fuzz/table tests (`..`, `%2e%2e`, `~`, symlink loops, null bytes, leading-slash checks).
+- [x] **T12.3.4** (AX-3.4) · A · T12.3.1 · Backup & `/undo` round-trip L4 tests (write, delete, multi-write, restart).
+- [x] **T12.3.5** (AX-3.5) · A/E · T12.3.4 · L4 scripted E2E scenarios FS-E2E-01..12 + generated `docs/engineering/AX_TOOL_COVERAGE.md`.
 
 ### AX-4: Browser Automation Tests (ANARC)
 - [ ] **T12.4.1** (AX-4.1) · E · T12.1 · Expand `fam-eval` `axum` fixture site (`/`, `/form`, `/login`, `/dashboard`, `/table`, `/dynamic`, `/infinite`, `/shadow`, `/iframe`, `/download`, `/upload`, `/inject`, `/redirect`, `/404`, `/500`, `/slow`) + tests.
