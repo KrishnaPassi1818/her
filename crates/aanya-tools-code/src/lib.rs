@@ -16,15 +16,25 @@ pub struct TestDigest {
 
 /// Extracts a concise failure digest from raw `cargo`/`vitest`/`pytest`/`go` test output.
 pub fn parse_test_digest(raw: &str, exit_code: i32) -> TestDigest {
-    let failing_lines: Vec<String> = raw
+    let mut failing_lines: Vec<String> = raw
         .lines()
         .filter(|l| {
             let low = l.to_lowercase();
-            low.contains("fail") || low.contains("error") || low.contains("panicked at")
+            low.contains("fail")
+                || low.contains("error")
+                || low.contains("panicked at")
+                || low.contains("left:")
+                || low.contains("right:")
+                || low.contains("assertion")
+                || low.contains("expected")
         })
-        .take(20)
+        .take(30)
         .map(str::to_owned)
         .collect();
+    if exit_code != 0 && failing_lines.is_empty() {
+        failing_lines = raw.lines().rev().take(20).map(str::to_owned).collect();
+        failing_lines.reverse();
+    }
     TestDigest {
         exit_code,
         passed: exit_code == 0,
@@ -93,7 +103,10 @@ impl Tool for TestRunTool {
             let args: TestArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
             let mut cmd_parts: Vec<&str> = vec!["test"];
-            for a in &args.args {
+            for (idx, a) in args.args.iter().enumerate() {
+                if idx == 0 && a == "test" {
+                    continue;
+                }
                 cmd_parts.push(a.as_str());
             }
             let out = run_sandboxed(

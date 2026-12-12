@@ -41,7 +41,8 @@ impl StuckDetector {
         }
     }
 
-    /// Records a tool call signature; returns `true` if identical call repeated >= threshold.
+    /// Records a tool call signature; returns `true` if identical call repeated >= threshold
+    /// or an alternating 2-step oscillation (`A -> B -> A -> B`) is detected.
     pub fn record_call(&mut self, signature: impl Into<String>) -> bool {
         let sig = signature.into();
         let count = self
@@ -52,7 +53,20 @@ impl StuckDetector {
             .count()
             + 1;
         self.recent_signatures.push(sig);
-        count >= self.repetition_threshold
+        if count >= self.repetition_threshold {
+            return true;
+        }
+        let n = self.recent_signatures.len();
+        if n >= 4 {
+            let a1 = self.recent_signatures.get(n - 1);
+            let b1 = self.recent_signatures.get(n - 2);
+            let a0 = self.recent_signatures.get(n - 3);
+            let b0 = self.recent_signatures.get(n - 4);
+            if a1 == a0 && b1 == b0 && a1 != b1 {
+                return true;
+            }
+        }
+        false
     }
 
     pub fn record_result(&mut self, is_error: bool) -> usize {

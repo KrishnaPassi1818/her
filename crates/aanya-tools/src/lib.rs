@@ -125,7 +125,8 @@ impl ToolRegistry {
             }
         }
         scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.alias.cmp(&b.1.alias)));
-        for (_, spec) in scored.into_iter().take(k) {
+        let remaining = k.saturating_sub(out.len());
+        for (_, spec) in scored.into_iter().take(remaining) {
             out.push(spec);
         }
         out

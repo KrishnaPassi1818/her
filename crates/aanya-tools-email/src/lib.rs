@@ -93,6 +93,8 @@ struct FixtureStoreState {
     allowed_recipients: BTreeSet<String>,
     #[serde(default)]
     next_seq: u64,
+    #[serde(default)]
+    drafts_created: usize,
 }
 
 /// Deterministic local/file-backed test mailbox for offline benchmarks and integration tests.
@@ -112,6 +114,7 @@ impl FixtureMailboxBackend {
                 sent: Vec::new(),
                 allowed_recipients: allowed_recipients.into_iter().collect(),
                 next_seq: 1,
+                drafts_created: 0,
             }),
             backing_file: None,
         }
@@ -153,6 +156,10 @@ impl FixtureMailboxBackend {
 
     pub fn sent_snapshot(&self) -> Vec<EmailMessage> {
         self.state.lock().map_or_default(|st| st.sent.clone())
+    }
+
+    pub fn drafts_created_count(&self) -> usize {
+        self.state.lock().map_or(0, |st| st.drafts_created)
     }
 }
 
@@ -233,6 +240,7 @@ impl EmailBackend for FixtureMailboxBackend {
                 in_reply_to,
             };
             st.drafts.insert(draft.id.clone(), draft.clone());
+            st.drafts_created = st.drafts_created.saturating_add(1);
             self.flush_locked(&st)?;
             Ok(draft)
         })

@@ -78,15 +78,32 @@ pub fn extract_json_object(raw: &str) -> Option<serde_json::Value> {
     None
 }
 
-/// Repairs double-encoded JSON strings and stringified numbers/booleans according to `input_schema`.
+/// Repairs double-encoded JSON strings, common parameter key aliases, and stringified
+/// numbers/booleans according to `input_schema`.
 pub fn repair_arguments(
     args: &BTreeMap<String, serde_json::Value>,
     input_schema: &serde_json::Value,
 ) -> BTreeMap<String, serde_json::Value> {
     let props = input_schema.get("properties").and_then(|v| v.as_object());
+    let mut normalized_keys = args.clone();
+    if let Some(p) = props {
+        let remap = |map: &mut BTreeMap<String, serde_json::Value>, target: &str, aliases: &[&str]| {
+            if p.contains_key(target) && !map.contains_key(target) {
+                for alias in aliases {
+                    if let Some(val) = map.remove(*alias) {
+                        map.insert(target.to_owned(), val);
+                        break;
+                    }
+                }
+            }
+        };
+        remap(&mut normalized_keys, "from", &["source", "src", "old_path", "path"]);
+        remap(&mut normalized_keys, "to", &["destination", "dest", "target", "new_path"]);
+        remap(&mut normalized_keys, "path", &["file_path", "filepath", "file"]);
+    }
     let mut out = BTreeMap::new();
 
-    for (k, v) in args {
+    for (k, v) in &normalized_keys {
         let expected_type = props
             .and_then(|p| p.get(k))
             .and_then(|s| s.get("type"))
@@ -163,5 +180,22 @@ mod tests {
             Some(&serde_json::json!({"raw": true}))
         );
         assert_eq!(repaired.get("dryRun"), Some(&serde_json::json!(true)));
+    }
+
+    #[test]
+    fn repairs_common_path_key_aliases() {
+        let schema = serde_json::json!({
+            "type": "object",
+            "properties": {
+                "from": { "type": "string" },
+                "to": { "type": "string" }
+            }
+        });
+        let mut raw = BTreeMap::new();
+        raw.insert("path".to_owned(), serde_json::json!("a.md"));
+        raw.insert("destination".to_owned(), serde_json::json!("b.md"));
+        let repaired = repair_arguments(&raw, &schema);
+        assert_eq!(repaired.get("from"), Some(&serde_json::json!("a.md")));
+        assert_eq!(repaired.get("to"), Some(&serde_json::json!("b.md")));
     }
 }

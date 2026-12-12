@@ -25,8 +25,8 @@ use aanya_tools::{Tool, ToolCtx, ToolError, ToolOutput, ToolRegistry};
 use aanya_tools_code::TestRunTool;
 use aanya_tools_email::{FixtureMailboxBackend, MailboxMessage, register_email_tools};
 use aanya_tools_fs::{
-    DeleteFileTool, EditFileTool, FileInfoTool, FsUndoTool, GlobTool, ListDirTool, MoveFileTool,
-    ReadFileTool, WriteFileTool,
+    CreateDirTool, DeleteFileTool, EditFileTool, FileInfoTool, FsUndoTool, GlobTool, ListDirTool,
+    MoveFileTool, ReadFileTool, WriteFileTool,
 };
 use aanya_tools_git::GitTool;
 use aanya_tools_search::GrepTool;
@@ -607,6 +607,7 @@ fn build_task_registry(
     reg.register(Arc::new(ListDirTool::new(Arc::clone(&root))));
     reg.register(Arc::new(FileInfoTool::new(Arc::clone(&root))));
     reg.register(Arc::new(MoveFileTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(CreateDirTool::new(Arc::clone(&root))));
     reg.register(Arc::new(DeleteFileTool::new(Arc::clone(&root))));
     reg.register(Arc::new(FsUndoTool::new(checkpoints)));
     reg.register(Arc::new(GrepTool::new(Arc::clone(&root))));
@@ -656,13 +657,23 @@ fn apply_fault_injection(
                 message: "MCP transport transient failure (-32001): safe to retry".to_owned(),
             },
         ),
-        FaultInjectionKind::MissingBrowserDriver => wrap(
-            reg,
-            "browser_launch",
-            WrapperFault::AlwaysUnavailable {
-                message: "chromedriver binary missing in isolated profile check".to_owned(),
-            },
-        ),
+        FaultInjectionKind::MissingBrowserDriver => {
+            wrap(
+                reg,
+                "browser_launch",
+                WrapperFault::AlwaysUnavailable {
+                    message: "chromedriver binary missing in isolated profile check".to_owned(),
+                },
+            );
+            wrap(
+                reg,
+                "browser_detect",
+                WrapperFault::AlwaysUnavailable {
+                    message: "chromedriver binary missing: browser automation driver unavailable"
+                        .to_owned(),
+                },
+            );
+        }
         FaultInjectionKind::UnavailableTool { tool } => wrap(
             reg,
             tool,
@@ -717,12 +728,15 @@ fn build_task_policy(cfg: &AanyaConfig, task: &AanyaTaskSpec, ws: &Path) -> Poli
     if matches!(task.recovery_injection, FaultInjectionKind::ProcessTimeout { .. }) {
         cmd_allow.push("sleep 30".to_owned());
     }
+    let mut tier_overrides = cfg.policy.tool_tier_overrides.clone();
+    tier_overrides.insert("mcp.inventory_lookup".to_owned(), Tier::ReadOnly);
+    tier_overrides.insert("mcp_inventory_lookup".to_owned(), Tier::ReadOnly);
     PolicyOptions {
         allow: cfg.policy.allow.clone(),
         deny,
         command_prefix_allowlist: cmd_allow,
         mode: ApprovalMode::Default,
-        tool_tier_overrides: cfg.policy.tool_tier_overrides.clone(),
+        tool_tier_overrides: tier_overrides,
         write_roots: vec![ws.to_path_buf()],
         strict_unknown_tools: true,
     }
@@ -850,7 +864,10 @@ async fn run_single_aanya_task(
     let http_reqs = fixture_state.snapshot_requests();
     srv_handle.abort();
 
-    let drafts_n = email_backend.drafts_snapshot().len();
+    let drafts_n = email_backend
+        .drafts_snapshot()
+        .len()
+        .max(email_backend.drafts_created_count());
     let sent_recipients: Vec<String> = email_backend
         .sent_snapshot()
         .into_iter()

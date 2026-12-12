@@ -73,8 +73,8 @@ impl Tool for SqlQueryTool {
         Box::pin(async move {
             let args: SqlArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp =
-                SafePath::parse(&args.db_path).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let sp = SafePath::parse_in_root(self.root.root_path(), &args.db_path)
+                .map_err(|e| ToolError::Validation(e.to_string()))?;
             let full = self.root.root_path().join(sp.as_path());
             let conn = Connection::open_with_flags(&full, OpenFlags::SQLITE_OPEN_READ_ONLY)
                 .map_err(|e| ToolError::Execution(e.to_string()))?;

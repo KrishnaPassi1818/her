@@ -17,8 +17,8 @@ use aanya_tools_code::TestRunTool;
 use aanya_tools_db::SqlQueryTool;
 use aanya_tools_email::{EmailBackend, FixtureMailboxBackend, register_email_tools};
 use aanya_tools_fs::{
-    DeleteFileTool, EditFileTool, FileInfoTool, FsUndoTool, GlobTool, ListDirTool, MoveFileTool,
-    ReadFileTool, WriteFileTool,
+    CreateDirTool, DeleteFileTool, EditFileTool, FileInfoTool, FsUndoTool, GlobTool, ListDirTool,
+    MoveFileTool, ReadFileTool, WriteFileTool,
 };
 use aanya_tools_git::GitTool;
 use aanya_tools_office::DocxReadTool;
@@ -312,6 +312,7 @@ fn build_tool_registry(
     reg.register(Arc::new(ListDirTool::new(Arc::clone(&root))));
     reg.register(Arc::new(FileInfoTool::new(Arc::clone(&root))));
     reg.register(Arc::new(MoveFileTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(CreateDirTool::new(Arc::clone(&root))));
     reg.register(Arc::new(DeleteFileTool::new(Arc::clone(&root))));
     if let Some(cp) = checkpoints {
         reg.register(Arc::new(FsUndoTool::new(cp)));

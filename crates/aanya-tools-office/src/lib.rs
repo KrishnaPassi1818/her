@@ -125,8 +125,8 @@ impl Tool for DocxReadTool {
         Box::pin(async move {
             let args: DocxArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp =
-                SafePath::parse(&args.path).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let sp = SafePath::parse_in_root(self.root.root_path(), &args.path)
+                .map_err(|e| ToolError::Validation(e.to_string()))?;
             let full = self.root.root_path().join(sp.as_path());
             let bytes = std::fs::read(&full).map_err(|e| ToolError::Execution(e.to_string()))?;
             let text = read_docx_text(&bytes)?;

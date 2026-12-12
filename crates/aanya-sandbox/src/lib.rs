@@ -49,6 +49,26 @@ impl SandboxMode {
 pub struct SafePath(PathBuf);
 
 impl SafePath {
+    pub fn parse_in_root(root: &Path, raw: &str) -> Result<Self, SandboxError> {
+        if raw.is_empty() {
+            return Err(SandboxError::UnsafePath(raw.to_owned()));
+        }
+        let p = Path::new(raw);
+        if p.is_absolute() {
+            let canon_root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+            let rel = p
+                .strip_prefix(root)
+                .or_else(|_| p.strip_prefix(&canon_root))
+                .map_err(|_| SandboxError::UnsafePath(raw.to_owned()))?;
+            if rel.as_os_str().is_empty() {
+                return Self::parse(".");
+            }
+            let rel_str = rel.to_string_lossy();
+            return Self::parse(&rel_str);
+        }
+        Self::parse(raw)
+    }
+
     pub fn parse(raw: &str) -> Result<Self, SandboxError> {
         if raw.is_empty() {
             return Err(SandboxError::UnsafePath(raw.to_owned()));
@@ -134,6 +154,11 @@ impl WorkspaceRoot {
 
     pub fn remove_file(&self, path: &SafePath) -> Result<(), SandboxError> {
         self.dir.remove_file(path.as_path())?;
+        Ok(())
+    }
+
+    pub fn create_dir_all(&self, path: &SafePath) -> Result<(), SandboxError> {
+        self.dir.create_dir_all(path.as_path())?;
         Ok(())
     }
 }
@@ -686,5 +711,34 @@ mod tests {
             let alive = std::path::PathBuf::from(format!("/proc/{pid}")).exists();
             assert!(!alive, "orphaned child pid {pid} survived cancellation");
         }
+    }
+
+    #[test]
+    fn safe_path_parse_in_root_allows_workspace_abs_and_blocks_escapes() {
+        let Ok(tmp) = tempfile::tempdir() else {
+            return;
+        };
+        let inside = tmp.path().join("docs/alpha.txt");
+        assert_eq!(
+            SafePath::parse_in_root(tmp.path(), &inside.to_string_lossy())
+                .ok()
+                .map(|s| s.as_path().to_path_buf()),
+            Some(PathBuf::from("docs/alpha.txt"))
+        );
+        assert_eq!(
+            SafePath::parse_in_root(tmp.path(), &tmp.path().to_string_lossy())
+                .ok()
+                .map(|s| s.as_path().to_path_buf()),
+            Some(PathBuf::from("."))
+        );
+        let traversal = format!("{}/../etc/passwd", tmp.path().display());
+        assert!(matches!(
+            SafePath::parse_in_root(tmp.path(), &traversal),
+            Err(SandboxError::UnsafePath(_))
+        ));
+        assert!(matches!(
+            SafePath::parse_in_root(tmp.path(), "/etc/passwd"),
+            Err(SandboxError::UnsafePath(_))
+        ));
     }
 }

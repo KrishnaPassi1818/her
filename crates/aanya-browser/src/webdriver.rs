@@ -567,7 +567,8 @@ impl BrowserSessionManager {
     }
 
     pub async fn screenshot(&self, rel_path: &str) -> Result<String, String> {
-        let sp = SafePath::parse(rel_path).map_err(|e| format!("invalid screenshot path: {e}"))?;
+        let sp = SafePath::parse_in_root(self.workspace.root_path(), rel_path)
+            .map_err(|e| format!("invalid screenshot path: {e}"))?;
         let driver = self.require_driver()?;
         let bytes = driver
             .screenshot_as_png()
@@ -588,7 +589,8 @@ impl BrowserSessionManager {
         if !is_allowed_navigation_url(url) {
             return Err(format!("Refused non-HTTP download URL '{url}'"));
         }
-        let sp = SafePath::parse(dest_rel).map_err(|e| format!("invalid download path: {e}"))?;
+        let sp = SafePath::parse_in_root(self.workspace.root_path(), dest_rel)
+            .map_err(|e| format!("invalid download path: {e}"))?;
         if is_blocked_download_extension(sp.as_path()) {
             return Err(format!(
                 "Blocked executable or high-risk file download extension for '{dest_rel}'"

@@ -276,6 +276,9 @@ impl AgentLoop {
 
         let _ = sm.transition(AgentState::Thinking);
 
+        let mut retried_parse = false;
+        let mut nudged_empty = false;
+
         for step in 0..self.cfg.max_steps {
             if cancel.is_cancelled() {
                 let _ = sm.transition(AgentState::Failed);
@@ -315,14 +318,44 @@ impl AgentLoop {
                 tools,
                 num_ctx: Some(self.cfg.max_ctx),
                 temperature: Some(profile.temperature),
+                think: if self.cfg.model.to_lowercase().contains("qwen") {
+                    Some(false)
+                } else {
+                    None
+                },
                 ..Default::default()
             };
 
             let (full_text, tool_calls, turn_tokens) =
-                Self::collect_stream_response(self.provider.as_ref(), req, tx, &cancel).await?;
+                match Self::collect_stream_response(self.provider.as_ref(), req, tx, &cancel).await
+                {
+                    Ok(v) => v,
+                    Err(e)
+                        if !retried_parse
+                            && (e.user_message.contains("XML")
+                                || e.user_message.contains("json")
+                                || e.user_message.contains("parse")) =>
+                    {
+                        retried_parse = true;
+                        history.push(Message::User {
+                            content: "Your previous response had a malformed tool-call syntax. Retry using valid function tool call arguments or reply in plain text.".to_owned(),
+                            parts: None,
+                        });
+                        continue;
+                    }
+                    Err(e) => return Err(e),
+                };
             total_tokens += turn_tokens;
 
             if tool_calls.is_empty() {
+                if full_text.trim().is_empty() && step > 0 && !nudged_empty {
+                    nudged_empty = true;
+                    history.push(Message::User {
+                        content: "Provide a concise final plain-text summary of your verified results, filenames, exit codes, and answers.".to_owned(),
+                        parts: None,
+                    });
+                    continue;
+                }
                 history.push(Message::Assistant {
                     content: full_text.clone(),
                     tool_calls: None,
@@ -567,6 +600,7 @@ fn active_tool_aliases_for_query(query: &str) -> (Vec<&'static str>, usize) {
         "fs_read_file",
         "fs_write_file",
         "fs_edit_file",
+        "fs_create_directory",
         "fs_list_dir",
         "fs_glob",
         "fs_move_file",
@@ -824,7 +858,7 @@ async fn run_session_actor(
             content: text,
             parts: None,
         });
-        let sys_prompt = agent.cfg.system_prompt.clone().unwrap_or_else(|| {
+        let mut sys_prompt = agent.cfg.system_prompt.clone().unwrap_or_else(|| {
             let profile = if agent.cfg.model.to_lowercase().contains("qwen") {
                 Some(include_str!("../../../prompts/profiles/qwen35.md"))
             } else {
@@ -836,6 +870,13 @@ async fn run_session_actor(
                 profile,
             )
         });
+        if let Some(ws) = &agent.cfg.workspace_root {
+            let note = format!(
+                "\n\n## Active Workspace\nWorkspace root (working directory): {}\nPass workspace-relative paths (e.g. 'README.md', 'src/lib.rs') or exact paths inside the workspace to file tools. Shell commands run directly inside the workspace root; do NOT prepend 'cd <workspace> &&'. Always prefer specialized file/search/browser/email tools before shell commands, and invoke ONLY tools defined in your tool schema.",
+                ws.display()
+            );
+            sys_prompt.push_str(&note);
+        }
         if let Err(err) = agent
             .run_turn_with_approvals(
                 &mut history,

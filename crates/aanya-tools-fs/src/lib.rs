@@ -10,8 +10,8 @@ use ignore::WalkBuilder;
 use serde::Deserialize;
 use std::sync::{Arc, Mutex};
 
-fn parse_confined_path(raw: &str) -> Result<SafePath, ToolError> {
-    SafePath::parse(raw).map_err(|e| {
+fn parse_confined_path(root: &WorkspaceRoot, raw: &str) -> Result<SafePath, ToolError> {
+    SafePath::parse_in_root(root.root_path(), raw).map_err(|e| {
         if raw.trim().is_empty() {
             ToolError::Validation(e.to_string())
         } else {
@@ -122,7 +122,7 @@ impl Tool for ReadFileTool {
         Box::pin(async move {
             let args: ReadArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp = parse_confined_path(&args.path)?;
+            let sp = parse_confined_path(&self.root, &args.path)?;
             let text = self.root.read_to_string(&sp).map_err(map_sandbox_error)?;
             let lines: Vec<&str> = text.lines().collect();
             let total = lines.len();
@@ -188,7 +188,7 @@ impl Tool for WriteFileTool {
         Box::pin(async move {
             let args: WriteArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp = parse_confined_path(&args.path)?;
+            let sp = parse_confined_path(&self.root, &args.path)?;
             self.root
                 .write(&sp, args.content.as_bytes())
                 .map_err(map_sandbox_error)?;
@@ -249,7 +249,7 @@ impl Tool for EditFileTool {
         Box::pin(async move {
             let args: EditArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp = parse_confined_path(&args.path)?;
+            let sp = parse_confined_path(&self.root, &args.path)?;
             let content = self.root.read_to_string(&sp).map_err(map_sandbox_error)?;
 
             let count = content.matches(&args.old_text).count();
@@ -368,10 +368,15 @@ impl Tool for GlobTool {
         Box::pin(async move {
             let args: GlobArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let glob = Glob::new(&args.pattern)
+            let root = self.root.root_path();
+            let root_prefix = format!("{}/", root.display());
+            let clean_pattern = args
+                .pattern
+                .strip_prefix(&root_prefix)
+                .unwrap_or(&args.pattern);
+            let glob = Glob::new(clean_pattern)
                 .map_err(|e| ToolError::Validation(e.to_string()))?
                 .compile_matcher();
-            let root = self.root.root_path();
             let mut hits = Vec::new();
             for entry in WalkBuilder::new(root).build().flatten() {
                 if entry.file_type().is_some_and(|ft| ft.is_file())
@@ -441,7 +446,7 @@ impl Tool for ListDirTool {
         Box::pin(async move {
             let args: ListDirArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp = parse_confined_path(&args.path)?;
+            let sp = parse_confined_path(&self.root, &args.path)?;
             let entries = self.root.list_dir(&sp).map_err(map_sandbox_error)?;
             let lines: Vec<String> = entries
                 .into_iter()
@@ -506,7 +511,7 @@ impl Tool for FileInfoTool {
         Box::pin(async move {
             let args: FileInfoArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp = parse_confined_path(&args.path)?;
+            let sp = parse_confined_path(&self.root, &args.path)?;
             let (is_dir, is_file, size) = self.root.metadata(&sp).map_err(map_sandbox_error)?;
             let kind = if is_dir {
                 "directory"
@@ -546,14 +551,14 @@ impl MoveFileTool {
             spec: make_spec(
                 "fs.move_file",
                 "fs_move_file",
-                "Move or rename a file within the workspace",
+                "Move or rename an existing file within the workspace (preserves exact contents, removes source, creates destination parent directories automatically)",
                 Tier::WorkspaceWrite,
                 false,
                 serde_json::json!({
                     "type": "object",
                     "properties": {
-                        "from": { "type": "string" },
-                        "to": { "type": "string" }
+                        "from": { "type": "string", "description": "Existing source file path to move or rename" },
+                        "to": { "type": "string", "description": "Destination file path" }
                     },
                     "required": ["from", "to"]
                 }),
@@ -575,8 +580,8 @@ impl Tool for MoveFileTool {
         Box::pin(async move {
             let args: MoveArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let from_sp = parse_confined_path(&args.from)?;
-            let to_sp = parse_confined_path(&args.to)?;
+            let from_sp = parse_confined_path(&self.root, &args.from)?;
+            let to_sp = parse_confined_path(&self.root, &args.to)?;
             self.root
                 .rename(&from_sp, &to_sp)
                 .map_err(map_sandbox_error)?;
@@ -632,7 +637,7 @@ impl Tool for DeleteFileTool {
         Box::pin(async move {
             let args: DeleteArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp = parse_confined_path(&args.path)?;
+            let sp = parse_confined_path(&self.root, &args.path)?;
             self.root.remove_file(&sp).map_err(map_sandbox_error)?;
             Ok(ToolOutput {
                 content: format!("deleted {}", args.path),
@@ -690,6 +695,61 @@ impl Tool for FsUndoTool {
                 .collect();
             Ok(ToolOutput {
                 content: format!("Rewound: {}", paths.join(", ")),
+                ..Default::default()
+            })
+        })
+    }
+}
+
+pub struct CreateDirTool {
+    root: Arc<WorkspaceRoot>,
+    spec: ToolSpec,
+}
+
+#[derive(Deserialize)]
+struct CreateDirArgs {
+    path: String,
+}
+
+impl CreateDirTool {
+    pub fn new(root: Arc<WorkspaceRoot>) -> Self {
+        Self {
+            root,
+            spec: make_spec(
+                "fs.create_directory",
+                "fs_create_directory",
+                "Create a directory (including parent directories) inside the workspace",
+                Tier::WorkspaceWrite,
+                false,
+                serde_json::json!({
+                    "type": "object",
+                    "properties": {
+                        "path": { "type": "string" }
+                    },
+                    "required": ["path"]
+                }),
+            ),
+        }
+    }
+}
+
+impl Tool for CreateDirTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+
+    fn call(
+        &self,
+        _ctx: ToolCtx,
+        input: serde_json::Value,
+    ) -> BoxFuture<'_, Result<ToolOutput, ToolError>> {
+        Box::pin(async move {
+            let args: CreateDirArgs =
+                serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let sp = parse_confined_path(&self.root, &args.path)?;
+            self.root.create_dir_all(&sp).map_err(map_sandbox_error)?;
+            Ok(ToolOutput {
+                content: format!("created directory {}", args.path),
                 ..Default::default()
             })
         })
