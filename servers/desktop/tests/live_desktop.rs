@@ -1,6 +1,6 @@
-use fam_desktop::tools::dispatch_tool_call_with_state;
-use fam_platform::safety::DesktopSafetyState;
-use fam_platform::{default_backend, PlatformBackend};
+use aanya_desktop::tools::dispatch_tool_call_with_state;
+use aanya_platform::safety::DesktopSafetyState;
+use aanya_platform::{default_backend, PlatformBackend};
 use serde_json::json;
 use std::path::Path;
 use std::thread;

@@ -62,36 +62,36 @@ if should_run "L1"; then
 fi
 
 if should_run "L2"; then
-  run_step "L2-contract" cargo test -p fam-cli --test policy_coverage
-  run_step "L2-mcp" cargo test -p fam-mcp
+  run_step "L2-contract" cargo test -p aanya-cli --test policy_coverage
+  run_step "L2-mcp" cargo test -p aanya-mcp
 fi
 
 if should_run "L3"; then
-  run_step "L3-policy" cargo test -p fam-policy --test policy_matrix
+  run_step "L3-policy" cargo test -p aanya-policy --test policy_matrix
 fi
 
 if should_run "L4"; then
-  run_step "L4-desktop" cargo test -p fam-cli --test desktop_e2e
-  run_step "L4-fs" cargo test -p fam-cli --test fs_e2e
-  run_step "L4-browser" cargo test -p fam-cli --test browser_resilience --test browser_live_anarc
-  run_step "L4-cross" cargo test -p fam-cli --test cross_e2e
-  run_step "L4-sandbox" cargo test -p fam-sandbox --test sandbox_hardening
+  run_step "L4-desktop" cargo test -p aanya-cli --test desktop_e2e
+  run_step "L4-fs" cargo test -p aanya-cli --test fs_e2e
+  run_step "L4-browser" cargo test -p aanya-cli --test browser_resilience --test browser_live_anarc
+  run_step "L4-cross" cargo test -p aanya-cli --test cross_e2e
+  run_step "L4-sandbox" cargo test -p aanya-sandbox --test sandbox_hardening
 fi
 
 if should_run "L6"; then
-  run_step "L6-inject" cargo test -p fam-cli --test browser_resilience l6_prompt_injection
+  run_step "L6-inject" cargo test -p aanya-cli --test browser_resilience l6_prompt_injection
 fi
 
 if [[ "$LIVE_DESKTOP" == "1" ]]; then
-  run_step "LIVE-desktop" env FAM_LIVE_DESKTOP=1 cargo test -p fam-desktop -- --ignored
+  run_step "LIVE-desktop" env FAM_LIVE_DESKTOP=1 cargo test -p aanya-desktop -- --ignored
 fi
 
 if [[ "$LIVE_ANARC" == "1" ]]; then
-  run_step "LIVE-anarc" env FAM_LIVE_ANARC=1 cargo test -p fam-cli --test browser_live_anarc anarc_live_fixture_suite
+  run_step "LIVE-anarc" env FAM_LIVE_ANARC=1 cargo test -p aanya-cli --test browser_live_anarc anarc_live_fixture_suite
 fi
 
 if [[ "$LAYER" == "L5" ]]; then
-  run_step "L5-dev-k1" cargo run -q -p fam-cli --bin fam -- bench-ax --split dev --k 1
+  run_step "L5-dev-k1" cargo run -q -p aanya-cli --bin aanya -- bench-ax --split dev --k 1
 fi
 
 echo ""

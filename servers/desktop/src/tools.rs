@@ -3,10 +3,10 @@ use std::path::{Component, Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use fam_platform::safety::{
+use aanya_platform::safety::{
     validate_key_chord, validate_text_cap, DesktopSafetyState, MAX_SCREENSHOT_PIXELS,
 };
-use fam_platform::{
+use aanya_platform::{
     AppId, InputEvent, Pid, PlatformBackend, PlatformError, Target, Window, WindowId,
 };
 use serde_json::{json, Value};
@@ -342,7 +342,7 @@ fn safe_screenshot_output_path(requested: Option<&str>) -> Result<PathBuf, Strin
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     Ok(canon_cwd
-        .join(".fam/tmp")
+        .join(".aanya/tmp")
         .join(format!("shot-{}-{nanos}.png", std::process::id())))
 }
 

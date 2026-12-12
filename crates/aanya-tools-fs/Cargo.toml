@@ -1,0 +1,26 @@
+[package]
+name = "aanya-tools-fs"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+aanya-sandbox-core.workspace = true
+aanya-session.workspace = true
+aanya-tools.workspace = true
+aanya-types.workspace = true
+futures.workspace = true
+globset.workspace = true
+ignore.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+aanya-policy.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[lints]
+workspace = true

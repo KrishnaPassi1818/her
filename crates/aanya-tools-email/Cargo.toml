@@ -1,0 +1,29 @@
+[package]
+name = "aanya-tools-email"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Email workflow tools (list, get, summarize, create_draft, send) with fixture and IMAP/SMTP backends"
+
+[dependencies]
+base64 = "0.22"
+aanya-tools.workspace = true
+aanya-types.workspace = true
+futures.workspace = true
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio-util.workspace = true
+webpki-roots = "1.0"
+
+[dev-dependencies]
+aanya-policy.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

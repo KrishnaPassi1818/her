@@ -1,5 +1,5 @@
 use crate::protocol::{ToolAnnotation, ToolCallResult, ToolDefinition};
-use fam_sandbox_core::{
+use aanya_sandbox_core::{
     run_sandboxed, validate_cwd, SandboxError, SandboxProfile, DEFAULT_MAX_OUTPUT_BYTES,
 };
 use serde_json::{json, Value};
@@ -217,7 +217,9 @@ fn authorized_sandbox_roots() -> Vec<PathBuf> {
     if let Ok(cwd) = std::env::current_dir() {
         roots.push(std::fs::canonicalize(&cwd).unwrap_or(cwd));
     }
-    if let Ok(raw) = std::env::var("FAM_WRITE_ROOTS") {
+    if let Ok(raw) =
+        std::env::var("AANYA_WRITE_ROOTS").or_else(|_| std::env::var("FAM_WRITE_ROOTS"))
+    {
         for part in std::env::split_paths(&raw) {
             if !part.as_os_str().is_empty() {
                 let c = std::fs::canonicalize(&part).unwrap_or(part);
@@ -572,7 +574,7 @@ pub async fn execute_get_environment() -> ToolCallResult {
         "arch": arch,
         "current_directory": cur_dir,
         "home": home,
-        "bwrap_usable": fam_sandbox_core::bwrap_usable(),
+        "bwrap_usable": aanya_sandbox_core::bwrap_usable(),
         "toolchains": {
             "python": python_ver,
             "node": node_ver,
@@ -640,7 +642,12 @@ pub async fn execute_get_process_status(args: Value) -> ToolCallResult {
 
     #[cfg(unix)]
     {
-        let is_running = unsafe { libc::kill(pid as libc::pid_t, 0) == 0 };
+        let is_running = std::process::Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
         let res_json = json!({
             "pid": pid,
             "running": is_running,
@@ -691,24 +698,31 @@ pub async fn execute_terminate_process(args: Value) -> ToolCallResult {
     #[cfg(unix)]
     {
         let sig = match sig_name {
-            "SIGKILL" => libc::SIGKILL,
-            "SIGINT" => libc::SIGINT,
-            _ => libc::SIGTERM,
+            "SIGKILL" => "-KILL",
+            "SIGINT" => "-INT",
+            _ => "-TERM",
         };
 
-        let ret = unsafe { libc::kill(pid_u32 as libc::pid_t, sig) };
-        if ret == 0 {
-            ToolCallResult::success(
+        let status = std::process::Command::new("kill")
+            .args([sig, &pid_u32.to_string()])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+        match status {
+            Ok(s) if s.success() => ToolCallResult::success(
                 json!({
                     "pid": pid_u32,
                     "signal": sig_name,
                     "status": "terminated"
                 })
                 .to_string(),
-            )
-        } else {
-            let err = std::io::Error::last_os_error();
-            ToolCallResult::error(format!("Failed to send {sig_name} to PID {pid_u32}: {err}"))
+            ),
+            Ok(s) => ToolCallResult::error(format!(
+                "Failed to send {sig_name} to PID {pid_u32}: exit {s}"
+            )),
+            Err(err) => {
+                ToolCallResult::error(format!("Failed to send {sig_name} to PID {pid_u32}: {err}"))
+            }
         }
     }
 
@@ -754,7 +768,7 @@ pub async fn execute_run_code(args: Value) -> ToolCallResult {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let tmp_file = cwd.join(format!(
-        ".fam_code_{}_{}.{}",
+        ".aanya_code_{}_{}.{}",
         std::process::id(),
         now_nanos,
         extension

@@ -32,7 +32,7 @@ jobs:
       - run: cargo audit
       - run: cargo machete
       - run: cargo llvm-cov --workspace --summary-only
-      - run: cargo geiger -p fam-types -p fam-config -p fam-trace -p fam-testkit -p fam-sys || true
+      - run: cargo geiger -p aanya-types -p aanya-config -p aanya-trace -p aanya-testkit -p aanya-sys || true
 
   miri:
     runs-on: ubuntu-latest
@@ -41,7 +41,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@nightly
         with:
           components: miri
-      - run: cargo +nightly miri test -p fam-sys
+      - run: cargo +nightly miri test -p aanya-sys
 
   cross-platform-build-unit:
     strategy:
@@ -52,4 +52,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p fam-types -p fam-config -p fam-trace -p fam-testkit -p fam-sys
+      - run: cargo test -p aanya-types -p aanya-config -p aanya-trace -p aanya-testkit -p aanya-sys

@@ -1,4 +1,4 @@
-use fam_sandbox::tools::{execute_run_command, execute_terminate_process, register_tracked_pid};
+use aanya_sandbox::tools::{execute_run_command, execute_terminate_process, register_tracked_pid};
 use serde_json::json;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -19,7 +19,7 @@ impl Drop for CwdGuard {
 async fn mcp_server_env_scrub_hides_api_keys_and_tokens() -> Result<(), Box<dyn std::error::Error>>
 {
     let ws = tempfile::tempdir()?;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_fam-sandbox"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_aanya-sandbox"))
         .current_dir(ws.path())
         .env("FAKE_API_KEY", "x_secret_key")
         .env("GEMINI_API_KEY", "AIzaFakeKey")

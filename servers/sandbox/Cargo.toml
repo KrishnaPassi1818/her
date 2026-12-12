@@ -1,17 +1,19 @@
 [package]
-name = "fam-sandbox"
+name = "aanya-sandbox"
 version.workspace = true
 edition = "2021"
 authors.workspace = true
 
 [dependencies]
-fam-sandbox-core = { path = "../../crates/fam-sandbox" }
+aanya-sandbox-core = { path = "../../crates/aanya-sandbox" }
 tokio = { version = "1.40", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
 anyhow = "1.0"
-libc = "0.2"
 
 [dev-dependencies]
 tempfile = "3.10"
+
+[lints.rust]
+unsafe_code = "forbid"

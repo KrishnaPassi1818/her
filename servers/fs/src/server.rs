@@ -86,7 +86,7 @@ impl FsServer {
                         }
                     },
                     "serverInfo": {
-                        "name": "fam-fs",
+                        "name": "aanya-fs",
                         "version": "0.1.0"
                     }
                 })),

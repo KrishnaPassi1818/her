@@ -41,8 +41,10 @@ impl Confinement {
             }
         }
 
-        // Also check explicit FAM_AUTHORIZED_ROOTS environment variable
-        if let Ok(env_roots) = std::env::var("FAM_AUTHORIZED_ROOTS") {
+        // Also check explicit AANYA_AUTHORIZED_ROOTS / FAM_AUTHORIZED_ROOTS environment variable
+        if let Ok(env_roots) = std::env::var("AANYA_AUTHORIZED_ROOTS")
+            .or_else(|_| std::env::var("FAM_AUTHORIZED_ROOTS"))
+        {
             for part in env_roots.split(':') {
                 let trimmed = part.trim();
                 if !trimmed.is_empty() {
@@ -57,7 +59,9 @@ impl Confinement {
         }
 
         let mut write_roots = vec![canonical_workspace.clone()];
-        if let Ok(env_write_roots) = std::env::var("FAM_WRITE_ROOTS") {
+        if let Ok(env_write_roots) =
+            std::env::var("AANYA_WRITE_ROOTS").or_else(|_| std::env::var("FAM_WRITE_ROOTS"))
+        {
             for part in std::env::split_paths(&env_write_roots) {
                 if !part.as_os_str().is_empty() {
                     if let Ok(c) = std::fs::canonicalize(&part) {
@@ -176,7 +180,7 @@ impl Confinement {
         if let Some(stripped) = p_str.strip_prefix("workspace/") {
             return self.resolve(stripped);
         }
-        if let Some(stripped) = p_str.strip_prefix("fam-evaluation/workspace/") {
+        if let Some(stripped) = p_str.strip_prefix("aanya-evaluation/workspace/") {
             return self.resolve(stripped);
         }
         if let Some(stripped) = p_str.strip_prefix("/home/user/workspace/") {

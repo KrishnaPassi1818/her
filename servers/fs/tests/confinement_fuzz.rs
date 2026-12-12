@@ -1,4 +1,4 @@
-use fam_fs::confinement::Confinement;
+use aanya_fs::confinement::Confinement;
 use std::fs;
 use std::path::PathBuf;
 

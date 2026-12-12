@@ -1,7 +1,7 @@
 # MCP servers configuration
 #
 # Core tools (fs, search, shell, git, code, web, db, office, desktop) are
-# compiled natively into `fam` via `fam-tools-*` and `fam-desktop-core`.
+# compiled natively into `fam` via `aanya-tools-*` and `aanya-desktop-core`.
 # External MCP servers (such as ANARC browser control) are configured below.
 
 [servers.browser]

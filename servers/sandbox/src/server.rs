@@ -89,7 +89,7 @@ impl SandboxServer {
                         }
                     },
                     "serverInfo": {
-                        "name": "fam-sandbox",
+                        "name": "aanya-sandbox",
                         "version": "0.1.0"
                     }
                 })),

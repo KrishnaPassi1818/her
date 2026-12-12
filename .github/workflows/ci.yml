@@ -53,5 +53,5 @@ jobs:
           if [ -x scripts/ci-desktop.sh ]; then
             ./scripts/ci-desktop.sh
           else
-            xvfb-run -a cargo test -p fam-agent -p fam-cli --no-fail-fast
+            xvfb-run -a cargo test -p aanya-agent -p aanya-cli --no-fail-fast
           fi

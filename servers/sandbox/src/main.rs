@@ -1,5 +1,5 @@
+use aanya_sandbox::SandboxServer;
 use anyhow::Result;
-use fam_sandbox::SandboxServer;
 
 #[tokio::main]
 async fn main() -> Result<()> {

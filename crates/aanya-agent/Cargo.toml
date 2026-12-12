@@ -1,0 +1,31 @@
+[package]
+name = "aanya-agent"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Agent loop state machine, Session API, handoff, subagents, hooks, skills, and fix-loop"
+
+[dependencies]
+aanya-context.workspace = true
+aanya-policy.workspace = true
+aanya-provider.workspace = true
+aanya-session.workspace = true
+aanya-tools.workspace = true
+aanya-types.workspace = true
+futures.workspace = true
+globset.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+aanya-config.workspace = true
+aanya-sandbox-core.workspace = true
+aanya-testkit.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

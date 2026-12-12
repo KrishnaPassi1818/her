@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
+use aanya_platform::safety::DesktopSafetyState;
+use aanya_platform::PlatformBackend;
 use anyhow::Result;
-use fam_platform::safety::DesktopSafetyState;
-use fam_platform::PlatformBackend;
 use serde_json::json;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
@@ -94,7 +94,7 @@ impl DesktopServer {
                         }
                     },
                     "serverInfo": {
-                        "name": "fam-desktop",
+                        "name": "aanya-desktop",
                         "version": env!("CARGO_PKG_VERSION")
                     }
                 })),

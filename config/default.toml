@@ -5,6 +5,6 @@ defaultModel = "ollama:qwen3.5:4b"
 defaultRole = "assistant"
 fallbackModel = "gemini:gemini-2.5-flash"
 logLevel = "info"
-dataDir = "~/.fam"
+dataDir = "~/.aanya"
 maxSteps = 30
 maxWallTimeMs = 300000

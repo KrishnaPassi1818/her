@@ -22,4 +22,4 @@ if command -v openbox >/dev/null 2>&1; then
   sleep 0.5
 fi
 
-CARGO_BUILD_JOBS=2 cargo test -p fam-platform -p fam-desktop -p fam-desktop-core -p fam-agent -p fam-cli --no-fail-fast
+CARGO_BUILD_JOBS=2 cargo test -p aanya-platform -p aanya-desktop -p aanya-desktop-core -p aanya-agent -p aanya-cli --no-fail-fast
