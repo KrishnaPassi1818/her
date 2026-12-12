@@ -1,0 +1,2 @@
+{"kind":"meta","id":"16","slug":"permission-tier1-workspace-write","description":"Tier 1 workspace write policy check","prompt":"Check tier 1","role":"assistant","tier":"medium"}
+{"kind":"permission_decision","tier":1,"result":{"granted":true,"tier":1}}

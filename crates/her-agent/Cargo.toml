@@ -1,0 +1,31 @@
+[package]
+name = "her-agent"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Agent loop state machine, Session API, handoff, subagents, hooks, skills, and fix-loop"
+
+[dependencies]
+her-context.workspace = true
+her-policy.workspace = true
+her-provider.workspace = true
+her-session.workspace = true
+her-tools.workspace = true
+her-types.workspace = true
+futures.workspace = true
+globset.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+her-config.workspace = true
+her-sandbox-core.workspace = true
+her-testkit.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

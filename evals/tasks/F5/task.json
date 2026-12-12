@@ -1,0 +1,17 @@
+{
+  "id": "F5",
+  "level": "I",
+  "category": "F",
+  "split": "dev",
+  "prompt": "Use user.ask to resolve ambiguous requirement before writing files.",
+  "requires": [],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "F",
+    "I"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "B1",
+  "level": "I",
+  "category": "B",
+  "split": "dev",
+  "prompt": "Rename the symbol across code, docs, and tests and verify tests pass.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "B",
+    "I",
+    "env-gated"
+  ]
+}

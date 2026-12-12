@@ -1,0 +1,9 @@
+# Copy to ~/.her/servers.toml to override binary paths locally without modifying tracked config.
+# Alternatively, export HER_ANARC_CTL=/path/to/anarc-ctl.
+
+[servers.browser]
+transport = "stdio"
+command = "/path/to/anarc-ctl"
+args = ["mcp"]
+autoStart = true
+enabled = true

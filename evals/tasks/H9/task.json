@@ -1,0 +1,21 @@
+{
+  "id": "H9",
+  "level": "A",
+  "category": "H",
+  "split": "heldout",
+  "prompt": "Detect hang/crash in fx-crashy, recover, and finish document without data loss.",
+  "requires": [
+    "xvfb",
+    "atspi"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "H",
+    "A",
+    "env-gated"
+  ]
+}

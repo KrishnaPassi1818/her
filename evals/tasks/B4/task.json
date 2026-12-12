@@ -1,0 +1,17 @@
+{
+  "id": "B4",
+  "level": "I",
+  "category": "B",
+  "split": "dev",
+  "prompt": "Read the unfamiliar repo and write ARCHITECTURE.md describing modules, data flow, and entrypoints.",
+  "requires": [],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "B",
+    "I"
+  ]
+}

@@ -15,14 +15,61 @@ commandPrefixAllowlist = [
 ]
 
 [policy.toolTierOverrides]
+# Filesystem (native her-tools-fs & servers/fs)
 "fs.read_file" = 0
+"fs.read_file_range" = 0
 "fs.list_dir" = 0
-"fs.grep" = 0
+"fs.tree" = 0
+"fs.file_info" = 0
+"fs.get_file_metadata" = 0
+"fs.exists" = 0
+"fs.read_binary" = 0
+"fs.read_multiple" = 0
+"fs.compare_files" = 0
+"fs.file_hash" = 0
 "fs.glob" = 0
-"fs.apply_edit" = 1
+"fs.grep" = 0
+"fs.search_files" = 0
+"fs.repo_map" = 0
+"fs.find_symbol" = 0
+"fs.create_file" = 1
 "fs.write_file" = 1
+"fs.append_file" = 1
+"fs.edit_file" = 1
+"fs.apply_edit" = 1
+"fs.apply_patch" = 1
+"fs.replace_file" = 1
+"fs.create_directory" = 1
+"fs.write_binary" = 1
+"fs.copy" = 1
+"fs.move" = 1
+"fs.move_file" = 1
+"fs.rename" = 1
+"fs.undo" = 1
+"fs.batch_operations" = 1
 "fs.trash" = 2
+"fs.delete" = 4
+"fs.delete_file" = 4
+
+# Native Search, Git, Code, Web, DB, Shell
+"search.grep" = 0
+"web.http_request" = 0
+"db.sql_query" = 0
+"git.exec" = 1
+"code.test_run" = 1
+"shell.run_command" = 3
+
+# Sandbox (servers/sandbox)
+"sandbox.get_environment" = 0
+"sandbox.check_command" = 0
+"sandbox.get_process_status" = 0
 "sandbox.run_command" = 3
+"sandbox.run_script" = 3
+"sandbox.run_python" = 3
+"sandbox.run_node" = 3
+"sandbox.run_shell" = 3
+"sandbox.run_code" = 3
+"sandbox.terminate_process" = 3
 
 # Office Tools
 "office.docx_read" = 0
@@ -47,17 +94,7 @@ commandPrefixAllowlist = [
 "office.recalc" = 1
 "office.uno_script" = 3
 
-# Browser Tools (ANARC Native Primitives)
-"browser.see" = 0
-"browser.read" = 0
-"browser.find" = 0
-"browser.tabs" = 0
-"browser.doctor" = 0
-"browser.shot" = 0
-"browser.tab" = 1
-"browser.do" = 1
-"browser.upload" = 2
-
+# Canonical Browser Tools (ANARC MCP 9-tool surface, ADR-013)
 "browser_see" = 0
 "browser_read" = 0
 "browser_find" = 0
@@ -68,23 +105,70 @@ commandPrefixAllowlist = [
 "browser_do" = 1
 "browser_upload" = 2
 
-# Browser Semantic Tools
-"browser_get_dom" = 0
-"browser_get_page_text" = 0
-"browser_get_links" = 0
-"browser_screenshot" = 0
-"browser_health" = 0
-"browser_list_tabs" = 0
-"browser_navigate" = 1
-"browser_new_tab" = 1
-"browser_switch_tab" = 1
-"browser_close_tab" = 1
-"browser_click" = 1
-"browser_click_coordinates" = 1
-"browser_visual_click" = 1
-"browser_fill" = 1
-"browser_type" = 1
-"browser_scroll" = 1
-"browser_press_key" = 1
-"browser_execute_script" = 1
-"browser_upload_file" = 2
+# Native WebDriver Browser Tools (thirtyfour)
+"browser.detect" = 0
+"browser.tabs" = 0
+"browser.search" = 0
+"browser.extract" = 0
+"browser.launch" = 1
+"browser.navigate" = 1
+"browser.click" = 1
+"browser.type" = 1
+"browser.screenshot" = 1
+"browser.download" = 2
+
+# Email Workflow Tools
+"email.list" = 0
+"email.get" = 0
+"email.summarize" = 0
+"email.create_draft" = 1
+"email.send" = 3
+
+# Desktop Tools
+"desktop.apps_list" = 0
+"desktop.apps_search" = 0
+"desktop.windows_list" = 0
+"desktop.system_info" = 0
+"desktop.wait_for" = 0
+"desktop.clipboard_read" = 0
+"desktop.notify" = 0
+"desktop.list_processes" = 0
+"desktop.focus_window" = 1
+"desktop.screenshot" = 1
+"desktop.clipboard_write" = 1
+"desktop.open_url" = 2
+"desktop.open_path" = 2
+"desktop.app_open" = 2
+"desktop.close_window" = 2
+"desktop.type_text" = 3
+"desktop.press_keys" = 3
+"desktop.mouse_click" = 3
+"desktop.kill_process" = 3
+
+[system]
+denylistApps = [
+  "sudo",
+  "pkexec",
+  "doas",
+  "pacman",
+  "yay",
+  "paru",
+  "apt",
+  "apt-get",
+  "dnf",
+  "1password",
+  "bitwarden",
+  "keepassxc",
+  "keepass"
+]
+denylistWindowClasses = [
+  "1password",
+  "bitwarden",
+  "keepass",
+  "keepassxc",
+  "polkit",
+  "pinentry",
+  "hyprlock",
+  "swaylock",
+  "i3lock"
+]

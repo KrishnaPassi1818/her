@@ -1,0 +1,2 @@
+{"kind":"meta","id":"39","slug":"subagent-explore-readonly","description":"Subagent explore runs with read-only tools and capped summary","prompt":"Explore codebase","role":"assistant","tier":"medium"}
+{"kind":"subagent_result","result":{"type":"explore","summary":"Found packages/cli/src/bin/fam.ts.","steps":1,"totalTokens":13,"truncated":false}}

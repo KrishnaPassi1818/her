@@ -1,0 +1,2 @@
+{"kind":"meta","id":"11","slug":"tool-arg-repair-coercion","description":"ToolValidator repairs stringified numbers and double-encoded JSON","prompt":"Repair args","role":"assistant","tier":"medium"}
+{"kind":"repair_result","repaired":{"path":"a.ts","start":"10","opts":"{\"raw\":true}"},"valid":{"valid":true,"args":{"path":"a.ts","start":10,"opts":{"raw":true}}}}

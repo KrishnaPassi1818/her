@@ -12,6 +12,8 @@ In `fam`, **MCP is the non-negotiable architectural boundary**:
 
 ## 🏗 Architecture & Lifecycles
 
+> **Note (Rust Runtime)**: `fam` now hosts MCP servers via `crates/fam-mcp` (`McpHost`, stdio transport). Core servers include `fs` (`servers/fs`), `sandbox` (`servers/sandbox`), `desktop` (`servers/desktop`, see [docs/system-tools.md](system-tools.md)), and `browser` (`anarc-ctl` resolved via `FAM_ANARC_CTL -> config/servers.toml -> PATH`, canonical 9-tool surface per ADR-014 with `12_000`-char bounding and `<untrusted_web_content>` shielding).
+
 ```
 ┌────────────────────────────────────────────────────────────┐
 │                    fam Core (TypeScript)                    │

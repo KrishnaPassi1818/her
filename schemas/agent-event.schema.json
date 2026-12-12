@@ -1,0 +1,344 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "Tier": {
+      "description": "Permission tier (0 = read-only .. 4 = destructive/admin).",
+      "enum": [
+        "ReadOnly",
+        "WorkspaceWrite",
+        "PromptWrite",
+        "ShellControl",
+        "DestructiveAdmin"
+      ],
+      "type": "string"
+    }
+  },
+  "description": "Events emitted from `her-agent` / `Session` to frontends (and `--output-format stream-json`).",
+  "oneOf": [
+    {
+      "properties": {
+        "cwd": {
+          "type": "string"
+        },
+        "is_local": {
+          "type": "boolean"
+        },
+        "max_ctx": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "tier": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "init"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "cwd",
+        "is_local",
+        "max_ctx",
+        "model",
+        "role",
+        "tier",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "message"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "content",
+        "id",
+        "role",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "delta": {
+          "type": "string"
+        },
+        "tokens_per_sec": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "type": {
+          "enum": [
+            "chunk"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "delta",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "args": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "tool_call"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "args",
+        "id",
+        "name",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "call_id": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "duration_ms": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "is_error": {
+          "type": "boolean"
+        },
+        "type": {
+          "enum": [
+            "tool_result"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "call_id",
+        "content",
+        "is_error",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "max_ctx": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokens_per_sec": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "type": {
+          "enum": [
+            "status"
+          ],
+          "type": "string"
+        },
+        "used_tokens": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "used_tokens"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "warning"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "args": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tier": {
+          "$ref": "#/definitions/Tier"
+        },
+        "tool_name": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "approval_request"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "args",
+        "id",
+        "tier",
+        "tool_name",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "response": {
+          "type": "string"
+        },
+        "total_tokens": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "type": {
+          "enum": [
+            "finish"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "response",
+        "total_tokens",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "error"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "clear"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "exit"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "AgentEvent"
+}

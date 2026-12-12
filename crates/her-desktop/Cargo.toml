@@ -1,0 +1,19 @@
+[package]
+name = "her-desktop-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+her-desktop = { path = "../../servers/desktop" }
+her-platform = { path = "../her-platform" }
+her-tools.workspace = true
+her-types.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

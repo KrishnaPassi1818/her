@@ -1,4 +1,6 @@
-# 📚 fam Documentation Hub
+> **Note:** Pre-migration Node/`fam` docs in this folder are archived history. For the active Rust **HER (`her`)** documentation index, see [README.md](../README.md) and the subdirectories [architecture/](architecture/), [security/](security/), [user-guide/](user-guide/), [development/](development/), and [benchmarks/](benchmarks/).
+
+# 📚 fam Documentation Hub (Pre-Migration Index)
 
 Welcome to the comprehensive documentation repository for **`fam`**, the local-first CLI AI agent harness. This hub indexes all specifications, architectural blueprints, user manuals, and technical references.
 

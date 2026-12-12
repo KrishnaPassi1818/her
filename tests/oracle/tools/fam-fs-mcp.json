@@ -1,0 +1,48 @@
+{
+  "tool": "fam-fs",
+  "cases": [
+    {
+      "name": "unicode_read_file",
+      "input": {
+        "path": "tests/oracle/fixtures/unicode.txt",
+        "start": 1,
+        "end": 10
+      },
+      "output": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "text": "{\"content\":\"   1 | Hello 世界 🚀 café naïve résumé — line 1\\n   2 | Line 2: αβγδ\\n\",\"end_line\":2,\"lines_returned\":2,\"path\":\"tests/oracle/fixtures/unicode.txt\",\"start_line\":1,\"total_lines\":2,\"truncated\":false}",
+              "type": "text"
+            }
+          ],
+          "isError": false
+        }
+      }
+    },
+    {
+      "name": "path_traversal_rejected",
+      "input": {
+        "path": "../../etc/passwd",
+        "start": 1,
+        "end": 5
+      },
+      "output": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "text": "File '../../etc/passwd' does not exist",
+              "type": "text"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "isError": true
+    }
+  ]
+}

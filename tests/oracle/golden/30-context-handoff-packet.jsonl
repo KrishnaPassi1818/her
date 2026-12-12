@@ -1,0 +1,2 @@
+{"kind":"meta","id":"30","slug":"context-handoff-packet","description":"Deterministic HandoffPacket generation at 70% context","prompt":"Handoff test","role":"assistant","tier":"medium"}
+{"kind":"handoff","triggered":true,"packet":{"generation":1,"goal":"Fix auth.ts bug","facts":["Fix auth.ts bug"],"decisions":["Inspecting auth.ts"],"modifiedFiles":[],"openTodos":[],"failedApproaches":[],"needleFacts":[],"summary":"Handoff gen 1: goal=\"Fix auth.ts bug\". Preserved 0 needle fact(s) and 0 open todo(s).","createdAt":"2026-11-27T17:49:31.592Z"}}

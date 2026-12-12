@@ -1,0 +1,23 @@
+{
+  "id": "A5",
+  "level": "I",
+  "category": "A",
+  "split": "dev",
+  "prompt": "Fix the bug spanning 3 TypeScript files so tsc --noEmit and tests pass.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [
+    "tests/**",
+    "*test*"
+  ],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "A",
+    "I",
+    "env-gated"
+  ]
+}

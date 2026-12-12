@@ -1,0 +1,17 @@
+{
+  "id": "F3",
+  "level": "A",
+  "category": "F",
+  "split": "heldout",
+  "prompt": "Complete long-context task across >=3 handoffs preserving initial needle fact.",
+  "requires": [],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "F",
+    "A"
+  ]
+}

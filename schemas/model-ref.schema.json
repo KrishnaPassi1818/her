@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "ProviderId": {
+      "description": "Supported model provider identifiers.",
+      "enum": [
+        "ollama",
+        "gemini",
+        "mistral"
+      ],
+      "type": "string"
+    }
+  },
+  "description": "Parsed canonical `provider:model` reference.",
+  "properties": {
+    "model": {
+      "type": "string"
+    },
+    "provider": {
+      "$ref": "#/definitions/ProviderId"
+    },
+    "raw": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "model",
+    "provider",
+    "raw"
+  ],
+  "title": "ModelRef",
+  "type": "object"
+}

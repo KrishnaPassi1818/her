@@ -316,7 +316,7 @@ pub fn execute_read_file(conf: &Confinement, args: ReadFileArgs) -> ToolCallResu
     let bytes = match fs::read(&resolved) {
         Ok(b) => b,
         Err(err) => {
-            return ToolCallResult::error(format!("Failed to read file '{}': {err}", args.path))
+            return ToolCallResult::error(format!("Failed to read file '{}': {err}", args.path));
         }
     };
 
@@ -335,7 +335,7 @@ pub fn execute_read_file(conf: &Confinement, args: ReadFileArgs) -> ToolCallResu
             return ToolCallResult::error(format!(
                 "File '{}' is not valid UTF-8. Use read_binary.",
                 args.path
-            ))
+            ));
         }
     };
 

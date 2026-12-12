@@ -1,0 +1,23 @@
+{
+  "id": "A3",
+  "level": "I",
+  "category": "A",
+  "split": "dev",
+  "prompt": "Implement the missing function from its docstring and examples.",
+  "requires": [
+    "python3"
+  ],
+  "protectedGlobs": [
+    "tests/**",
+    "*test*"
+  ],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "A",
+    "I",
+    "env-gated"
+  ]
+}

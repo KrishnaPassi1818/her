@@ -1,0 +1,59 @@
+{
+  "tool": "tool_validator",
+  "cases": [
+    {
+      "name": "coerce_and_repair_valid",
+      "input": {
+        "path": "a.ts",
+        "start": "1",
+        "end": "20",
+        "options": "{\"encoding\":\"utf8\"}"
+      },
+      "output": {
+        "valid": true,
+        "args": {
+          "path": "a.ts",
+          "start": 1,
+          "end": 20,
+          "options": {
+            "encoding": "utf8"
+          }
+        }
+      }
+    },
+    {
+      "name": "missing_required_field",
+      "input": {},
+      "output": {
+        "valid": false,
+        "error": "Tool call rejected: fs.read_file\n- `path` is required\nValid example: {\"path\":\"src/main.ts\"}",
+        "errors": [
+          {
+            "instancePath": "",
+            "schemaPath": "#/required",
+            "keyword": "required",
+            "params": {
+              "missingProperty": "path"
+            },
+            "message": "must have required property 'path'"
+          }
+        ]
+      },
+      "isError": true
+    },
+    {
+      "name": "repair_name_dot",
+      "input": {
+        "name": "fs.read_file"
+      },
+      "output": "fs_read_file"
+    },
+    {
+      "name": "repair_name_typo",
+      "input": {
+        "name": "fs_read_fil"
+      },
+      "output": "fs_read_file"
+    }
+  ]
+}

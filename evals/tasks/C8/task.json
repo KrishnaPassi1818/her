@@ -1,0 +1,21 @@
+{
+  "id": "C8",
+  "level": "A",
+  "category": "C",
+  "split": "dev",
+  "prompt": "Open fx-edit on virtual display, type given text, and save to path.",
+  "requires": [
+    "xvfb",
+    "atspi"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "C",
+    "A",
+    "env-gated"
+  ]
+}

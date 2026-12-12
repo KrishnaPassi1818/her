@@ -1,0 +1,57 @@
+name: Automation CI (L0-L4)
+
+on:
+  push:
+    branches: ["main", "feat/**", "rust/**", "chore/**"]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_BUILD_JOBS: 2
+
+jobs:
+  l0-static:
+    name: L0 Static (fmt, clippy, xtask)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo xtask check-deps
+      - run: cargo xtask check-languages --strict
+      - run: cargo xtask gen-schemas --check
+
+  l1-l3-deterministic:
+    name: L1-L3 Unit, Contract & Policy Matrix
+    runs-on: ubuntu-latest
+    needs: [l0-static]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --no-fail-fast
+      - run: cargo test --workspace --doc
+
+  l4-e2e-xvfb:
+    name: L4 Scripted E2E (Xvfb)
+    runs-on: ubuntu-latest
+    needs: [l1-l3-deterministic]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install headless X11 fixture dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xdotool wmctrl xterm x11-utils openbox
+      - name: Run L4 scripted E2E under Xvfb
+        run: |
+          if [ -x scripts/ci-desktop.sh ]; then
+            ./scripts/ci-desktop.sh
+          else
+            xvfb-run -a cargo test -p her-agent -p her-cli --no-fail-fast
+          fi

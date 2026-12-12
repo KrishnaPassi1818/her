@@ -1,0 +1,20 @@
+{
+  "id": "C3",
+  "level": "A",
+  "category": "C",
+  "split": "heldout",
+  "prompt": "Start a local server in background, wait for port, query 3 endpoints, save results, and shut down cleanly.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "C",
+    "A",
+    "env-gated"
+  ]
+}

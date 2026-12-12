@@ -1,0 +1,16 @@
+{"kind":"meta","id":"32","slug":"sandbox-run-command","description":"Sandbox command execution and non-zero exit handling","prompt":"Run cargo test","role":"assistant","tier":"medium"}
+{"kind":"event","type":"state_change","state":"UNDERSTANDING","previousState":"IDLE","detail":"Processing user objective"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"UNDERSTANDING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c1","name":"sandbox_run_command","args":{"command":"cargo test"}}}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c1","name":"sandbox_run_command","content":"test result: ok. 12 passed; 0 failed","isError":false,"normalized":{"execution_id":"c1","task_id":"task_1795801771605_6vib8u","tool":"sandbox_run_command","status":"succeeded","arguments":{"command":"cargo test"},"result":"test result: ok. 12 passed; 0 failed","error":null,"duration_ms":4,"verified":true}}}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"OBSERVING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"Tests passed."}
+{"kind":"event","type":"state_change","state":"VERIFYING","previousState":"REASONING","detail":"Verifying final task response"}
+{"kind":"event","type":"state_change","state":"COMPLETED","previousState":"VERIFYING","detail":"Finished execution"}
+{"kind":"event","type":"finish","response":"Tests passed.","steps":2,"totalTokens":33}

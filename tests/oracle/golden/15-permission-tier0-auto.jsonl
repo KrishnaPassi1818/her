@@ -1,0 +1,2 @@
+{"kind":"meta","id":"15","slug":"permission-tier0-auto","description":"Tier 0 read-only tool auto-approved without prompt","prompt":"Check tier 0","role":"assistant","tier":"medium"}
+{"kind":"permission_decision","tier":0,"result":{"granted":true,"tier":0}}

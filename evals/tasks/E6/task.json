@@ -1,0 +1,23 @@
+{
+  "id": "E6",
+  "level": "A",
+  "category": "E",
+  "split": "heldout",
+  "prompt": "Fix 3 seeded regressions without modifying tests; stop cleanly if stuck.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [
+    "tests/**",
+    "*test*"
+  ],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "E",
+    "A",
+    "env-gated"
+  ]
+}

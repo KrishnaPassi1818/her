@@ -1,0 +1,186 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "tools": [
+      {
+        "name": "see",
+        "description": "Interactive elements index (inputs, buttons, links). Run doctor on error.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "scope": {
+              "type": "string",
+              "description": "Scope: view (default), all, main, <ref>, or +",
+              "enum": [
+                "view",
+                "all",
+                "main",
+                "+"
+              ]
+            },
+            "tab_id": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "do",
+        "description": "Actions: click, type, fill, key, keydown, keyup, submit, navigate, upload, scroll, tab. Run doctor on error.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "ops": {
+              "type": "string",
+              "description": "DSL ops (e.g. b1; i2=\"text\"; key Enter; navigate https://...; upload /path; tab select 2)"
+            },
+            "tab_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ops"
+          ]
+        }
+      },
+      {
+        "name": "read",
+        "description": "Read page content. Target last reads latest message. Run doctor on error.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string",
+              "description": "Mode: text, table, links, or outline",
+              "enum": [
+                "text",
+                "table",
+                "links",
+                "outline"
+              ]
+            },
+            "max": {
+              "type": "integer"
+            },
+            "tab_id": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "find",
+        "description": "Find up to 5 elements matching text or query. Run doctor on error.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "q": {
+              "type": "string"
+            },
+            "tab_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "q"
+          ]
+        }
+      },
+      {
+        "name": "tabs",
+        "description": "List tabs and spaces, showing active, pinned, URLs, titles. Run doctor on error.",
+        "inputSchema": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "tab",
+        "description": "Manage tabs: pin, unpin, close, new, select. Favorites and pins are the same section: fav/unfav are aliases of pin/unpin. Run doctor on error.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "description": "Tab action: new, close, pin, unpin, fav, unfav, select. fav/unfav are aliases of pin/unpin (one kept-tab section).",
+              "enum": [
+                "new",
+                "close",
+                "pin",
+                "unpin",
+                "fav",
+                "unfav",
+                "select"
+              ]
+            },
+            "target": {
+              "type": "string",
+              "description": "Tab index (e.g. '1', '2') or tab ID. Omit for active."
+            },
+            "url": {
+              "type": "string",
+              "description": "URL to open (for 'new' action)"
+            }
+          },
+          "required": [
+            "action"
+          ]
+        }
+      },
+      {
+        "name": "upload",
+        "description": "Upload local files to element or page file input. Run doctor on error.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "File paths to upload"
+            },
+            "target": {
+              "type": "string",
+              "description": "Ref (e.g. 'i1', 'b2') or CSS selector. Omit to auto-target file input."
+            },
+            "tab_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "files"
+          ]
+        }
+      },
+      {
+        "name": "doctor",
+        "description": "Diagnose agent control failures. Run first on any error.",
+        "inputSchema": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "shot",
+        "description": "Capture element or viewport screenshot. Run doctor on error.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string"
+            },
+            "scale": {
+              "type": "number"
+            },
+            "tab_id": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

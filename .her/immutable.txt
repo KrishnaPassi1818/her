@@ -1,0 +1,10 @@
+evals/tasks/**/verify*
+evals/tasks/**/oracle/**
+evals/fixtures/**
+evals/splits.json
+packages/core/src/privacy/**
+packages/core/src/tools/permission.ts
+packages/core/src/backup/**
+packages/improve/src/acceptance/**
+docs/DECISIONS.md
+.her/immutable.txt

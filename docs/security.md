@@ -6,39 +6,49 @@ FAM enforces a zero-trust execution boundary across all model interactions, file
 
 ## 1. Safety Tiers & Permission Gates
 
-Every tool registered via MCP or the host is mapped to a strict permission tier:
+Every native tool and MCP server tool is mapped to an explicit permission tier in `config/policy.toml` (`[policy.toolTierOverrides]`):
 
-| Tier | Category | Policy | Examples |
+| Tier | Enum (`fam_types::Tier`) | Policy | Examples |
 |---|---|---|---|
-| **Tier 0** | Pure Informational | Auto-approved | `math`, `clock`, `session_status` |
-| **Tier 1** | Workspace Read-Only | Auto-approved inside workspace | `fs_read_file` (in workspace), `fs_list_dir` (in workspace) |
-| **Tier 2** | Modifications & Out-of-Workspace | Requires Confirmation or `--yes` | `fs_write_file`, `fs_delete_file`, `fs_read_file` (external) |
-| **Tier 3** | Shell & System Execution | Requires Confirmation or `--yes` | `sandbox_run_command`, `git_commit` |
-| **Tier 4** | Destructive / Root Boundary | Blocked / Absolute Interactive Approval | Deleting root paths, modifying `/etc` or `/root` |
+| **Tier 0** | `ReadOnly` | Auto-approved | `fs.read_file`, `fs.list_dir`, `search.grep`, `desktop.windows_list`, `browser_see` |
+| **Tier 1** | `WorkspaceWrite` | Auto-approved inside write roots (with backup/undo) | `fs.write_file`, `fs.edit_file`, `fs.move_file`, `git.exec`, `browser_do` |
+| **Tier 2** | `PromptWrite` | Requires user approval (or `BypassSafe`) | `fs.trash`, `desktop.app_open`, `desktop.open_url`, `browser_upload`, out-of-write-root Tier 1 writes |
+| **Tier 3** | `ShellControl` | Requires user approval (prefix allowlist or `BypassSafe`); **fail-closed default for unknown tools** | `shell.run_command`, `sandbox.run_*`, `sandbox.terminate_process` |
+| **Tier 4** | `DestructiveAdmin` | Never auto-approved (even in `BypassSafe`); requires explicit confirmation | `fs.delete`, `fs.delete_file`, `admin_*` |
+
+### Fail-Closed Unknown Tool Policy
+- `PermissionGate` (`crates/fam-policy`) resolves every tool against `config/policy.toml` (`toolTierOverrides`).
+- Any tool missing an explicit policy tier fails closed to **Tier 3 (`ShellControl`)** and emits a `policy.unknown_tool` trace warning.
+- `fam-cli` MCP bridging (`crates/fam-cli/src/mcp_bridge.rs`) likewise fails closed to Tier 3 for unlisted external MCP tools.
+
+### Per-Sub-Operation Batch Gating
+- `batch_operations` does not rely solely on the wrapper tool tier: `PermissionGate::check_tool_with_context` evaluates every sub-operation (`write`, `move`, `copy`, `trash`, `delete`, etc.) and its target path individually. If any sub-operation is denied (for example, `delete` at Tier 4) or targets a path outside write roots, the entire batch is gated/denied accordingly.
 
 ---
 
-## 2. Interactive and Non-Interactive CLI Boundaries
+## 2. Approval Modes & Kill Switch
 
-- **Default Interactive Mode**: When running the TUI or interactive CLI session, Tier 2 and Tier 3 operations prompt the user with tool details and parameters before execution.
-- **One-Shot Execution (`fam <prompt>`)**:
-  - Without flags: Any Tier 2 or Tier 3 tool execution in a non-interactive pipe is **rejected** with `PermissionDenied`.
-  - With `--yes` (`-y`): Grants explicit session authorization for execution during that command run.
-
----
-
-## 3. Pre-Write Automatic Backups (`BackupService`)
-
-Before modifying, overwriting, editing, or deleting any file on disk, FAM's `ToolExecutor` invokes `BackupService.backupFile()`.
-- Snapshots are written to `.fam/backups/<timestamp>-<filename>`.
-- Preserves full file content history prior to modifications.
-- Allows rollback in the event of an erroneous patch or edit.
+- **`--approval-mode default`**: Tier 0 and Tier 1 (within write roots) auto-approve; Tier 2 and Tier 3 require approval; Tier 4 requires explicit typed confirmation.
+- **`--approval-mode accept-edits`**: Same as default for edits; Tier 2/3 still prompt.
+- **`--approval-mode plan`**: Blocks all mutating tools (`tier >= Tier::WorkspaceWrite`).
+- **`--approval-mode bypass-safe`**: Auto-approves Tier 2 and Tier 3; **never** auto-approves Tier 4 / `admin_*` or explicit `deny` rules.
+- **Global Kill Switch (`fam panic` / `~/.fam/panic.lock`)**: Immediately blocks **all** tools including Tier 0 until `fam panic --resume`.
 
 ---
 
-## 4. Confinement Normalization
+## 3. Read Roots vs. Write Roots
 
-Filesystem server confinement (`servers/fs/src/confinement.rs` and `servers/office/src/safety/confinement.ts`) enforces:
-- **Authorized Roots**: Restricts filesystem access to the current workspace root and explicitly authorized user directories (e.g. `/home/user`, `/tmp`).
-- **Path Traversal Protection**: Rejects `..` traversal past authorized boundaries.
-- **Leading Slash Normalization**: Automatically resolves stripped leading slashes frequently produced by small local models (`home/user/...` -> `/home/user/...`), preventing accidental creation of nested directories inside the workspace.
+- **In-process native tools (`fam-tools-fs`)**: Confined by `cap-std` (`WorkspaceRoot` + `SafePath`) strictly to the workspace directory. Symlink escapes fail at the kernel/VFS boundary.
+- **MCP `fam-fs` server (`servers/fs/src/confinement.rs`)**:
+  - **Read roots**: Workspace root, `$HOME` (and `Downloads`, `Documents`, `Desktop` if present), plus colon-separated paths in `FAM_AUTHORIZED_ROOTS`.
+  - **Write roots**: Workspace root plus explicit colon-separated paths in `FAM_WRITE_ROOTS` (never auto-authorizing all of `$HOME` for writes/deletes).
+  - **Tier Escalation**: In `PermissionGate`, write operations targeting paths outside `write_roots` escalate by one tier (e.g., Tier 1 → Tier 2). In `fam-fs`, writes outside `write_roots` are rejected server-side (`AccessDenied`).
+- **Path traversal & normalization**: Rejects `..` escapes and symlink escapes; handles leading-slash normalization only for explicit `home/`/`root/` prefixes while keeping `etc/passwd` relative to workspace.
+
+---
+
+## 4. Privacy Gate & Secret Scrubbing
+
+- `PrivacyGate` (`crates/fam-policy/src/privacy.rs`) blocks local-only path globs (`**/.env*`, `**/secrets/**`, `**/*.pem`, `**/*.key`) and detects API tokens (`AIza...`, `sk-...`, `ghp_...`) before any outbound cloud call, failing closed on error.
+- `JsonlTracer` (`crates/fam-trace`) redacts secret patterns before writing JSONL traces.
+- `fam-sandbox` scrubs environment variables (`env_clear()`), retaining only an explicit safe allowlist (`PATH`, `LANG`, `TERM`, `HOME`, `CARGO_HOME`, `RUSTUP_HOME`) so `*_KEY`, `*_TOKEN`, `*SECRET*`, `GEMINI_*`, and `MISTRAL_*` never leak to child processes.

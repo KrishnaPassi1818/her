@@ -1,32 +1,110 @@
 #!/usr/bin/env bash
-set -eo pipefail
+set -euo pipefail
 
-START_TIME=$(date +%s%N)
+LAYER="all"
+LIVE_DESKTOP=0
+LIVE_ANARC=0
 
-echo "============================================================"
-echo " FAM Unified Comprehensive Automated Test Runner"
-echo "============================================================"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --layer)
+      LAYER="${2:-all}"
+      shift 2
+      ;;
+    --live-desktop)
+      LIVE_DESKTOP=1
+      shift
+      ;;
+    --live-anarc)
+      LIVE_ANARC=1
+      shift
+      ;;
+    -h|--help)
+      echo "Usage: $0 [--layer all|L0|L1|L2|L3|L4|L5|L6] [--live-desktop] [--live-anarc]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      exit 2
+      ;;
+  esac
+done
 
-# 1. Rust Workspace Test Execution
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+RESULTS=()
+FAILURES=0
+
+run_step() {
+  local name="$1"
+  shift
+  echo "==> [$name] $*"
+  if "$@"; then
+    RESULTS+=("$name|PASS")
+  else
+    RESULTS+=("$name|FAIL")
+    FAILURES=$((FAILURES + 1))
+  fi
+}
+
+should_run() {
+  [[ "$LAYER" == "all" || "$LAYER" == "$1" ]]
+}
+
+if should_run "L0"; then
+  run_step "L0-fmt" cargo fmt --all -- --check
+  run_step "L0-clippy" cargo clippy --workspace --all-targets -- -D warnings
+  run_step "L0-langs" cargo xtask check-languages --strict
+  run_step "L0-deps" cargo xtask check-deps
+fi
+
+if should_run "L1"; then
+  run_step "L1-unit" cargo test --workspace --lib
+fi
+
+if should_run "L2"; then
+  run_step "L2-contract" cargo test -p her-cli --test policy_coverage
+  run_step "L2-mcp" cargo test -p her-mcp
+fi
+
+if should_run "L3"; then
+  run_step "L3-policy" cargo test -p her-policy --test policy_matrix
+fi
+
+if should_run "L4"; then
+  run_step "L4-desktop" cargo test -p her-cli --test desktop_e2e
+  run_step "L4-fs" cargo test -p her-cli --test fs_e2e
+  run_step "L4-browser" cargo test -p her-cli --test browser_resilience --test browser_live_anarc
+  run_step "L4-cross" cargo test -p her-cli --test cross_e2e
+  run_step "L4-sandbox" cargo test -p her-sandbox --test sandbox_hardening
+fi
+
+if should_run "L6"; then
+  run_step "L6-inject" cargo test -p her-cli --test browser_resilience l6_prompt_injection
+fi
+
+if [[ "$LIVE_DESKTOP" == "1" ]]; then
+  run_step "LIVE-desktop" env HER_LIVE_DESKTOP=1 cargo test -p her-desktop -- --ignored
+fi
+
+if [[ "$LIVE_ANARC" == "1" ]]; then
+  run_step "LIVE-anarc" env HER_LIVE_ANARC=1 cargo test -p her-cli --test browser_live_anarc anarc_live_fixture_suite
+fi
+
+if [[ "$LAYER" == "L5" ]]; then
+  run_step "L5-dev-k1" cargo run -q -p her-cli --bin her -- bench-ax --split dev --k 1
+fi
+
 echo ""
-echo "=== Step 1: Rust Workspace Tests (Cargo) ==="
-cargo test --workspace
+echo "=== Test Summary ==="
+printf "%-18s | %s\n" "Layer/Suite" "Status"
+printf "%-18s-+-%s\n" "------------------" "------"
+for row in "${RESULTS[@]}"; do
+  IFS='|' read -r k v <<< "$row"
+  printf "%-18s | %s\n" "$k" "$v"
+done
 
-# 2. TypeScript Workspace Typecheck
-echo ""
-echo "=== Step 2: TypeScript Workspace Typecheck (tsc -b) ==="
-pnpm typecheck
-
-# 3. Vitest Test Suites
-echo ""
-echo "=== Step 3: Vitest Test Suites Across Monorepo ==="
-pnpm test
-
-END_TIME=$(date +%s%N)
-DURATION_MS=$(( (END_TIME - START_TIME) / 1000000 ))
-DURATION_SEC=$(awk "BEGIN {print $DURATION_MS / 1000}")
-
-echo ""
-echo "============================================================"
-echo " ALL TEST SUITES PASSED SUCCESSFULLY in ${DURATION_SEC}s"
-echo "============================================================"
+if [[ "$FAILURES" -gt 0 ]]; then
+  echo "FAILED: $FAILURES suite(s) failed" >&2
+  exit 1
+fi
+echo "ALL REQUESTED LAYERS PASSED"

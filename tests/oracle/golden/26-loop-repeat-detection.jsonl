@@ -1,0 +1,33 @@
+{"kind":"meta","id":"26","slug":"loop-repeat-detection","description":"Identical repeated tool calls trigger LoopDetected","prompt":"Loop forever","role":"assistant","tier":"medium"}
+{"kind":"event","type":"state_change","state":"UNDERSTANDING","previousState":"IDLE","detail":"Processing user objective"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"UNDERSTANDING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c1","name":"echo","args":{"text":"same"}}}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c1","name":"echo","content":"Tool call rejected: echo\n- `message` is required (you sent [text])\nValid example: {\"message\":\"example\"}","isError":true,"normalized":{"execution_id":"c1","task_id":"task_1795801771567_r3alce","tool":"echo","status":"failed","arguments":{"text":"same"},"result":null,"error":"Tool call rejected: echo\n- `message` is required (you sent [text])\nValid example: {\"message\":\"example\"}","duration_ms":4,"verified":false}}}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"OBSERVING","detail":"Handling tool execution failure"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"REPLANNING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c2","name":"echo","args":{"text":"same"}}}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c2","name":"echo","content":"Tool call rejected: echo\n- `message` is required (you sent [text])\nValid example: {\"message\":\"example\"}","isError":true,"normalized":{"execution_id":"c2","task_id":"task_1795801771567_r3alce","tool":"echo","status":"failed","arguments":{"text":"same"},"result":null,"error":"Tool call rejected: echo\n- `message` is required (you sent [text])\nValid example: {\"message\":\"example\"}","duration_ms":1,"verified":false}}}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"OBSERVING","detail":"Handling tool execution failure"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"REPLANNING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c3","name":"echo","args":{"text":"same"}}}
+{"kind":"event","type":"warning","message":"Repetition detected: echo has been invoked 3 times with identical arguments."}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c3","name":"echo","content":"Tool call rejected: echo\n- `message` is required (you sent [text])\nValid example: {\"message\":\"example\"}","isError":true,"normalized":{"execution_id":"c3","task_id":"task_1795801771567_r3alce","tool":"echo","status":"failed","arguments":{"text":"same"},"result":null,"error":"Tool call rejected: echo\n- `message` is required (you sent [text])\nValid example: {\"message\":\"example\"}","duration_ms":0,"verified":false}}}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"OBSERVING","detail":"Handling tool execution failure"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"REPLANNING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c4","name":"echo","args":{"text":"same"}}}
+{"kind":"event","type":"state_change","state":"FAILED","previousState":"REASONING","detail":"Repetition loop detected: echo called with identical arguments 4 times"}
+{"kind":"thrown_error","name":"LoopDetected","message":"Repetition loop detected: echo called with identical arguments 4 times"}

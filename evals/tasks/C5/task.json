@@ -1,0 +1,20 @@
+{
+  "id": "C5",
+  "level": "A",
+  "category": "C",
+  "split": "heldout",
+  "prompt": "Clean messy CSV, load into SQLite, run SQL aggregate, and export report.xlsx.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "C",
+    "A",
+    "env-gated"
+  ]
+}

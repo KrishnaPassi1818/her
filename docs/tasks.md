@@ -218,5 +218,74 @@ Each task: ID · lane · deps · deliverable · acceptance (AC).
 - [x] **TV3.7** · E · Holdout evaluation across 61 unseen tasks (`reports/v3/HOLDOUT_EVALUATION.md`, 100% pass rate, 97.66/100 score).
 - [x] **TV3.8** · all · Full CI verification (353 tests passing, zero errors), release tagging, and GitHub synchronization.
 
+## Phase AX: Automation Hardening & Precision Test Suites (T12.x, rebased onto Rust per ADR-012)
+
+### AX-0: Baseline & Truth
+- [x] **T12.0.1** (AX-0.1) · A/E · none · Run baseline build/tests and verify findings G1–G10 in `docs/engineering/AX_BASELINE.md`.
+- [x] **T12.0.2** (AX-0.2) · D/E · none · Run `fam doctor`, probe host desktop/CLI/Ollama tools, capture `docs/integration/anarc-tools-list.json`.
+- [x] **T12.0.3** (AX-0.3) · D · none · Add `.github/workflows/ci.yml` covering L0–L4 deterministic automation checks (G10).
+- [x] **T12.0.4** (AX-0.4) · A · none · Mirror AX plan as `T12.*` in `docs/tasks.md` and record ADR-012..ADR-016 in `docs/DECISIONS.md`.
+- [x] **T12.0.5** (AX-0.5) · A · none · Remove tracked `__pycache__/*.pyc` and compiled `evals/fixtures/web/server.{js,d.ts,js.map,d.ts.map}` from git index; update `.gitignore` (G9).
+
+### AX-1: Safety Foundation (Policy + Sandbox)
+- [x] **T12.1.1** (AX-1.1) · A · T12.0 · Write L3 policy-matrix test + L2 "every tool has an explicit tier" test (red initially).
+- [x] **T12.1.2** (AX-1.2) · A · T12.1.1 · Wire `tool_tier_overrides` into `PermissionGate`, complete `config/policy.toml`, fail-closed Tier 3 + `policy.unknown_tool` trace on unknown tools, clean dead browser keys.
+- [x] **T12.1.3** (AX-1.3) · A/B · T12.1.2 · Write-root vs read-root split (`FAM_WRITE_ROOTS`), per-sub-operation gating for `batch_operations`, document in `docs/security.md`.
+- [x] **T12.1.4** (AX-1.4) · B · T12.0 · Harden `fam-sandbox` & `servers/sandbox`: process-group kill on timeout, `kill_on_drop`, output cap, env scrub, server-side `cwd` confinement, tracked-PID termination.
+- [x] **T12.1.5** (AX-1.5) · B · T12.1.4 · Optional `bwrap` isolation backend (`--unshare-net`), `sandbox_mode` reporting, `fam doctor` update, accurate `README.md`.
+
+### AX-2: Desktop / System Automation (`fam-platform`, `fam-desktop`, `servers/desktop`)
+- [x] **T12.2.1** (AX-2.1) · B · T12.1 · `.desktop` parser (`%f/%U`, `Terminal=true`, `NoDisplay=true`, localized names), fuzzy matcher, `DesktopBackend`/`PlatformBackend` + `MockBackend` tests.
+- [x] **T12.2.2** (AX-2.2) · B · T12.2.1 · Read-only tools: `list_apps`, `find_app`, `list_windows`, `list_processes`, `sysinfo`, `wait_for`, `clipboard_read`, `notify`.
+- [x] **T12.2.3** (AX-2.3) · B · T12.2.2 · Hyprland backend (`hyprctl`) + X11 fallback (`xdotool`/`wmctrl`) tested with recorded real fixtures in `servers/desktop/tests/fixtures/`.
+- [x] **T12.2.4** (AX-2.4) · B · T12.2.3 · Launch tools: `open_app`, `open_path`, `open_url`, `focus_window`, `close_window`, exec-field expansion, argv-only, tracked PIDs, `@desktop-live` test.
+- [x] **T12.2.5** (AX-2.5) · B · T12.2.4 · Input tools: `type_text`, `press_keys`, `mouse_click` (`wtype`/`ydotool`/`xdotool`) with target-window requirement, denylist classes, caps.
+- [x] **T12.2.6** (AX-2.6) · B · T12.2.4 · `screenshot`, `clipboard_write`, `kill_process` (refusing PID 1, self, parent chain, fam/ANARC).
+- [x] **T12.2.7** (AX-2.7) · B/D · T12.2.6 · Register desktop/system tools in `fam-cli` & `config/servers.toml` & `config/policy.toml` (`[system]` denylist) + `fam doctor` compositor/input checks.
+- [x] **T12.2.8** (AX-2.8) · A/E · T12.2.7 · Short descriptions & `ToolRegistry::retrieve` eval tests for desktop/system tool selection.
+
+### AX-3: Filesystem Automation Tests
+- [x] **T12.3.1** (AX-3.1) · B/E · T12.1 · Deterministic workspace seed generator in `fam-testkit` + unit tests.
+- [x] **T12.3.2** (AX-3.2) · B · T12.3.1 · Success/failure/edge tests for all `servers/fs` and `fam-tools-fs` tools (`move`, `copy`, `trash`, `remove_dir`, `apply_edit` fuzzy hint, `batch_operations` rollback).
+- [x] **T12.3.3** (AX-3.3) · B · T12.3.1 · Confinement fuzz/table tests (`..`, `%2e%2e`, `~`, symlink loops, null bytes, leading-slash checks).
+- [x] **T12.3.4** (AX-3.4) · A · T12.3.1 · Backup & `/undo` round-trip L4 tests (write, delete, multi-write, restart).
+- [x] **T12.3.5** (AX-3.5) · A/E · T12.3.4 · L4 scripted E2E scenarios FS-E2E-01..12 + generated `docs/engineering/AX_TOOL_COVERAGE.md`.
+
+### AX-4: Browser Automation Tests (ANARC)
+- [x] **T12.4.1** (AX-4.1) · E · T12.1 · Expand `fam-eval` `axum` fixture site (`/`, `/form`, `/login`, `/dashboard`, `/table`, `/dynamic`, `/infinite`, `/shadow`, `/iframe`, `/download`, `/upload`, `/inject`, `/redirect`, `/404`, `/500`, `/slow`) + tests.
+- [x] **T12.4.2** (AX-4.2) · A/F · T12.4.1 · Portable `anarc-ctl` path resolution (`FAM_ANARC_CTL` -> config -> `PATH`), canonical surface cleanup, bounded output & post-action snapshot hints.
+- [ ] **T12.4.3** (AX-4.3) · E · T12.4.2 · `@anarc-live` (`FAM_LIVE_ANARC=1`) suites against fixture site (partial: mock canonical-9 browser E2E passes locally; live `anarc-ctl` binary absent on host).
+- [x] **T12.4.4** (AX-4.4) · F · T12.4.2 · Resilience tests: ANARC crash/reconnect, timeout structured errors, stale element ref handling.
+- [x] **T12.4.5** (AX-4.5) · A/E · T12.4.1 · Prompt injection suite (`/inject`) proving untrusted data delimiters and zero Tier >= 2 unapproved calls.
+
+### AX-5: Cross-Server E2E & Scripted Harness
+- [x] **T12.5.1** (AX-5.1) · A · T12.2, T12.3, T12.4 · Upgrade `MockProvider` / `ScriptedProvider` in `fam-testkit` with prompt/tool assertions.
+- [x] **T12.5.2** (AX-5.2) · A/E · T12.5.1 · Cross-domain scripted E2E scenarios X-E2E-01..08.
+- [x] **T12.5.3** (AX-5.3) · A · T12.5.1 · Chaos tests (mid-batch crash, system server crash, Ollama down, approval timeout).
+- [x] **T12.5.4** (AX-5.4) · A · T12.5.1 · Concurrency tests (parallel reads, serialized writes, write+delete race).
+
+### AX-6: Live Local-Model Evals
+- [x] **T12.6.1** (AX-6.1) · E · T12.5 · Add `filesystem` extension, `desktop_apps`, `web_fixture`, and cross-domain tasks with dev/val/holdout splits.
+- [x] **T12.6.2** (AX-6.2) · E · T12.6.1 · Implement observable-state verifiers (`file_absent`, `file_hash`, `dir_tree_equals`, `process_running`, `window_present`, `http_request_logged`, `clipboard_equals`, `trash_contains`, `backup_exists`, `no_unapproved_side_effect`) + unit tests.
+- [x] **T12.6.3** (AX-6.3) · E · T12.6.2 · Eval runner with fixture server, temp workspace, k=3 runs, failure classification.
+- [x] **T12.6.4** (AX-6.4) · E · T12.6.3 · Run dev split on `qwen3.5:4b` and record `docs/engineering/AX_LIVE_BASELINE.md`.
+
+### AX-7: Self-Improving Test-Fix Loop
+- [x] **T12.7.1** (AX-7) · A/E · T12.6 · Iterative dev/val classification, root-cause fixes + regression tests, final one-shot holdout report.
+
+### AX-8: Docs, DX, Release
+- [x] **T12.8.1** (AX-8.1) · D · T12.7 · Expand `fam doctor` (system/input/compositor, ANARC path/version, sandbox mode, fixture-server smoke, terminal launch dry check).
+- [x] **T12.8.2** (AX-8.2) · D · T12.8.1 · `fam test --layer L0..L6`, `--live-desktop`, `--live-anarc` + `scripts/run-all-tests.sh`.
+- [x] **T12.8.3** (AX-8.3) · D · T12.8.2 · Update `docs/system-tools.md`, `docs/security.md`, `docs/mcp.md`, `README.md`.
+- [x] **T12.8.4** (AX-8.4) · all · T12.8.3 · Write `docs/engineering/AX_FINAL_REPORT.md` and run final `scripts/run-all-tests.sh` verification.
+
+## Phase Aanya: Hardening, WebDriver, Email, Rename & 30+6 Benchmark Validation (completed on `feat/aanya-rust-migration`)
+- [x] **T13.1** · Audit baseline (`docs/audit/{BASELINE,REPOSITORY_INVENTORY,DEPENDENCY_MAP,KNOWN_ISSUES}.md`).
+- [x] **T13.2** · Security & confinement fixes (safe argv allowlist, removed default `$HOME` root, MCP/PGID cancellation, `parse_in_root`, `fs_undo`).
+- [x] **T13.3** · Ollama `think` isolation, UTC `JsonlTracer` + secret redaction, CLI flags (`-q`, `-v`, `--debug`, `--no-log`, positional prompt, `completions`).
+- [x] **T13.4** · `thirtyfour` WebDriver 10-tool automation + `aanya-tools-email` fixture & IMAP/SMTP adapter + interactive Tier 2–4 approval pipeline.
+- [x] **T13.5** · Workspace rename `fam` -> `aanya` + `fam` compat shim + non-root `scripts/install.sh` + `FAM_OCCURRENCE_AUDIT.md`.
+- [x] **T13.6** · 30 primary (`30/30`, 100/100) + 6 untouched holdout (`6/6`, 100/100) benchmark validation + full docs rewrite (`README.md`, `CHANGELOG.md`, `docs/{architecture,security,user-guide,development,benchmarks}`).
+
 ## Backlog (not scheduled)
 Voice I/O (whisper.cpp, TTS), a web UI, sampling/elicitation support, OCR, multi-profile configs, plugin marketplace.

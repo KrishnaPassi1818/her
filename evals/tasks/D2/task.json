@@ -1,0 +1,20 @@
+{
+  "id": "D2",
+  "level": "A",
+  "category": "D",
+  "split": "dev",
+  "prompt": "Open 3 product pages in tabs, compare specs, and write a markdown comparison table.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "D",
+    "A",
+    "env-gated"
+  ]
+}

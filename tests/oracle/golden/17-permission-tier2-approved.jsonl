@@ -1,0 +1,16 @@
+{"kind":"meta","id":"17","slug":"permission-tier2-approved","description":"Tier 2 tool prompts user and proceeds when approved","prompt":"Trash temp.txt","role":"assistant","tier":"medium"}
+{"kind":"event","type":"state_change","state":"UNDERSTANDING","previousState":"IDLE","detail":"Processing user objective"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"UNDERSTANDING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c1","name":"fs_trash","args":{"path":"temp.txt"}}}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c1","name":"fs_trash","content":"trashed:temp.txt","isError":false,"normalized":{"execution_id":"c1","task_id":"task_1795801771544_s8x4v6","tool":"fs_trash","status":"succeeded","arguments":{"path":"temp.txt"},"result":"trashed:temp.txt","error":null,"duration_ms":4,"verified":true}}}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"OBSERVING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"Trashed temp.txt."}
+{"kind":"event","type":"state_change","state":"VERIFYING","previousState":"REASONING","detail":"Verifying final task response"}
+{"kind":"event","type":"state_change","state":"COMPLETED","previousState":"VERIFYING","detail":"Finished execution"}
+{"kind":"event","type":"finish","response":"Trashed temp.txt.","steps":2,"totalTokens":28}

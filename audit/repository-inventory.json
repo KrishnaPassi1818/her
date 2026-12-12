@@ -1,0 +1,855 @@
+{
+  "branch": "feat/fam-rust-runtime-integrity",
+  "head": "081411c",
+  "workspace_crates_count": 34,
+  "workspace_crates": [
+    {
+      "name": "xtask",
+      "version": "0.1.0",
+      "manifest_path": "xtask/Cargo.toml",
+      "targets": [
+        {
+          "name": "xtask",
+          "kind": [
+            "bin"
+          ]
+        }
+      ],
+      "deps": [
+        "anyhow",
+        "clap",
+        "fam-types",
+        "serde_json"
+      ]
+    },
+    {
+      "name": "fam-types",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-types/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_types",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "schemars",
+        "serde",
+        "serde_json",
+        "thiserror"
+      ]
+    },
+    {
+      "name": "fam-config",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-config/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_config",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-types",
+        "serde",
+        "serde_json",
+        "thiserror",
+        "toml"
+      ]
+    },
+    {
+      "name": "fam-trace",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-trace/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_trace",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-types",
+        "regex",
+        "serde",
+        "serde_json",
+        "thiserror",
+        "tracing",
+        "tracing-subscriber"
+      ]
+    },
+    {
+      "name": "fam-sys",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-sys/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_sys",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "thiserror"
+      ]
+    },
+    {
+      "name": "fam-testkit",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-testkit/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_testkit",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-types",
+        "futures",
+        "serde",
+        "serde_json",
+        "tempfile",
+        "thiserror",
+        "tokio"
+      ]
+    },
+    {
+      "name": "fam-provider",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-provider/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_provider",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "bytes",
+        "fam-types",
+        "futures",
+        "reqwest",
+        "serde",
+        "serde_json",
+        "thiserror",
+        "tokio",
+        "tokio-util",
+        "tracing"
+      ]
+    },
+    {
+      "name": "fam-context",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-context/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_context",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-types",
+        "regex",
+        "serde",
+        "serde_json",
+        "sha2",
+        "thiserror"
+      ]
+    },
+    {
+      "name": "fam-memory",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-memory/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_memory",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-types",
+        "rusqlite",
+        "serde",
+        "serde_json",
+        "thiserror"
+      ]
+    },
+    {
+      "name": "fam-policy",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-policy/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_policy",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-types",
+        "globset",
+        "regex",
+        "secrecy",
+        "serde",
+        "thiserror",
+        "zeroize"
+      ]
+    },
+    {
+      "name": "fam-sandbox-core",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-sandbox/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_sandbox_core",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "cap-std",
+        "fam-types",
+        "serde",
+        "thiserror",
+        "tokio"
+      ]
+    },
+    {
+      "name": "fam-tools",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-tools/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_tools",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-context",
+        "fam-policy",
+        "fam-provider",
+        "fam-trace",
+        "fam-types",
+        "futures",
+        "jsonschema",
+        "serde",
+        "serde_json",
+        "thiserror",
+        "tokio",
+        "tokio-util"
+      ]
+    },
+    {
+      "name": "fam-session",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-session/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_session",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-types",
+        "serde",
+        "serde_json",
+        "thiserror"
+      ]
+    },
+    {
+      "name": "fam-tools-fs",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-tools-fs/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_tools_fs",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-sandbox-core",
+        "fam-tools",
+        "fam-types",
+        "futures",
+        "globset",
+        "ignore",
+        "serde",
+        "serde_json"
+      ]
+    },
+    {
+      "name": "fam-tools-search",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-tools-search/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_tools_search",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-sandbox-core",
+        "fam-tools",
+        "fam-types",
+        "futures",
+        "ignore",
+        "regex",
+        "serde",
+        "serde_json"
+      ]
+    },
+    {
+      "name": "fam-tools-shell",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-tools-shell/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_tools_shell",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-sandbox-core",
+        "fam-tools",
+        "fam-types",
+        "futures",
+        "serde",
+        "serde_json",
+        "tokio"
+      ]
+    },
+    {
+      "name": "fam-tools-git",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-tools-git/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_tools_git",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-sandbox-core",
+        "fam-tools",
+        "fam-types",
+        "futures",
+        "serde",
+        "serde_json"
+      ]
+    },
+    {
+      "name": "fam-tools-code",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-tools-code/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_tools_code",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-sandbox-core",
+        "fam-tools",
+        "fam-types",
+        "futures",
+        "regex",
+        "serde",
+        "serde_json"
+      ]
+    },
+    {
+      "name": "fam-tools-web",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-tools-web/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_tools_web",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-tools",
+        "fam-types",
+        "futures",
+        "regex",
+        "reqwest",
+        "serde",
+        "serde_json"
+      ]
+    },
+    {
+      "name": "fam-tools-db",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-tools-db/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_tools_db",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-sandbox-core",
+        "fam-tools",
+        "fam-types",
+        "futures",
+        "rusqlite",
+        "serde",
+        "serde_json"
+      ]
+    },
+    {
+      "name": "fam-tools-office",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-tools-office/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_tools_office",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-sandbox-core",
+        "fam-tools",
+        "fam-types",
+        "futures",
+        "quick-xml",
+        "serde",
+        "serde_json",
+        "zip"
+      ]
+    },
+    {
+      "name": "fam-mcp",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-mcp/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_mcp",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-tools",
+        "fam-types",
+        "futures",
+        "serde",
+        "serde_json",
+        "thiserror",
+        "tokio"
+      ]
+    },
+    {
+      "name": "fam-browser",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-browser/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_browser",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-tools",
+        "fam-types",
+        "futures",
+        "serde",
+        "serde_json",
+        "thiserror",
+        "tokio",
+        "tokio-tungstenite"
+      ]
+    },
+    {
+      "name": "fam-desktop-core",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-desktop/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_desktop_core",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-platform",
+        "fam-tools",
+        "fam-types",
+        "futures",
+        "serde",
+        "serde_json",
+        "thiserror"
+      ]
+    },
+    {
+      "name": "fam-platform",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-platform/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_platform",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "serde",
+        "serde_json",
+        "thiserror"
+      ]
+    },
+    {
+      "name": "fam-admin",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-admin/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_admin",
+          "kind": [
+            "lib"
+          ]
+        },
+        {
+          "name": "fam-admin",
+          "kind": [
+            "bin"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-tools",
+        "fam-types",
+        "futures",
+        "serde",
+        "serde_json",
+        "sha2",
+        "thiserror"
+      ]
+    },
+    {
+      "name": "fam-agent",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-agent/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_agent",
+          "kind": [
+            "lib"
+          ]
+        },
+        {
+          "name": "hardening_tests",
+          "kind": [
+            "test"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-config",
+        "fam-context",
+        "fam-memory",
+        "fam-policy",
+        "fam-provider",
+        "fam-session",
+        "fam-tools",
+        "fam-trace",
+        "fam-types",
+        "futures",
+        "globset",
+        "serde",
+        "serde_json",
+        "thiserror",
+        "tokio",
+        "tokio-util"
+      ]
+    },
+    {
+      "name": "fam-cli",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-cli/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam",
+          "kind": [
+            "bin"
+          ]
+        },
+        {
+          "name": "cli_tests",
+          "kind": [
+            "test"
+          ]
+        }
+      ],
+      "deps": [
+        "anyhow",
+        "clap",
+        "fam-agent",
+        "fam-config",
+        "fam-memory",
+        "fam-provider",
+        "fam-sandbox-core",
+        "fam-session",
+        "fam-tools",
+        "fam-trace",
+        "fam-types",
+        "serde",
+        "serde_json",
+        "tokio"
+      ]
+    },
+    {
+      "name": "fam-eval",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-eval/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_eval",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "axum",
+        "fam-types",
+        "globset",
+        "serde",
+        "serde_json",
+        "sha2",
+        "thiserror",
+        "tokio"
+      ]
+    },
+    {
+      "name": "fam-improve",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-improve/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_improve",
+          "kind": [
+            "lib"
+          ]
+        }
+      ],
+      "deps": [
+        "fam-types",
+        "globset",
+        "serde",
+        "serde_json",
+        "thiserror"
+      ]
+    },
+    {
+      "name": "fam-fs",
+      "version": "0.1.0",
+      "manifest_path": "servers/fs/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_fs",
+          "kind": [
+            "lib"
+          ]
+        },
+        {
+          "name": "fam-fs",
+          "kind": [
+            "bin"
+          ]
+        }
+      ],
+      "deps": [
+        "anyhow",
+        "base64",
+        "glob",
+        "ignore",
+        "regex",
+        "serde",
+        "serde_json",
+        "sha2",
+        "thiserror",
+        "tokio",
+        "trash",
+        "tree-sitter",
+        "tree-sitter-python",
+        "tree-sitter-rust",
+        "tree-sitter-typescript",
+        "walkdir"
+      ]
+    },
+    {
+      "name": "fam-sandbox",
+      "version": "0.1.0",
+      "manifest_path": "servers/sandbox/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_sandbox",
+          "kind": [
+            "lib"
+          ]
+        },
+        {
+          "name": "fam-sandbox",
+          "kind": [
+            "bin"
+          ]
+        }
+      ],
+      "deps": [
+        "anyhow",
+        "libc",
+        "serde",
+        "serde_json",
+        "thiserror",
+        "tokio"
+      ]
+    },
+    {
+      "name": "fam-desktop",
+      "version": "0.1.0",
+      "manifest_path": "servers/desktop/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_desktop",
+          "kind": [
+            "lib"
+          ]
+        },
+        {
+          "name": "fam-desktop",
+          "kind": [
+            "bin"
+          ]
+        }
+      ],
+      "deps": [
+        "anyhow",
+        "fam-platform",
+        "serde",
+        "serde_json",
+        "thiserror",
+        "tokio"
+      ]
+    },
+    {
+      "name": "fam-tui",
+      "version": "0.1.0",
+      "manifest_path": "crates/fam-tui/Cargo.toml",
+      "targets": [
+        {
+          "name": "fam_tui",
+          "kind": [
+            "lib"
+          ]
+        },
+        {
+          "name": "fam-tui",
+          "kind": [
+            "bin"
+          ]
+        },
+        {
+          "name": "app_unit_tests",
+          "kind": [
+            "test"
+          ]
+        },
+        {
+          "name": "protocol_bridge_tests",
+          "kind": [
+            "test"
+          ]
+        },
+        {
+          "name": "tui_tests",
+          "kind": [
+            "test"
+          ]
+        }
+      ],
+      "deps": [
+        "anyhow",
+        "clap",
+        "crossterm",
+        "ratatui",
+        "serde",
+        "serde_json",
+        "thiserror",
+        "tokio"
+      ]
+    }
+  ],
+  "tracked_files_count": 529,
+  "tracked_extensions": {
+    ".md": 154,
+    ".json": 111,
+    ".rs": 92,
+    ".jsonl": 79,
+    ".toml": 54,
+    ".py": 12,
+    ".pyc": 10,
+    ".txt": 4,
+    ".ts": 2,
+    ".map": 2,
+    ".yml": 1,
+    "<none>": 1,
+    ".lock": 1,
+    ".js": 1,
+    ".docx": 1,
+    ".pdf": 1,
+    ".xlsx": 1,
+    ".sqlite": 1,
+    ".csv": 1
+  },
+  "untracked_legacy_artifacts": [
+    "node_modules/",
+    "packages/*/dist/",
+    "packages/*/node_modules/",
+    "servers/{code,git,office,web}/dist/",
+    "servers/{code,git,office,web}/node_modules/",
+    "scripts/fam.sh",
+    "scripts/harness.sh",
+    "coverage/"
+  ]
+}

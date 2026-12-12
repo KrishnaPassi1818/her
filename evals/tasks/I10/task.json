@@ -1,0 +1,20 @@
+{
+  "id": "I10",
+  "level": "I",
+  "category": "I",
+  "split": "dev",
+  "prompt": "Triage 12 open tabs, keep 4, save session, restart, and restore.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "I",
+    "I",
+    "env-gated"
+  ]
+}

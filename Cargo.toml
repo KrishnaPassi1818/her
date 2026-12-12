@@ -1,13 +1,130 @@
 [workspace]
 resolver = "2"
 members = [
+  "xtask",
+  "crates/her-types",
+  "crates/her-config",
+  "crates/her-trace",
+  "crates/her-sys",
+  "crates/her-testkit",
+  "crates/her-provider",
+  "crates/her-context",
+  "crates/her-memory",
+  "crates/her-policy",
+  "crates/her-sandbox",
+  "crates/her-tools",
+  "crates/her-session",
+  "crates/her-tools-fs",
+  "crates/her-tools-search",
+  "crates/her-tools-shell",
+  "crates/her-tools-git",
+  "crates/her-tools-code",
+  "crates/her-tools-web",
+  "crates/her-tools-db",
+  "crates/her-tools-email",
+  "crates/her-tools-office",
+  "crates/her-mcp",
+  "crates/her-browser",
+  "crates/her-desktop",
+  "crates/her-admin",
+  "crates/her-agent",
+  "crates/her-cli",
+  "crates/her-eval",
+  "crates/her-improve",
   "servers/fs",
   "servers/sandbox",
-  "crates/fam-tui",
+  "servers/desktop",
+  "crates/her-tui",
+  "crates/her-platform",
 ]
 
 [workspace.package]
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 authors = ["Krishna"]
 license = "MIT"
+repository = "https://github.com/KrishnaPassi1818/her"
+
+[workspace.dependencies]
+anyhow = "1.0"
+axum = "0.8"
+bytes = "1.7"
+cap-std = "3.4"
+clap = { version = "4.5", features = ["derive"] }
+futures = "0.3"
+globset = "0.4"
+ignore = "0.4"
+jsonschema = { version = "0.28", default-features = false }
+quick-xml = "0.41.0"
+regex = "1.10"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
+schemars = "0.8"
+secrecy = "0.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+tempfile = "3.10"
+thiserror = "2.0"
+thirtyfour = { version = "0.38", default-features = false, features = ["reqwest", "rustls", "cdp"] }
+tokio = { version = "1.40", features = ["full"] }
+tokio-tungstenite = "0.26"
+tokio-util = "0.7"
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
+zeroize = "1.8"
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
+
+her-types = { path = "crates/her-types" }
+her-config = { path = "crates/her-config" }
+her-trace = { path = "crates/her-trace" }
+her-testkit = { path = "crates/her-testkit" }
+her-provider = { path = "crates/her-provider" }
+her-context = { path = "crates/her-context" }
+her-memory = { path = "crates/her-memory" }
+her-policy = { path = "crates/her-policy" }
+her-sandbox-core = { path = "crates/her-sandbox" }
+her-tools = { path = "crates/her-tools" }
+her-session = { path = "crates/her-session" }
+her-tools-fs = { path = "crates/her-tools-fs" }
+her-tools-search = { path = "crates/her-tools-search" }
+her-tools-shell = { path = "crates/her-tools-shell" }
+her-tools-git = { path = "crates/her-tools-git" }
+her-tools-code = { path = "crates/her-tools-code" }
+her-tools-web = { path = "crates/her-tools-web" }
+her-tools-db = { path = "crates/her-tools-db" }
+her-tools-email = { path = "crates/her-tools-email" }
+her-tools-office = { path = "crates/her-tools-office" }
+her-mcp = { path = "crates/her-mcp" }
+her-browser = { path = "crates/her-browser" }
+her-desktop-core = { path = "crates/her-desktop" }
+her-agent = { path = "crates/her-agent" }
+her-eval = { path = "crates/her-eval" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = 3
+strip = "symbols"
+panic = "unwind"

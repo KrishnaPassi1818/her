@@ -1,0 +1,21 @@
+{
+  "id": "H1",
+  "level": "I",
+  "category": "H",
+  "split": "dev",
+  "prompt": "Find system app from vague description, launch, confirm window title, and close gracefully.",
+  "requires": [
+    "xvfb",
+    "atspi"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 25,
+    "maxWallMs": 600000
+  },
+  "tags": [
+    "H",
+    "I",
+    "env-gated"
+  ]
+}

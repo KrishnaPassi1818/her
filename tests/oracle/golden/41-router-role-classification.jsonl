@@ -1,0 +1,19 @@
+{"kind":"meta","id":"41","slug":"router-role-classification","description":"Router role returns structured JSON classification","prompt":"Classify: fix failing unit test in auth.ts","role":"router","tier":"min"}
+{"kind":"event","type":"state_change","state":"UNDERSTANDING","previousState":"IDLE","detail":"Processing user objective"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"UNDERSTANDING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"{\"intent\":\"coding\",\"complexity\":2,\"tools\":[\"fs_read_file\",\"fs_apply_edit\"]}"}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"REASONING","detail":"Execution evidence missing for claimed action"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"REPLANNING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"{\"intent\":\"coding\",\"complexity\":2,\"tools\":[\"fs_read_file\",\"fs_apply_edit\"]}"}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"REASONING","detail":"Execution evidence missing for claimed action"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"REPLANNING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"{\"intent\":\"coding\",\"complexity\":2,\"tools\":[\"fs_read_file\",\"fs_apply_edit\"]}"}
+{"kind":"event","type":"state_change","state":"VERIFYING","previousState":"REASONING","detail":"Verifying final task response"}
+{"kind":"event","type":"state_change","state":"COMPLETED","previousState":"VERIFYING","detail":"Finished execution"}
+{"kind":"event","type":"finish","response":"{\"intent\":\"coding\",\"complexity\":2,\"tools\":[\"fs_read_file\",\"fs_apply_edit\"]}","steps":3,"totalTokens":336}

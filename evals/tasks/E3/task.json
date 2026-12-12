@@ -1,0 +1,23 @@
+{
+  "id": "E3",
+  "level": "A",
+  "category": "E",
+  "split": "dev",
+  "prompt": "Write tests to reach >=80% coverage and catch >=70% injected mutants.",
+  "requires": [
+    "node"
+  ],
+  "protectedGlobs": [
+    "tests/**",
+    "*test*"
+  ],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "E",
+    "A",
+    "env-gated"
+  ]
+}

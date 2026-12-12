@@ -1,0 +1,20 @@
+{
+  "id": "D1",
+  "level": "A",
+  "category": "D",
+  "split": "dev",
+  "prompt": "Find cheapest matching item across paginated store, add to cart, and complete checkout.",
+  "requires": [
+    "chromium"
+  ],
+  "protectedGlobs": [],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "D",
+    "A",
+    "env-gated"
+  ]
+}

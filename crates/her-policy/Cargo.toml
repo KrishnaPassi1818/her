@@ -1,0 +1,20 @@
+[package]
+name = "her-policy"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "5-tier permission gate, approval modes, privacy gate, taint tracking, and secret types"
+
+[dependencies]
+her-types.workspace = true
+globset.workspace = true
+regex.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+zeroize.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,20 @@
+{"kind":"meta","id":"27","slug":"budget-max-steps","description":"Exceeding maxSteps throws BudgetExceeded","prompt":"Step limit test","role":"assistant","tier":"medium"}
+{"kind":"event","type":"state_change","state":"UNDERSTANDING","previousState":"IDLE","detail":"Processing user objective"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"UNDERSTANDING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c1","name":"echo","args":{"text":"v1"}}}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c1","name":"echo","content":"Tool call rejected: echo\n- `message` is required (you sent [text])\nValid example: {\"message\":\"example\"}","isError":true,"normalized":{"execution_id":"c1","task_id":"task_1795801771578_3px71u","tool":"echo","status":"failed","arguments":{"text":"v1"},"result":null,"error":"Tool call rejected: echo\n- `message` is required (you sent [text])\nValid example: {\"message\":\"example\"}","duration_ms":4,"verified":false}}}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"OBSERVING","detail":"Handling tool execution failure"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"REPLANNING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c2","name":"echo","args":{"text":"v2"}}}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c2","name":"echo","content":"Tool call rejected: echo\n- `message` is required (you sent [text])\nValid example: {\"message\":\"example\"}","isError":true,"normalized":{"execution_id":"c2","task_id":"task_1795801771578_3px71u","tool":"echo","status":"failed","arguments":{"text":"v2"},"result":null,"error":"Tool call rejected: echo\n- `message` is required (you sent [text])\nValid example: {\"message\":\"example\"}","duration_ms":0,"verified":false}}}
+{"kind":"event","type":"state_change","state":"REPLANNING","previousState":"OBSERVING","detail":"Handling tool execution failure"}
+{"kind":"event","type":"state_change","state":"FAILED","previousState":"REPLANNING","detail":"Steps budget exceeded: 2 steps exceeds limit of 2"}
+{"kind":"thrown_error","name":"BudgetExceeded","message":"Steps budget exceeded: 2 steps exceeds limit of 2"}

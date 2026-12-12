@@ -1,0 +1,18 @@
+{"kind":"meta","id":"09","slug":"serial-write-batch","description":"Multiple Tier-1 write tools serialize cleanly","prompt":"Write x.txt and y.txt","role":"assistant","tier":"medium"}
+{"kind":"event","type":"state_change","state":"UNDERSTANDING","previousState":"IDLE","detail":"Processing user objective"}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"UNDERSTANDING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c1","name":"fs_write_file","args":{"path":"x.txt","content":"1"}}}
+{"kind":"event","type":"tool_call","toolCall":{"id":"c2","name":"fs_write_file","args":{"path":"y.txt","content":"2"}}}
+{"kind":"event","type":"state_change","state":"EXECUTING","previousState":"REASONING","detail":"Executing tool batch"}
+{"kind":"event","type":"state_change","state":"OBSERVING","previousState":"EXECUTING","detail":"Capturing tool execution results"}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c1","name":"fs_write_file","content":"wrote:x.txt","isError":false,"normalized":{"execution_id":"c1","task_id":"task_1795801771495_t49kia","tool":"fs_write_file","status":"succeeded","arguments":{"path":"x.txt","content":"1"},"result":"wrote:x.txt","error":null,"duration_ms":6,"verified":true}}}
+{"kind":"event","type":"tool_result","toolResult":{"callId":"c2","name":"fs_write_file","content":"wrote:y.txt","isError":false,"normalized":{"execution_id":"c2","task_id":"task_1795801771495_t49kia","tool":"fs_write_file","status":"succeeded","arguments":{"path":"y.txt","content":"2"},"result":"wrote:y.txt","error":null,"duration_ms":0,"verified":true}}}
+{"kind":"event","type":"state_change","state":"PLANNING","previousState":"OBSERVING","detail":"Synthesizing context and prompt layers"}
+{"kind":"event","type":"state_change","state":"TOOL_SELECTION","previousState":"PLANNING","detail":"Selecting candidate tools"}
+{"kind":"event","type":"state_change","state":"REASONING","previousState":"TOOL_SELECTION","detail":"Streaming model response"}
+{"kind":"event","type":"chunk","delta":"Wrote both files."}
+{"kind":"event","type":"state_change","state":"VERIFYING","previousState":"REASONING","detail":"Verifying final task response"}
+{"kind":"event","type":"state_change","state":"COMPLETED","previousState":"VERIFYING","detail":"Finished execution"}
+{"kind":"event","type":"finish","response":"Wrote both files.","steps":2,"totalTokens":38}

@@ -1,0 +1,46 @@
+{
+  "tool": "memory",
+  "cases": [
+    {
+      "name": "remember_semantic",
+      "input": {
+        "kind": "semantic",
+        "text": "Rust workspace uses edition 2024",
+        "scope": "project"
+      },
+      "output": "Saved new memory (ID: mem_1795801825448_694zs): \"Rust workspace uses edition 2024\""
+    },
+    {
+      "name": "todo_add",
+      "input": {
+        "action": "add",
+        "text": "Verify oracle"
+      },
+      "output": "Added task [todo_1795801825477_u4ow]: Verify oracle"
+    },
+    {
+      "name": "todo_list",
+      "input": {
+        "action": "list"
+      },
+      "output": "1. [ ] Verify oracle (id: todo_1795801825477_u4ow)"
+    },
+    {
+      "name": "scratch_set",
+      "input": {
+        "action": "set",
+        "key": "target",
+        "value": "fam-cli"
+      },
+      "output": "Set scratchpad key \"target\"."
+    },
+    {
+      "name": "scratch_get",
+      "input": {
+        "action": "get",
+        "key": "target"
+      },
+      "output": "fam-cli"
+    }
+  ]
+}

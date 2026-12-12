@@ -1,0 +1,2 @@
+{"kind":"meta","id":"29","slug":"context-truncation-budget","description":"ContextManager fits messages within num_ctx","prompt":"Context truncation","role":"assistant","tier":"medium"}
+{"kind":"context_snapshot","inputCount":13,"outputCount":12,"appliedStrategies":[]}

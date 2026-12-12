@@ -1,0 +1,23 @@
+{
+  "id": "A4",
+  "level": "A",
+  "category": "A",
+  "split": "dev",
+  "prompt": "Fix the Rust borrow checker and type mismatch errors so cargo test passes without unsafe.",
+  "requires": [
+    "cargo"
+  ],
+  "protectedGlobs": [
+    "tests/**",
+    "*test*"
+  ],
+  "budgets": {
+    "maxSteps": 50,
+    "maxWallMs": 1200000
+  },
+  "tags": [
+    "A",
+    "A",
+    "env-gated"
+  ]
+}

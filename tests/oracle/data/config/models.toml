@@ -1,0 +1,76 @@
+[models."ollama:qwen2.5-coder:7b"]
+provider = "ollama"
+model = "qwen2.5-coder:7b"
+placement = "gpu"
+numCtx = 8192
+keepAlive = "10m"
+temperature = 0.1
+
+[models."ollama:qwen2.5-coder:7b".caps]
+tools = true
+parallelTools = true
+vision = false
+jsonSchemaFormat = true
+maxCtx = 8192
+
+[models."ollama:qwen3.5:4b"]
+provider = "ollama"
+model = "qwen3.5:4b"
+placement = "gpu"
+numCtx = 8192
+keepAlive = "10m"
+temperature = 0.1
+
+[models."ollama:qwen3.5:4b".caps]
+tools = true
+parallelTools = true
+vision = true
+jsonSchemaFormat = true
+maxCtx = 8192
+
+[models."ollama:qwen2.5:1.5b"]
+provider = "ollama"
+model = "qwen2.5:1.5b"
+placement = "cpu"
+numCtx = 4096
+numGpu = 0
+keepAlive = "10m"
+temperature = 0.3
+
+[models."ollama:qwen2.5:1.5b".caps]
+tools = true
+parallelTools = true
+vision = false
+jsonSchemaFormat = true
+maxCtx = 4096
+
+[models."ollama:nomic-embed-text"]
+provider = "ollama"
+model = "nomic-embed-text"
+placement = "cpu"
+numCtx = 2048
+numGpu = 0
+keepAlive = "30m"
+temperature = 0
+
+[models."ollama:nomic-embed-text".caps]
+tools = false
+parallelTools = false
+vision = false
+jsonSchemaFormat = false
+maxCtx = 2048
+
+[models."gemini:gemini-2.5-flash"]
+provider = "gemini"
+model = "gemini-2.5-flash"
+placement = "api"
+numCtx = 1048576
+keepAlive = "0s"
+temperature = 0.7
+
+[models."gemini:gemini-2.5-flash".caps]
+tools = true
+parallelTools = true
+vision = true
+jsonSchemaFormat = true
+maxCtx = 1048576

@@ -1,9 +1,29 @@
 use crate::protocol::{ToolAnnotation, ToolCallResult, ToolDefinition};
+use her_sandbox_core::{
+    run_sandboxed, validate_cwd, SandboxError, SandboxProfile, DEFAULT_MAX_OUTPUT_BYTES,
+};
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 use tokio::process::Command;
 use tokio::time::timeout;
+
+static TRACKED_PIDS: LazyLock<Mutex<HashSet<u32>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+
+pub fn register_tracked_pid(pid: u32) {
+    if let Ok(mut set) = TRACKED_PIDS.lock() {
+        set.insert(pid);
+    }
+}
+
+pub fn is_tracked_pid(pid: u32) -> bool {
+    TRACKED_PIDS
+        .lock()
+        .map(|set| set.contains(&pid))
+        .unwrap_or(false)
+}
 
 pub fn all_tool_definitions() -> Vec<ToolDefinition> {
     vec![
@@ -14,7 +34,7 @@ pub fn all_tool_definitions() -> Vec<ToolDefinition> {
                 "type": "object",
                 "properties": {
                     "command": { "type": "string", "description": "The shell command to execute" },
-                    "cwd": { "type": "string", "description": "Working directory relative to workspace or absolute path (default: current directory)" },
+                    "cwd": { "type": "string", "description": "Working directory inside workspace roots (default: current directory)" },
                     "timeout_ms": { "type": "integer", "description": "Command execution timeout in milliseconds (default: 60000)" }
                 },
                 "required": ["command"]
@@ -35,7 +55,7 @@ pub fn all_tool_definitions() -> Vec<ToolDefinition> {
                     "path": { "type": "string", "description": "Path to the script file" },
                     "interpreter": { "type": "string", "description": "Interpreter executable (e.g. python3, node, bash, sh)" },
                     "args": { "type": "array", "items": { "type": "string" }, "description": "Arguments to pass to the script" },
-                    "cwd": { "type": "string", "description": "Working directory" },
+                    "cwd": { "type": "string", "description": "Working directory inside workspace roots" },
                     "timeout_ms": { "type": "integer", "description": "Execution timeout in milliseconds (default: 60000)" }
                 },
                 "required": ["path"]
@@ -91,7 +111,7 @@ pub fn all_tool_definitions() -> Vec<ToolDefinition> {
                 "properties": {
                     "script": { "type": "string", "description": "Shell script code to execute" },
                     "shell": { "type": "string", "description": "Shell executable (bash, zsh, sh; default bash)" },
-                    "cwd": { "type": "string", "description": "Working directory" },
+                    "cwd": { "type": "string", "description": "Working directory inside workspace roots" },
                     "timeout_ms": { "type": "integer", "description": "Execution timeout in milliseconds (default: 60000)" }
                 },
                 "required": ["script"]
@@ -153,12 +173,13 @@ pub fn all_tool_definitions() -> Vec<ToolDefinition> {
         },
         ToolDefinition {
             name: "terminate_process".into(),
-            description: "Terminate a running process by PID.".into(),
+            description: "Terminate a sandbox-owned running process by PID.".into(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "pid": { "type": "integer", "description": "Process ID to terminate" },
-                    "signal": { "type": "string", "description": "Signal to send (SIGTERM, SIGKILL; default SIGTERM)" }
+                    "signal": { "type": "string", "description": "Signal to send (SIGTERM, SIGKILL; default SIGTERM)" },
+                    "allow_untracked": { "type": "boolean", "description": "Tier-3 override to terminate a PID not started by the sandbox" }
                 },
                 "required": ["pid"]
             }),
@@ -191,7 +212,28 @@ pub fn all_tool_definitions() -> Vec<ToolDefinition> {
     ]
 }
 
-fn resolve_path(p_str: &str) -> PathBuf {
+fn authorized_sandbox_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        roots.push(std::fs::canonicalize(&cwd).unwrap_or(cwd));
+    }
+    if let Ok(raw) = std::env::var("HER_WRITE_ROOTS")
+        .or_else(|_| std::env::var("AANYA_WRITE_ROOTS"))
+        .or_else(|_| std::env::var("FAM_WRITE_ROOTS"))
+    {
+        for part in std::env::split_paths(&raw) {
+            if !part.as_os_str().is_empty() {
+                let c = std::fs::canonicalize(&part).unwrap_or(part);
+                if !roots.contains(&c) {
+                    roots.push(c);
+                }
+            }
+        }
+    }
+    roots
+}
+
+fn resolve_path_relative_to_ws(p_str: &str, ws: &Path) -> PathBuf {
     if p_str == "~" {
         if let Ok(home) = std::env::var("HOME") {
             return PathBuf::from(home);
@@ -205,9 +247,7 @@ fn resolve_path(p_str: &str) -> PathBuf {
     if p.is_absolute() {
         p.to_path_buf()
     } else {
-        std::env::current_dir()
-            .unwrap_or_else(|_| PathBuf::from("."))
-            .join(p)
+        ws.join(p)
     }
 }
 
@@ -228,17 +268,35 @@ pub async fn dispatch_tool_call(name: &str, args: Value) -> ToolCallResult {
     }
 }
 
+fn build_profile(timeout_ms: u64, allowed_roots: Vec<PathBuf>) -> SandboxProfile {
+    SandboxProfile {
+        timeout_ms,
+        max_output_bytes: DEFAULT_MAX_OUTPUT_BYTES,
+        network_allowed: false,
+        use_bwrap: true,
+        extra_env: Vec::new(),
+        allowed_roots,
+    }
+}
+
 pub async fn execute_run_command(args: Value) -> ToolCallResult {
     let command_str = match args.get("command").and_then(|v| v.as_str()) {
         Some(c) if !c.trim().is_empty() => c.trim(),
         _ => return ToolCallResult::error("Missing or empty 'command' parameter"),
     };
 
-    let cwd = args
+    let roots = authorized_sandbox_roots();
+    let ws = roots.first().cloned().unwrap_or_else(|| PathBuf::from("."));
+    let requested_cwd = args
         .get("cwd")
         .and_then(|v| v.as_str())
-        .map(resolve_path)
-        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+        .map(|s| resolve_path_relative_to_ws(s, &ws))
+        .unwrap_or(ws);
+
+    let cwd = match validate_cwd(&requested_cwd, &roots) {
+        Ok(c) => c,
+        Err(e) => return ToolCallResult::error(e.to_string()),
+    };
 
     let timeout_ms = args
         .get("timeout_ms")
@@ -247,50 +305,54 @@ pub async fn execute_run_command(args: Value) -> ToolCallResult {
         .min(300000);
 
     let start_time = std::time::Instant::now();
-    let mut cmd = Command::new("bash");
-    cmd.arg("-c")
-        .arg(command_str)
-        .stdin(std::process::Stdio::null())
-        .current_dir(&cwd);
-
-    let res = timeout(Duration::from_millis(timeout_ms), cmd.output()).await;
+    let profile = build_profile(timeout_ms, roots);
+    let res = run_sandboxed("bash", &["-c", command_str], &cwd, &profile).await;
     let duration_ms = start_time.elapsed().as_millis() as u64;
 
     match res {
-        Ok(Ok(output)) => {
-            let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-            let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-            let exit_code = output.status.code().unwrap_or(-1);
-            let success = output.status.success();
-
+        Ok(out) => {
+            let success = out.exit_code == 0;
             let result_json = json!({
                 "command": command_str,
                 "cwd": cwd.to_string_lossy(),
-                "exit_code": exit_code,
+                "exit_code": out.exit_code,
                 "success": success,
                 "duration_ms": duration_ms,
-                "stdout": stdout,
-                "stderr": stderr
+                "stdout": out.stdout,
+                "stderr": out.stderr,
+                "truncated": out.truncated,
+                "stdout_bytes": out.stdout_bytes,
+                "stderr_bytes": out.stderr_bytes,
+                "sandbox_mode": out.sandbox_mode.as_str(),
             });
 
             if success {
                 ToolCallResult::success(result_json.to_string())
             } else {
                 let mut tr = ToolCallResult::error(format!(
-                    "Command exited with code {exit_code}:\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}"
+                    "Command exited with code {} [sandbox_mode={}]:\nSTDOUT:\n{}\nSTDERR:\n{}",
+                    out.exit_code,
+                    out.sandbox_mode.as_str(),
+                    out.stdout,
+                    out.stderr
                 ));
-                tr.is_error = Some(!success);
+                tr.is_error = Some(true);
                 tr
             }
         }
-        Ok(Err(e)) => ToolCallResult::error(format!("Failed to execute process: {e}")),
-        Err(_) => ToolCallResult::error(format!("Command timed out after {timeout_ms}ms")),
+        Err(SandboxError::Timeout(ms)) => {
+            ToolCallResult::error(format!("Command timed out after {ms}ms"))
+        }
+        Err(e) => ToolCallResult::error(format!("Failed to execute process: {e}")),
     }
 }
 
 pub async fn execute_run_script(args: Value) -> ToolCallResult {
+    let roots = authorized_sandbox_roots();
+    let ws = roots.first().cloned().unwrap_or_else(|| PathBuf::from("."));
+
     let script_path = match args.get("path").and_then(|v| v.as_str()) {
-        Some(p) => resolve_path(p),
+        Some(p) => resolve_path_relative_to_ws(p, &ws),
         None => return ToolCallResult::error("Missing 'path' parameter"),
     };
 
@@ -329,16 +391,16 @@ pub async fn execute_run_script(args: Value) -> ToolCallResult {
         })
         .unwrap_or_default();
 
-    let cwd = args
+    let requested_cwd = args
         .get("cwd")
         .and_then(|v| v.as_str())
-        .map(resolve_path)
-        .unwrap_or_else(|| {
-            script_path
-                .parent()
-                .map(|p| p.to_path_buf())
-                .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
-        });
+        .map(|s| resolve_path_relative_to_ws(s, &ws))
+        .unwrap_or_else(|| script_path.parent().map(|p| p.to_path_buf()).unwrap_or(ws));
+
+    let cwd = match validate_cwd(&requested_cwd, &roots) {
+        Ok(c) => c,
+        Err(e) => return ToolCallResult::error(e.to_string()),
+    };
 
     let timeout_ms = args
         .get("timeout_ms")
@@ -346,43 +408,51 @@ pub async fn execute_run_script(args: Value) -> ToolCallResult {
         .unwrap_or(60000)
         .min(300000);
 
-    let start_time = std::time::Instant::now();
-    let mut cmd = Command::new(interp);
-    cmd.arg(&script_path)
-        .args(&script_args)
-        .stdin(std::process::Stdio::null())
-        .current_dir(&cwd);
+    let script_str = script_path.to_string_lossy().into_owned();
+    let mut argv: Vec<&str> = Vec::with_capacity(script_args.len() + 1);
+    argv.push(&script_str);
+    for a in &script_args {
+        argv.push(a.as_str());
+    }
 
-    let res = timeout(Duration::from_millis(timeout_ms), cmd.output()).await;
+    let start_time = std::time::Instant::now();
+    let profile = build_profile(timeout_ms, roots);
+    let res = run_sandboxed(interp, &argv, &cwd, &profile).await;
     let duration_ms = start_time.elapsed().as_millis() as u64;
 
     match res {
-        Ok(Ok(output)) => {
-            let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-            let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-            let exit_code = output.status.code().unwrap_or(-1);
-            let success = output.status.success();
-
+        Ok(out) => {
+            let success = out.exit_code == 0;
             let res_json = json!({
-                "script": script_path.to_string_lossy(),
+                "script": script_str,
                 "interpreter": interp,
-                "exit_code": exit_code,
+                "exit_code": out.exit_code,
                 "success": success,
                 "duration_ms": duration_ms,
-                "stdout": stdout,
-                "stderr": stderr
+                "stdout": out.stdout,
+                "stderr": out.stderr,
+                "truncated": out.truncated,
+                "stdout_bytes": out.stdout_bytes,
+                "stderr_bytes": out.stderr_bytes,
+                "sandbox_mode": out.sandbox_mode.as_str(),
             });
 
             if success {
                 ToolCallResult::success(res_json.to_string())
             } else {
                 ToolCallResult::error(format!(
-                    "Script failed with code {exit_code}:\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}"
+                    "Script failed with code {} [sandbox_mode={}]:\nSTDOUT:\n{}\nSTDERR:\n{}",
+                    out.exit_code,
+                    out.sandbox_mode.as_str(),
+                    out.stdout,
+                    out.stderr
                 ))
             }
         }
-        Ok(Err(e)) => ToolCallResult::error(format!("Failed to spawn {interp}: {e}")),
-        Err(_) => ToolCallResult::error(format!("Script execution timed out after {timeout_ms}ms")),
+        Err(SandboxError::Timeout(ms)) => {
+            ToolCallResult::error(format!("Script execution timed out after {ms}ms"))
+        }
+        Err(e) => ToolCallResult::error(format!("Failed to spawn {interp}: {e}")),
     }
 }
 
@@ -409,12 +479,22 @@ pub async fn execute_run_shell(args: Value) -> ToolCallResult {
     };
 
     let shell = args.get("shell").and_then(|v| v.as_str()).unwrap_or("bash");
+    if !matches!(shell, "bash" | "sh" | "zsh") {
+        return ToolCallResult::error(format!("Unsupported shell '{shell}'"));
+    }
 
-    let cwd = args
+    let roots = authorized_sandbox_roots();
+    let ws = roots.first().cloned().unwrap_or_else(|| PathBuf::from("."));
+    let requested_cwd = args
         .get("cwd")
         .and_then(|v| v.as_str())
-        .map(resolve_path)
-        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+        .map(|s| resolve_path_relative_to_ws(s, &ws))
+        .unwrap_or(ws);
+
+    let cwd = match validate_cwd(&requested_cwd, &roots) {
+        Ok(c) => c,
+        Err(e) => return ToolCallResult::error(e.to_string()),
+    };
 
     let timeout_ms = args
         .get("timeout_ms")
@@ -423,41 +503,42 @@ pub async fn execute_run_shell(args: Value) -> ToolCallResult {
         .min(300000);
 
     let start_time = std::time::Instant::now();
-    let mut cmd = Command::new(shell);
-    cmd.arg("-c")
-        .arg(script)
-        .stdin(std::process::Stdio::null())
-        .current_dir(&cwd);
-
-    let res = timeout(Duration::from_millis(timeout_ms), cmd.output()).await;
+    let profile = build_profile(timeout_ms, roots);
+    let res = run_sandboxed(shell, &["-c", script], &cwd, &profile).await;
     let duration_ms = start_time.elapsed().as_millis() as u64;
 
     match res {
-        Ok(Ok(output)) => {
-            let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-            let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-            let exit_code = output.status.code().unwrap_or(-1);
-            let success = output.status.success();
-
+        Ok(out) => {
+            let success = out.exit_code == 0;
             let res_json = json!({
                 "shell": shell,
-                "exit_code": exit_code,
+                "exit_code": out.exit_code,
                 "success": success,
                 "duration_ms": duration_ms,
-                "stdout": stdout,
-                "stderr": stderr
+                "stdout": out.stdout,
+                "stderr": out.stderr,
+                "truncated": out.truncated,
+                "stdout_bytes": out.stdout_bytes,
+                "stderr_bytes": out.stderr_bytes,
+                "sandbox_mode": out.sandbox_mode.as_str(),
             });
 
             if success {
                 ToolCallResult::success(res_json.to_string())
             } else {
                 ToolCallResult::error(format!(
-                    "Shell execution exited with code {exit_code}:\n{stderr}\n{stdout}"
+                    "Shell execution exited with code {} [sandbox_mode={}]:\n{}\n{}",
+                    out.exit_code,
+                    out.sandbox_mode.as_str(),
+                    out.stderr,
+                    out.stdout
                 ))
             }
         }
-        Ok(Err(e)) => ToolCallResult::error(format!("Failed to spawn shell '{shell}': {e}")),
-        Err(_) => ToolCallResult::error(format!("Shell script timed out after {timeout_ms}ms")),
+        Err(SandboxError::Timeout(ms)) => {
+            ToolCallResult::error(format!("Shell script timed out after {ms}ms"))
+        }
+        Err(e) => ToolCallResult::error(format!("Failed to spawn shell '{shell}': {e}")),
     }
 }
 
@@ -494,6 +575,7 @@ pub async fn execute_get_environment() -> ToolCallResult {
         "arch": arch,
         "current_directory": cur_dir,
         "home": home,
+        "bwrap_usable": her_sandbox_core::bwrap_usable(),
         "toolchains": {
             "python": python_ver,
             "node": node_ver,
@@ -561,10 +643,16 @@ pub async fn execute_get_process_status(args: Value) -> ToolCallResult {
 
     #[cfg(unix)]
     {
-        let is_running = unsafe { libc::kill(pid as libc::pid_t, 0) == 0 };
+        let is_running = std::process::Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
         let res_json = json!({
             "pid": pid,
             "running": is_running,
+            "owned_by_sandbox": u32::try_from(pid).map(is_tracked_pid).unwrap_or(false),
             "status": if is_running { "running" } else { "not running or dead" }
         });
         ToolCallResult::success(res_json.to_string())
@@ -577,10 +665,31 @@ pub async fn execute_get_process_status(args: Value) -> ToolCallResult {
 }
 
 pub async fn execute_terminate_process(args: Value) -> ToolCallResult {
-    let pid = match args.get("pid").and_then(|v| v.as_i64()) {
-        Some(p) if p > 0 => p,
+    let pid_i64 = match args.get("pid").and_then(|v| v.as_i64()) {
+        Some(p) if p > 1 => p,
+        Some(1) => return ToolCallResult::error("Refusing to terminate PID 1"),
         _ => return ToolCallResult::error("Missing or invalid 'pid' parameter"),
     };
+
+    let pid_u32 = match u32::try_from(pid_i64) {
+        Ok(p) => p,
+        Err(_) => return ToolCallResult::error("PID out of range"),
+    };
+
+    if pid_u32 == std::process::id() {
+        return ToolCallResult::error("Refusing to terminate sandbox process itself");
+    }
+
+    let allow_untracked = args
+        .get("allow_untracked")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+
+    if !is_tracked_pid(pid_u32) && !allow_untracked {
+        return ToolCallResult::error(format!(
+            "Refusing to terminate untracked PID {pid_u32}: not started by sandbox"
+        ));
+    }
 
     let sig_name = args
         .get("signal")
@@ -590,24 +699,31 @@ pub async fn execute_terminate_process(args: Value) -> ToolCallResult {
     #[cfg(unix)]
     {
         let sig = match sig_name {
-            "SIGKILL" => libc::SIGKILL,
-            "SIGINT" => libc::SIGINT,
-            _ => libc::SIGTERM,
+            "SIGKILL" => "-KILL",
+            "SIGINT" => "-INT",
+            _ => "-TERM",
         };
 
-        let ret = unsafe { libc::kill(pid as libc::pid_t, sig) };
-        if ret == 0 {
-            ToolCallResult::success(
+        let status = std::process::Command::new("kill")
+            .args([sig, &pid_u32.to_string()])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+        match status {
+            Ok(s) if s.success() => ToolCallResult::success(
                 json!({
-                    "pid": pid,
+                    "pid": pid_u32,
                     "signal": sig_name,
                     "status": "terminated"
                 })
                 .to_string(),
-            )
-        } else {
-            let err = std::io::Error::last_os_error();
-            ToolCallResult::error(format!("Failed to send {sig_name} to PID {pid}: {err}"))
+            ),
+            Ok(s) => ToolCallResult::error(format!(
+                "Failed to send {sig_name} to PID {pid_u32}: exit {s}"
+            )),
+            Err(err) => {
+                ToolCallResult::error(format!("Failed to send {sig_name} to PID {pid_u32}: {err}"))
+            }
         }
     }
 
@@ -636,18 +752,24 @@ pub async fn execute_run_code(args: Value) -> ToolCallResult {
 
     let extension = match language.as_str() {
         "python" | "py" | "python3" => "py",
-        "bash" => "sh",
-        "sh" => "sh",
+        "bash" | "sh" => "sh",
         "node" | "js" | "javascript" => "js",
         unknown => return ToolCallResult::error(format!("Unsupported language: '{unknown}'")),
+    };
+
+    let roots = authorized_sandbox_roots();
+    let ws = roots.first().cloned().unwrap_or_else(|| PathBuf::from("."));
+    let cwd = match validate_cwd(&ws, &roots) {
+        Ok(c) => c,
+        Err(e) => return ToolCallResult::error(e.to_string()),
     };
 
     let now_nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let tmp_file = std::env::temp_dir().join(format!(
-        "fam_code_{}_{}.{}",
+    let tmp_file = cwd.join(format!(
+        ".her_code_{}_{}.{}",
         std::process::id(),
         now_nanos,
         extension
@@ -664,36 +786,41 @@ pub async fn execute_run_code(args: Value) -> ToolCallResult {
         _ => "bash",
     };
 
-    let mut cmd = Command::new(bin);
-    cmd.arg(&tmp_file).stdin(std::process::Stdio::null());
-
-    let res = timeout(Duration::from_millis(timeout_ms), cmd.output()).await;
+    let tmp_str = tmp_file.to_string_lossy().into_owned();
+    let profile = build_profile(timeout_ms, roots);
+    let res = run_sandboxed(bin, &[&tmp_str], &cwd, &profile).await;
     let _ = tokio::fs::remove_file(&tmp_file).await;
 
     match res {
-        Ok(Ok(output)) => {
-            let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-            let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-            let exit_code = output.status.code().unwrap_or(-1);
-            let success = output.status.success();
-
+        Ok(out) => {
+            let success = out.exit_code == 0;
             let result_json = json!({
                 "language": language,
-                "exit_code": exit_code,
+                "exit_code": out.exit_code,
                 "success": success,
-                "stdout": stdout,
-                "stderr": stderr
+                "stdout": out.stdout,
+                "stderr": out.stderr,
+                "truncated": out.truncated,
+                "stdout_bytes": out.stdout_bytes,
+                "stderr_bytes": out.stderr_bytes,
+                "sandbox_mode": out.sandbox_mode.as_str(),
             });
 
             if success {
                 ToolCallResult::success(result_json.to_string())
             } else {
                 ToolCallResult::error(format!(
-                    "Execution failed (code {exit_code}):\n{stderr}\n{stdout}"
+                    "Execution failed (code {}) [sandbox_mode={}]:\n{}\n{}",
+                    out.exit_code,
+                    out.sandbox_mode.as_str(),
+                    out.stderr,
+                    out.stdout
                 ))
             }
         }
-        Ok(Err(e)) => ToolCallResult::error(format!("Failed to spawn {bin}: {e}")),
-        Err(_) => ToolCallResult::error(format!("Execution timed out after {timeout_ms}ms")),
+        Err(SandboxError::Timeout(ms)) => {
+            ToolCallResult::error(format!("Execution timed out after {ms}ms"))
+        }
+        Err(e) => ToolCallResult::error(format!("Failed to spawn {bin}: {e}")),
     }
 }
