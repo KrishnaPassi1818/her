@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use tokio_util::sync::CancellationToken;
 
 #[derive(Debug, Error)]
 pub enum McpError {
@@ -15,6 +16,8 @@ pub enum McpError {
     Json(#[from] serde_json::Error),
     #[error("MCP protocol error: {0}")]
     Protocol(String),
+    #[error("MCP call cancelled")]
+    Cancelled,
     #[error("circuit breaker open for MCP server '{0}'")]
     CircuitOpen(String),
 }
@@ -167,11 +170,52 @@ impl McpStdioClient {
         Ok(serde_json::from_value(tools_val)?)
     }
 
+    async fn read_response_for_id(
+        &mut self,
+        expected_id: u64,
+    ) -> Result<serde_json::Value, McpError> {
+        loop {
+            let val = self.read_response().await?;
+            match val.get("id").and_then(serde_json::Value::as_u64) {
+                Some(id) if id == expected_id => return Ok(val),
+                Some(_) | None => {
+                    // Discard stale responses and ignore server notifications while awaiting our id.
+                }
+            }
+        }
+    }
+
+    async fn send_cancelled_notification(&mut self, request_id: u64) {
+        let _ = self
+            .send_json(&serde_json::json!({
+                "jsonrpc": "2.0",
+                "method": "notifications/cancelled",
+                "params": {
+                    "requestId": request_id,
+                    "reason": "cancelled by client"
+                }
+            }))
+            .await;
+    }
+
     pub async fn call_tool(
         &mut self,
         name: &str,
         arguments: serde_json::Value,
     ) -> Result<serde_json::Value, McpError> {
+        self.call_tool_cancellable(name, arguments, CancellationToken::new())
+            .await
+    }
+
+    pub async fn call_tool_cancellable(
+        &mut self,
+        name: &str,
+        arguments: serde_json::Value,
+        cancel: CancellationToken,
+    ) -> Result<serde_json::Value, McpError> {
+        if cancel.is_cancelled() {
+            return Err(McpError::Cancelled);
+        }
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         self.send_json(&serde_json::json!({
             "jsonrpc": "2.0",
@@ -180,13 +224,22 @@ impl McpStdioClient {
             "params": { "name": name, "arguments": arguments }
         }))
         .await?;
-        self.read_response().await
+
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => {
+                self.send_cancelled_notification(id).await;
+                Err(McpError::Cancelled)
+            }
+            res = self.read_response_for_id(id) => res,
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     #[test]
     fn aliasing_and_circuit_breaker() {
@@ -197,5 +250,44 @@ mod tests {
         assert!(sup.is_open());
         sup.record_success();
         assert!(!sup.is_open());
+    }
+
+    #[tokio::test]
+    async fn cancelled_call_tool_aborts_promptly_and_sends_notification() {
+        let Ok(tmp) = tempfile::tempdir() else {
+            return;
+        };
+        let log_path = tmp.path().join("mcp_in.log");
+        let script = format!(
+            "while IFS= read -r line; do \
+               printf '%s\\n' \"$line\" >> '{}'; \
+               case \"$line\" in \
+                 *initialize*) printf '{{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{{\"capabilities\":{{}}}}}}\\n' ;; \
+                 *tools/call*) (sleep 2) & ;; \
+               esac; \
+             done",
+            log_path.display()
+        );
+        let Ok(mut client) = McpStdioClient::connect("sh", &["-c", &script]).await else {
+            return;
+        };
+        let cancel = CancellationToken::new();
+        let cancel_bg = cancel.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(60)).await;
+            cancel_bg.cancel();
+        });
+        let started = std::time::Instant::now();
+        let res = client
+            .call_tool_cancellable("slow_op", serde_json::json!({}), cancel)
+            .await;
+        assert!(matches!(res, Err(McpError::Cancelled)));
+        assert!(started.elapsed() < Duration::from_secs(2));
+        tokio::time::sleep(Duration::from_millis(40)).await;
+        let logged = std::fs::read_to_string(&log_path).unwrap_or_default();
+        assert!(
+            logged.contains("notifications/cancelled"),
+            "expected notifications/cancelled in log: {logged}"
+        );
     }
 }

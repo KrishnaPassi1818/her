@@ -10,6 +10,7 @@ use std::time::Duration;
 use thiserror::Error;
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
+use tokio_util::sync::CancellationToken;
 
 pub const DEFAULT_MAX_OUTPUT_BYTES: usize = 256 * 1024;
 
@@ -23,6 +24,8 @@ pub enum SandboxError {
     Io(#[from] std::io::Error),
     #[error("command timed out after {0}ms")]
     Timeout(u64),
+    #[error("command cancelled")]
+    Cancelled,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -463,6 +466,40 @@ pub async fn run_sandboxed(
     cwd: &Path,
     profile: &SandboxProfile,
 ) -> Result<CommandOutput, SandboxError> {
+    run_sandboxed_cancellable(program, args, cwd, profile, CancellationToken::new()).await
+}
+
+async fn terminate_process_group_gracefully(
+    child: &mut tokio::process::Child,
+    pgid: Option<u32>,
+    grace_ticks: usize,
+) {
+    if let Some(id) = pgid {
+        kill_process_group_sync(id, false);
+        for _ in 0..grace_ticks {
+            if matches!(child.try_wait(), Ok(Some(_))) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        kill_process_group_sync(id, true);
+    }
+    let _ = child.kill().await;
+    let _ = child.wait().await;
+}
+
+/// Cancellable variant of [`run_sandboxed`] that terminates the entire spawned process group
+/// when `cancel` is triggered or `profile.timeout_ms` elapses.
+pub async fn run_sandboxed_cancellable(
+    program: &str,
+    args: &[&str],
+    cwd: &Path,
+    profile: &SandboxProfile,
+    cancel: CancellationToken,
+) -> Result<CommandOutput, SandboxError> {
+    if cancel.is_cancelled() {
+        return Err(SandboxError::Cancelled);
+    }
     let valid_cwd = validate_cwd(cwd, &profile.allowed_roots)?;
     let (mut cmd, sandbox_mode) = build_sandbox_command(program, args, &valid_cwd, profile);
 
@@ -487,38 +524,41 @@ pub async fn run_sandboxed(
         }
     });
 
-    let wait_res =
-        tokio::time::timeout(Duration::from_millis(profile.timeout_ms), child.wait()).await;
+    let deadline = tokio::time::sleep(Duration::from_millis(profile.timeout_ms));
+    tokio::pin!(deadline);
 
-    let status = match wait_res {
-        Ok(Ok(status)) => {
+    let status = tokio::select! {
+        biased;
+        () = cancel.cancelled() => {
+            terminate_process_group_gracefully(&mut child, pgid, 4).await;
             guard.disarm();
-            status
+            stdout_task.abort();
+            stderr_task.abort();
+            return Err(SandboxError::Cancelled);
         }
-        Ok(Err(e)) => {
-            if let Some(id) = pgid {
-                kill_process_group_sync(id, true);
-            }
-            guard.disarm();
-            return Err(SandboxError::Io(e));
-        }
-        Err(_) => {
-            if let Some(id) = pgid {
-                kill_process_group_sync(id, false);
-                for _ in 0..40 {
-                    if matches!(child.try_wait(), Ok(Some(_))) {
-                        break;
-                    }
-                    tokio::time::sleep(Duration::from_millis(50)).await;
-                }
-                kill_process_group_sync(id, true);
-            }
-            let _ = child.kill().await;
-            let _ = child.wait().await;
+        () = &mut deadline => {
+            terminate_process_group_gracefully(&mut child, pgid, 40).await;
             guard.disarm();
             stdout_task.abort();
             stderr_task.abort();
             return Err(SandboxError::Timeout(profile.timeout_ms));
+        }
+        wait_res = child.wait() => {
+            match wait_res {
+                Ok(status) => {
+                    guard.disarm();
+                    status
+                }
+                Err(e) => {
+                    if let Some(id) = pgid {
+                        kill_process_group_sync(id, true);
+                    }
+                    guard.disarm();
+                    stdout_task.abort();
+                    stderr_task.abort();
+                    return Err(SandboxError::Io(e));
+                }
+            }
         }
     };
 
@@ -608,5 +648,43 @@ mod tests {
         assert!(!is_safe_env_key("GEMINI_API_KEY"));
         assert!(!is_safe_env_key("MISTRAL_API_KEY"));
         assert!(!is_safe_env_key("MY_SECRET_TOKEN"));
+    }
+
+    #[tokio::test]
+    async fn sandbox_cancels_promptly_and_kills_process_group() {
+        let Ok(tmp) = tempfile::tempdir() else {
+            return;
+        };
+        let pid_file = tmp.path().join("child.pid");
+        let script = format!("sleep 30 & echo $! > '{}'; wait", pid_file.display());
+        let cancel = CancellationToken::new();
+        let cancel_bg = cancel.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(120)).await;
+            cancel_bg.cancel();
+        });
+        let started = std::time::Instant::now();
+        let res = run_sandboxed_cancellable(
+            "sh",
+            &["-c", &script],
+            tmp.path(),
+            &SandboxProfile {
+                timeout_ms: 15_000,
+                use_bwrap: false,
+                allowed_roots: vec![tmp.path().to_path_buf()],
+                ..Default::default()
+            },
+            cancel,
+        )
+        .await;
+        assert!(matches!(res, Err(SandboxError::Cancelled)));
+        assert!(started.elapsed() < Duration::from_secs(3));
+        if let Ok(pid_str) = std::fs::read_to_string(&pid_file)
+            && let Ok(pid) = pid_str.trim().parse::<u32>()
+        {
+            tokio::time::sleep(Duration::from_millis(80)).await;
+            let alive = std::path::PathBuf::from(format!("/proc/{pid}")).exists();
+            assert!(!alive, "orphaned child pid {pid} survived cancellation");
+        }
     }
 }

@@ -101,7 +101,7 @@ pub fn migrate_fam_home(
     };
 
     if let Some(db_path) = src_db {
-        let src = MemoryDatabase::open(&db_path)?;
+        let src = MemoryDatabase::open_read_only(&db_path)?;
         let items = src.list_active(10_000)?;
         report.memory_items_verified = items.len();
         if !dry_run {

@@ -916,7 +916,6 @@ dependencies = [
 name = "fam-mcp"
 version = "0.1.0"
 dependencies = [
- "fam-tools",
  "fam-types",
  "futures",
  "serde",
@@ -924,6 +923,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]
@@ -997,11 +997,11 @@ name = "fam-sandbox-core"
 version = "0.1.0"
 dependencies = [
  "cap-std",
- "fam-types",
  "serde",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]
@@ -1092,6 +1092,7 @@ version = "0.1.0"
 dependencies = [
  "fam-policy",
  "fam-sandbox-core",
+ "fam-session",
  "fam-tools",
  "fam-types",
  "futures",
@@ -1157,6 +1158,7 @@ dependencies = [
 name = "fam-tools-shell"
 version = "0.1.0"
 dependencies = [
+ "fam-policy",
  "fam-sandbox-core",
  "fam-tools",
  "fam-types",

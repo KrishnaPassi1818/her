@@ -12,12 +12,13 @@ use fam_memory::{MemoryDatabase, migrate_fam_home};
 use fam_policy::{ApprovalMode, PolicyOptions, collect_write_roots};
 use fam_provider::ollama::{OllamaConfig, OllamaProvider};
 use fam_sandbox_core::{WorkspaceRoot, bwrap_available, bwrap_usable};
+use fam_session::CheckpointManager;
 use fam_tools::ToolRegistry;
 use fam_tools_code::TestRunTool;
 use fam_tools_db::SqlQueryTool;
 use fam_tools_fs::{
-    DeleteFileTool, EditFileTool, FileInfoTool, GlobTool, ListDirTool, MoveFileTool, ReadFileTool,
-    WriteFileTool,
+    DeleteFileTool, EditFileTool, FileInfoTool, FsUndoTool, GlobTool, ListDirTool, MoveFileTool,
+    ReadFileTool, WriteFileTool,
 };
 use fam_tools_git::GitTool;
 use fam_tools_office::DocxReadTool;
@@ -230,7 +231,11 @@ fn load_effective_config(
     })?)
 }
 
-fn build_tool_registry(workspace_root: &Path, cfg: Option<&FamConfig>) -> Result<ToolRegistry> {
+fn build_tool_registry(
+    workspace_root: &Path,
+    cfg: Option<&FamConfig>,
+    checkpoints: Option<Arc<std::sync::Mutex<CheckpointManager>>>,
+) -> Result<ToolRegistry> {
     let root = Arc::new(WorkspaceRoot::open(workspace_root)?);
     let mut reg = ToolRegistry::new();
     reg.register(Arc::new(ReadFileTool::new(Arc::clone(&root))));
@@ -241,6 +246,9 @@ fn build_tool_registry(workspace_root: &Path, cfg: Option<&FamConfig>) -> Result
     reg.register(Arc::new(FileInfoTool::new(Arc::clone(&root))));
     reg.register(Arc::new(MoveFileTool::new(Arc::clone(&root))));
     reg.register(Arc::new(DeleteFileTool::new(Arc::clone(&root))));
+    if let Some(cp) = checkpoints {
+        reg.register(Arc::new(FsUndoTool::new(cp)));
+    }
     reg.register(Arc::new(GrepTool::new(Arc::clone(&root))));
     reg.register(Arc::new(RunCommandTool::new(Arc::clone(&root))));
     reg.register(Arc::new(GitTool::new(Arc::clone(&root))));
@@ -529,10 +537,14 @@ async fn run_headless(
         .strip_prefix("ollama:")
         .unwrap_or(&loaded_cfg.general.default_model)
         .to_owned();
+    let cwd = std::env::current_dir()?;
+    let checkpoints = Arc::new(std::sync::Mutex::new(CheckpointManager::new()));
     let mut cfg = AgentConfig {
         model: raw_model,
         role: loaded_cfg.general.default_role.clone(),
         max_steps: usize::try_from(loaded_cfg.general.max_steps).unwrap_or(30),
+        workspace_root: Some(cwd.clone()),
+        shared_checkpoints: Some(Arc::clone(&checkpoints)),
         ..Default::default()
     };
     if let Some(m) = model {
@@ -542,7 +554,6 @@ async fn run_headless(
         cfg.role = r;
     }
 
-    let cwd = std::env::current_dir()?;
     let policy = PolicyOptions {
         allow: loaded_cfg.policy.allow.clone(),
         deny: loaded_cfg.policy.deny.clone(),
@@ -562,7 +573,7 @@ async fn run_headless(
         None
     };
 
-    let mut registry = build_tool_registry(&cwd, Some(&loaded_cfg))?;
+    let mut registry = build_tool_registry(&cwd, Some(&loaded_cfg), Some(checkpoints))?;
     mcp_bridge::attach_mcp_servers(&loaded_cfg, &mut registry).await;
     let mut session = Session::spawn_with_policy(
         Arc::new(provider),
@@ -722,7 +733,7 @@ mod tests {
     async fn fs_read_file_is_tier_zero_and_allowed_in_default_mode() {
         let cfg_res = load_effective_config(None, None);
         assert!(cfg_res.is_ok());
-        let reg_res = build_tool_registry(Path::new("."), cfg_res.as_ref().ok());
+        let reg_res = build_tool_registry(Path::new("."), cfg_res.as_ref().ok(), None);
         assert!(reg_res.is_ok());
         if let (Ok(cfg), Ok(mut reg)) = (cfg_res, reg_res) {
             mcp_bridge::attach_mcp_servers(&cfg, &mut reg).await;

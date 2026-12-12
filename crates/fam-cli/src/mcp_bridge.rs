@@ -27,17 +27,30 @@ impl Tool for McpProxyTool {
 
     fn call(
         &self,
-        _ctx: ToolCtx,
+        ctx: ToolCtx,
         args: serde_json::Value,
     ) -> BoxFuture<'_, Result<ToolOutput, ToolError>> {
         Box::pin(async move {
-            let mut client = self.client.lock().await;
+            if ctx.cancel.is_cancelled() {
+                return Err(ToolError::Cancelled);
+            }
+            let mut client = tokio::select! {
+                biased;
+                () = ctx.cancel.cancelled() => return Err(ToolError::Cancelled),
+                guard = self.client.lock() => guard,
+            };
             let timeout_dur = Duration::from_millis(self.spec.timeout_ms.max(100));
-            let call_res =
-                tokio::time::timeout(timeout_dur, client.call_tool(&self.remote_name, args)).await;
+            let call_res = tokio::time::timeout(
+                timeout_dur,
+                client.call_tool_cancellable(&self.remote_name, args, ctx.cancel.clone()),
+            )
+            .await;
 
             let resp = match call_res {
                 Ok(Ok(r)) => r,
+                Ok(Err(fam_mcp::McpError::Cancelled)) => {
+                    return Err(ToolError::Cancelled);
+                }
                 Ok(Err(e)) => {
                     let msg = if self.server_name == "browser" {
                         annotate_browser_error(&self.spec.alias, &e.to_string())

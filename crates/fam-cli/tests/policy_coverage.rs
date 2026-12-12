@@ -1,12 +1,13 @@
 use fam_config::{LoadConfigOptions, load_config};
 use fam_desktop_core::register_all_desktop_tools;
 use fam_sandbox_core::WorkspaceRoot;
+use fam_session::CheckpointManager;
 use fam_tools::ToolRegistry;
 use fam_tools_code::TestRunTool;
 use fam_tools_db::SqlQueryTool;
 use fam_tools_fs::{
-    DeleteFileTool, EditFileTool, FileInfoTool, GlobTool, ListDirTool, MoveFileTool, ReadFileTool,
-    WriteFileTool,
+    DeleteFileTool, EditFileTool, FileInfoTool, FsUndoTool, GlobTool, ListDirTool, MoveFileTool,
+    ReadFileTool, WriteFileTool,
 };
 use fam_tools_git::GitTool;
 use fam_tools_office::DocxReadTool;
@@ -45,6 +46,9 @@ fn l2_every_registered_and_server_tool_has_explicit_policy_tier()
     reg.register(Arc::new(FileInfoTool::new(Arc::clone(&ws))));
     reg.register(Arc::new(MoveFileTool::new(Arc::clone(&ws))));
     reg.register(Arc::new(DeleteFileTool::new(Arc::clone(&ws))));
+    reg.register(Arc::new(FsUndoTool::new(Arc::new(std::sync::Mutex::new(
+        CheckpointManager::new(),
+    )))));
     reg.register(Arc::new(GrepTool::new(Arc::clone(&ws))));
     reg.register(Arc::new(RunCommandTool::new(Arc::clone(&ws))));
     reg.register(Arc::new(GitTool::new(Arc::clone(&ws))));

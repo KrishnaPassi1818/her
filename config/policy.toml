@@ -45,6 +45,7 @@ commandPrefixAllowlist = [
 "fs.move" = 1
 "fs.move_file" = 1
 "fs.rename" = 1
+"fs.undo" = 1
 "fs.batch_operations" = 1
 "fs.trash" = 2
 "fs.delete" = 4

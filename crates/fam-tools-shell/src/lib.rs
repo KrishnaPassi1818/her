@@ -1,6 +1,7 @@
 //! Sandboxed shell execution and background job management (`R-P4-03`).
 
-use fam_sandbox_core::{SandboxProfile, WorkspaceRoot, run_sandboxed};
+use fam_policy::parse_safe_argv;
+use fam_sandbox_core::{SandboxError, SandboxProfile, WorkspaceRoot, run_sandboxed_cancellable};
 use fam_tools::{Tool, ToolCtx, ToolError, ToolOutput};
 use fam_types::{Tier, ToolAnnotations, ToolSpec};
 use futures::future::BoxFuture;
@@ -63,7 +64,7 @@ impl Tool for RunCommandTool {
 
     fn call(
         &self,
-        _ctx: ToolCtx,
+        ctx: ToolCtx,
         input: serde_json::Value,
     ) -> BoxFuture<'_, Result<ToolOutput, ToolError>> {
         Box::pin(async move {
@@ -71,16 +72,36 @@ impl Tool for RunCommandTool {
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
             let profile = SandboxProfile {
                 timeout_ms: args.timeout_ms,
+                allowed_roots: vec![self.root.root_path().to_path_buf()],
                 ..Default::default()
             };
-            let out = run_sandboxed(
-                "sh",
-                &["-c", &args.command],
-                self.root.root_path(),
-                &profile,
-            )
-            .await
-            .map_err(|e| ToolError::Execution(e.to_string()))?;
+            let out = if let Some(argv) = parse_safe_argv(&args.command)
+                && let Some((program, rest)) = argv.split_first()
+            {
+                let rest_refs: Vec<&str> = rest.iter().map(String::as_str).collect();
+                run_sandboxed_cancellable(
+                    program,
+                    &rest_refs,
+                    self.root.root_path(),
+                    &profile,
+                    ctx.cancel,
+                )
+                .await
+            } else {
+                run_sandboxed_cancellable(
+                    "sh",
+                    &["-c", &args.command],
+                    self.root.root_path(),
+                    &profile,
+                    ctx.cancel,
+                )
+                .await
+            }
+            .map_err(|e| match e {
+                SandboxError::Cancelled => ToolError::Cancelled,
+                SandboxError::Timeout(ms) => ToolError::Timeout(ms),
+                other => ToolError::Execution(other.to_string()),
+            })?;
             Ok(ToolOutput {
                 content: serde_json::json!({
                     "exit_code": out.exit_code,

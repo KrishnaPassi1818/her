@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 fam-sandbox-core.workspace = true
+fam-session.workspace = true
 fam-tools.workspace = true
 fam-types.workspace = true
 futures.workspace = true

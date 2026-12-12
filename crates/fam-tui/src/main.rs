@@ -30,9 +30,17 @@ struct Args {
     #[arg(long)]
     stdio: bool,
 
-    /// Command to spawn the backend harness process
+    /// Command to spawn the backend harness process (executable followed by space-separated arguments, no shell)
     #[arg(long)]
     backend_cmd: Option<String>,
+
+    /// Explicit backend executable path (preferred over --backend-cmd)
+    #[arg(long)]
+    backend_bin: Option<String>,
+
+    /// Arguments passed directly to --backend-bin
+    #[arg(long = "backend-arg")]
+    backend_args: Vec<String>,
 
     /// Initial model
     #[arg(long)]
@@ -52,17 +60,29 @@ fn main() -> Result<()> {
     // Channel for messages from TUI to backend
     let (tui_tx, tui_rx) = mpsc::channel::<FromTuiMessage>();
 
-    // Determine backend connection
-    if let Some(cmd_str) = &args.backend_cmd {
-        // Spawn backend process
-        let mut child = Command::new("sh")
-            .arg("-c")
-            .arg(cmd_str)
+    // Determine backend connection without invoking a shell (`sh -c`).
+    let backend_argv: Option<(String, Vec<String>)> = if let Some(bin) = &args.backend_bin {
+        Some((bin.clone(), args.backend_args.clone()))
+    } else if let Some(cmd_str) = &args.backend_cmd {
+        let mut parts = cmd_str.split_whitespace();
+        parts.next().map(|prog| {
+            (
+                prog.to_owned(),
+                parts.map(ToOwned::to_owned).collect::<Vec<String>>(),
+            )
+        })
+    } else {
+        None
+    };
+
+    if let Some((prog, prog_args)) = backend_argv {
+        let mut child = Command::new(&prog)
+            .args(&prog_args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
-            .with_context(|| format!("Failed to spawn backend process: {}", cmd_str))?;
+            .with_context(|| format!("Failed to spawn backend process: {prog}"))?;
 
         let child_stdout = child.stdout.take().context("Failed to open child stdout")?;
         let mut child_stdin = child.stdin.take().context("Failed to open child stdin")?;

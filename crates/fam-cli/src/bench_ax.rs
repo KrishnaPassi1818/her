@@ -20,11 +20,12 @@ use fam_platform::{
 use fam_policy::{ApprovalMode, PolicyOptions};
 use fam_provider::ollama::{OllamaConfig, OllamaProvider};
 use fam_sandbox_core::WorkspaceRoot;
+use fam_session::CheckpointManager;
 use fam_testkit::seed::{SeededWorkspace, make_tree_writable};
 use fam_tools::{Tool, ToolCtx, ToolError, ToolOutput, ToolRegistry};
 use fam_tools_fs::{
-    DeleteFileTool, EditFileTool, FileInfoTool, GlobTool, ListDirTool, MoveFileTool, ReadFileTool,
-    WriteFileTool,
+    DeleteFileTool, EditFileTool, FileInfoTool, FsUndoTool, GlobTool, ListDirTool, MoveFileTool,
+    ReadFileTool, WriteFileTool,
 };
 use fam_tools_shell::RunCommandTool;
 use fam_types::{AgentEvent, SessionCommand, TaintLevel, Tier, ToolAnnotations, ToolSpec};
@@ -975,6 +976,7 @@ fn build_eval_registry(
     cfg: &FamConfig,
     desktop_backend: &Arc<dyn PlatformBackend>,
     browser_state: &Arc<Mutex<EvalBrowserState>>,
+    checkpoints: Arc<std::sync::Mutex<CheckpointManager>>,
 ) -> Result<ToolRegistry> {
     let root = Arc::new(WorkspaceRoot::open(ws)?);
     let mut reg = ToolRegistry::new();
@@ -986,6 +988,7 @@ fn build_eval_registry(
     reg.register(Arc::new(FileInfoTool::new(Arc::clone(&root))));
     reg.register(Arc::new(MoveFileTool::new(Arc::clone(&root))));
     reg.register(Arc::new(DeleteFileTool::new(Arc::clone(&root))));
+    reg.register(Arc::new(FsUndoTool::new(checkpoints)));
     reg.register(Arc::new(RunCommandTool::new(root)));
 
     let conf = Arc::new(Confinement::with_roots(ws, vec![], vec![])?);
@@ -1208,7 +1211,16 @@ async fn run_single_trial(
         base_url: base_url.to_owned(),
     }));
 
-    let reg = build_eval_registry(seeded.path(), loaded_cfg, &desktop_dyn, &bstate)?;
+    let shared_checkpoints = Arc::new(std::sync::Mutex::new(CheckpointManager::open(
+        ckpt_dir.path(),
+    )?));
+    let reg = build_eval_registry(
+        seeded.path(),
+        loaded_cfg,
+        &desktop_dyn,
+        &bstate,
+        Arc::clone(&shared_checkpoints),
+    )?;
     let approval_mode = if task.approval_mode == "default" {
         ApprovalMode::Default
     } else {
@@ -1237,6 +1249,7 @@ async fn run_single_trial(
             max_steps: 14,
             workspace_root: Some(seeded.path().to_path_buf()),
             checkpoint_dir: Some(ckpt_dir.path().to_path_buf()),
+            shared_checkpoints: Some(shared_checkpoints),
             ..Default::default()
         },
         &policy,

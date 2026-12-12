@@ -17,7 +17,7 @@ use fam_tools::{ToolRegistry, execute_tool_call};
 use fam_types::{AgentEvent, ErrorCode, FamError, Message, SessionCommand, ToolCall};
 use futures::StreamExt;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -61,6 +61,7 @@ pub struct AgentConfig {
     pub repetition_threshold: usize,
     pub workspace_root: Option<PathBuf>,
     pub checkpoint_dir: Option<PathBuf>,
+    pub shared_checkpoints: Option<Arc<Mutex<CheckpointManager>>>,
     pub system_prompt: Option<String>,
 }
 
@@ -74,6 +75,7 @@ impl Default for AgentConfig {
             repetition_threshold: 3,
             workspace_root: None,
             checkpoint_dir: None,
+            shared_checkpoints: None,
             system_prompt: None,
         }
     }
@@ -84,7 +86,7 @@ pub struct AgentLoop {
     registry: Arc<ToolRegistry>,
     gate: Arc<PermissionGate>,
     context: ContextManager,
-    checkpoints: CheckpointManager,
+    checkpoints: Arc<Mutex<CheckpointManager>>,
     turn_counter: u64,
     cfg: AgentConfig,
     pub generation: u32,
@@ -102,11 +104,16 @@ impl AgentLoop {
             reserve_tokens: 1024,
             stub_tool_threshold_chars: 1200,
         });
-        let checkpoints = cfg
-            .checkpoint_dir
-            .as_deref()
-            .and_then(|dir| CheckpointManager::open(dir).ok())
-            .unwrap_or_default();
+        let checkpoints = if let Some(shared) = &cfg.shared_checkpoints {
+            Arc::clone(shared)
+        } else {
+            let mgr = cfg
+                .checkpoint_dir
+                .as_deref()
+                .and_then(|dir| CheckpointManager::open(dir).ok())
+                .unwrap_or_default();
+            Arc::new(Mutex::new(mgr))
+        };
         Self {
             provider,
             registry,
@@ -120,7 +127,11 @@ impl AgentLoop {
     }
 
     pub fn rewind_last_turn(&mut self) -> Result<Vec<PathBuf>, SessionError> {
-        self.checkpoints.rewind_last()
+        let mut guard = self
+            .checkpoints
+            .lock()
+            .map_err(|_| std::io::Error::other("checkpoint lock poisoned"))?;
+        guard.rewind_last()
     }
 
     fn resolve_checkpoint_path(&self, raw: &str) -> PathBuf {
@@ -195,8 +206,10 @@ impl AgentLoop {
                 }
             }
         }
-        for p in paths {
-            let _ = self.checkpoints.snapshot_before_write(&p);
+        if let Ok(mut guard) = self.checkpoints.lock() {
+            for p in paths {
+                let _ = guard.snapshot_before_write(&p);
+            }
         }
     }
 
@@ -259,7 +272,9 @@ impl AgentLoop {
         let mut total_tokens = 0_u64;
         let profile = sampling_profile_for_role(&self.cfg.role);
         self.turn_counter += 1;
-        self.checkpoints.begin_turn(self.turn_counter);
+        if let Ok(mut guard) = self.checkpoints.lock() {
+            guard.begin_turn(self.turn_counter);
+        }
 
         let _ = sm.transition(AgentState::Thinking);
 

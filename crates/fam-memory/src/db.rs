@@ -1,6 +1,6 @@
 //! Schema-compatible SQLite WAL memory store (`R-P2-05`).
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use thiserror::Error;
@@ -47,6 +47,11 @@ impl MemoryDatabase {
         let db = Self { conn };
         db.run_migrations()?;
         Ok(db)
+    }
+
+    pub fn open_read_only(path: &Path) -> Result<Self, MemoryError> {
+        let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        Ok(Self { conn })
     }
 
     pub fn open_in_memory() -> Result<Self, MemoryError> {

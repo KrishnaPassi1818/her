@@ -17,7 +17,12 @@ mod tests {
     fn reads_ts_oracle_memory_sqlite_and_enforces_embedding_guard() {
         let oracle_db =
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/oracle/data/memory.sqlite");
-        let db = MemoryDatabase::open(&oracle_db);
+        let Ok(tmp) = tempfile::tempdir() else {
+            return;
+        };
+        let copy_db = tmp.path().join("memory.sqlite");
+        assert!(std::fs::copy(&oracle_db, &copy_db).is_ok());
+        let db = MemoryDatabase::open(&copy_db);
         assert!(db.is_ok(), "failed to open oracle memory.sqlite: {db:?}");
         if let Ok(d) = db {
             let items = d.list_active(10);

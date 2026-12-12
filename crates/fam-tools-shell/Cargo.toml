@@ -6,6 +6,7 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+fam-policy.workspace = true
 fam-sandbox-core.workspace = true
 fam-tools.workspace = true
 fam-types.workspace = true

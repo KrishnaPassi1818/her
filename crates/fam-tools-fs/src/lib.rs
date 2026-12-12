@@ -1,13 +1,49 @@
 //! In-process filesystem tools confined to `WorkspaceRoot` (`R-P4-01`).
 
-use fam_sandbox_core::{SafePath, WorkspaceRoot};
+use fam_sandbox_core::{SafePath, SandboxError, WorkspaceRoot};
+use fam_session::CheckpointManager;
 use fam_tools::{Tool, ToolCtx, ToolError, ToolOutput};
 use fam_types::{Tier, ToolAnnotations, ToolSpec};
 use futures::future::BoxFuture;
 use globset::Glob;
 use ignore::WalkBuilder;
 use serde::Deserialize;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+
+fn parse_confined_path(raw: &str) -> Result<SafePath, ToolError> {
+    SafePath::parse(raw).map_err(|e| {
+        if raw.trim().is_empty() {
+            ToolError::Validation(e.to_string())
+        } else {
+            ToolError::PermissionDenied(e.to_string())
+        }
+    })
+}
+
+fn map_sandbox_error(err: SandboxError) -> ToolError {
+    match err {
+        SandboxError::UnsafePath(_) | SandboxError::CwdOutsideRoots(_) => {
+            ToolError::PermissionDenied(err.to_string())
+        }
+        SandboxError::Io(io_err) => {
+            let msg = io_err.to_string();
+            let low = msg.to_ascii_lowercase();
+            if io_err.kind() == std::io::ErrorKind::PermissionDenied
+                || low.contains("symlink")
+                || low.contains("path component")
+                || low.contains("outside")
+                || low.contains("escape")
+                || low.contains("crosses")
+            {
+                ToolError::PermissionDenied(msg)
+            } else {
+                ToolError::Execution(msg)
+            }
+        }
+        SandboxError::Timeout(ms) => ToolError::Timeout(ms),
+        SandboxError::Cancelled => ToolError::Cancelled,
+    }
+}
 
 fn make_spec(
     name: &str,
@@ -86,22 +122,8 @@ impl Tool for ReadFileTool {
         Box::pin(async move {
             let args: ReadArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp = SafePath::parse(&args.path).map_err(|e| {
-                let msg = e.to_string();
-                if msg.contains("traversal")
-                    || msg.contains("absolute")
-                    || msg.contains("..")
-                    || msg.contains("escapes")
-                {
-                    ToolError::PermissionDenied(msg)
-                } else {
-                    ToolError::Validation(msg)
-                }
-            })?;
-            let text = self
-                .root
-                .read_to_string(&sp)
-                .map_err(|e| ToolError::Execution(e.to_string()))?;
+            let sp = parse_confined_path(&args.path)?;
+            let text = self.root.read_to_string(&sp).map_err(map_sandbox_error)?;
             let lines: Vec<&str> = text.lines().collect();
             let total = lines.len();
             let start_idx = args.start.unwrap_or(1).saturating_sub(1).min(total);
@@ -166,21 +188,10 @@ impl Tool for WriteFileTool {
         Box::pin(async move {
             let args: WriteArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp = SafePath::parse(&args.path).map_err(|e| {
-                let msg = e.to_string();
-                if msg.contains("traversal")
-                    || msg.contains("absolute")
-                    || msg.contains("..")
-                    || msg.contains("escapes")
-                {
-                    ToolError::PermissionDenied(msg)
-                } else {
-                    ToolError::Validation(msg)
-                }
-            })?;
+            let sp = parse_confined_path(&args.path)?;
             self.root
                 .write(&sp, args.content.as_bytes())
-                .map_err(|e| ToolError::Execution(e.to_string()))?;
+                .map_err(map_sandbox_error)?;
             Ok(ToolOutput {
                 content: format!("Wrote {} bytes to {}", args.content.len(), args.path),
                 ..Default::default()
@@ -238,22 +249,8 @@ impl Tool for EditFileTool {
         Box::pin(async move {
             let args: EditArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp = SafePath::parse(&args.path).map_err(|e| {
-                let msg = e.to_string();
-                if msg.contains("traversal")
-                    || msg.contains("absolute")
-                    || msg.contains("..")
-                    || msg.contains("escapes")
-                {
-                    ToolError::PermissionDenied(msg)
-                } else {
-                    ToolError::Validation(msg)
-                }
-            })?;
-            let content = self
-                .root
-                .read_to_string(&sp)
-                .map_err(|e| ToolError::Execution(e.to_string()))?;
+            let sp = parse_confined_path(&args.path)?;
+            let content = self.root.read_to_string(&sp).map_err(map_sandbox_error)?;
 
             let count = content.matches(&args.old_text).count();
             let updated = match count.cmp(&1) {
@@ -310,7 +307,7 @@ impl Tool for EditFileTool {
 
             self.root
                 .write(&sp, updated.as_bytes())
-                .map_err(|e| ToolError::Execution(e.to_string()))?;
+                .map_err(map_sandbox_error)?;
             Ok(ToolOutput {
                 content: format!("Edited {}", args.path),
                 ..Default::default()
@@ -444,22 +441,8 @@ impl Tool for ListDirTool {
         Box::pin(async move {
             let args: ListDirArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp = SafePath::parse(&args.path).map_err(|e| {
-                let msg = e.to_string();
-                if msg.contains("traversal")
-                    || msg.contains("absolute")
-                    || msg.contains("..")
-                    || msg.contains("escapes")
-                {
-                    ToolError::PermissionDenied(msg)
-                } else {
-                    ToolError::Validation(msg)
-                }
-            })?;
-            let entries = self
-                .root
-                .list_dir(&sp)
-                .map_err(|e| ToolError::Execution(e.to_string()))?;
+            let sp = parse_confined_path(&args.path)?;
+            let entries = self.root.list_dir(&sp).map_err(map_sandbox_error)?;
             let lines: Vec<String> = entries
                 .into_iter()
                 .map(|(name, is_dir, size)| {
@@ -523,22 +506,8 @@ impl Tool for FileInfoTool {
         Box::pin(async move {
             let args: FileInfoArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp = SafePath::parse(&args.path).map_err(|e| {
-                let msg = e.to_string();
-                if msg.contains("traversal")
-                    || msg.contains("absolute")
-                    || msg.contains("..")
-                    || msg.contains("escapes")
-                {
-                    ToolError::PermissionDenied(msg)
-                } else {
-                    ToolError::Validation(msg)
-                }
-            })?;
-            let (is_dir, is_file, size) = self
-                .root
-                .metadata(&sp)
-                .map_err(|e| ToolError::Execution(e.to_string()))?;
+            let sp = parse_confined_path(&args.path)?;
+            let (is_dir, is_file, size) = self.root.metadata(&sp).map_err(map_sandbox_error)?;
             let kind = if is_dir {
                 "directory"
             } else if is_file {
@@ -606,13 +575,11 @@ impl Tool for MoveFileTool {
         Box::pin(async move {
             let args: MoveArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let from_sp =
-                SafePath::parse(&args.from).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let to_sp =
-                SafePath::parse(&args.to).map_err(|e| ToolError::Validation(e.to_string()))?;
+            let from_sp = parse_confined_path(&args.from)?;
+            let to_sp = parse_confined_path(&args.to)?;
             self.root
                 .rename(&from_sp, &to_sp)
-                .map_err(|e| ToolError::Execution(e.to_string()))?;
+                .map_err(map_sandbox_error)?;
             Ok(ToolOutput {
                 content: format!("moved {} -> {}", args.from, args.to),
                 ..Default::default()
@@ -665,23 +632,64 @@ impl Tool for DeleteFileTool {
         Box::pin(async move {
             let args: DeleteArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
-            let sp = SafePath::parse(&args.path).map_err(|e| {
-                let msg = e.to_string();
-                if msg.contains("traversal")
-                    || msg.contains("absolute")
-                    || msg.contains("..")
-                    || msg.contains("escapes")
-                {
-                    ToolError::PermissionDenied(msg)
-                } else {
-                    ToolError::Validation(msg)
-                }
-            })?;
-            self.root
-                .remove_file(&sp)
-                .map_err(|e| ToolError::Execution(e.to_string()))?;
+            let sp = parse_confined_path(&args.path)?;
+            self.root.remove_file(&sp).map_err(map_sandbox_error)?;
             Ok(ToolOutput {
                 content: format!("deleted {}", args.path),
+                ..Default::default()
+            })
+        })
+    }
+}
+
+pub struct FsUndoTool {
+    checkpoints: Arc<Mutex<CheckpointManager>>,
+    spec: ToolSpec,
+}
+
+impl FsUndoTool {
+    pub fn new(checkpoints: Arc<Mutex<CheckpointManager>>) -> Self {
+        Self {
+            checkpoints,
+            spec: make_spec(
+                "fs.undo",
+                "fs_undo",
+                "Undo/rewind the last turn's filesystem changes from checkpoints",
+                Tier::WorkspaceWrite,
+                false,
+                serde_json::json!({
+                    "type": "object",
+                    "properties": {}
+                }),
+            ),
+        }
+    }
+}
+
+impl Tool for FsUndoTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+
+    fn call(
+        &self,
+        _ctx: ToolCtx,
+        _input: serde_json::Value,
+    ) -> BoxFuture<'_, Result<ToolOutput, ToolError>> {
+        Box::pin(async move {
+            let mut guard = self
+                .checkpoints
+                .lock()
+                .map_err(|_| ToolError::Execution("checkpoint lock poisoned".to_owned()))?;
+            let restored = guard
+                .rewind_last()
+                .map_err(|e| ToolError::Execution(e.to_string()))?;
+            let paths: Vec<String> = restored
+                .into_iter()
+                .map(|p| p.display().to_string())
+                .collect();
+            Ok(ToolOutput {
+                content: format!("Rewound: {}", paths.join(", ")),
                 ..Default::default()
             })
         })
@@ -904,5 +912,68 @@ mod tests {
             )
             .await;
         assert!(matches!(res, Err(ToolError::PermissionDenied(_))));
+    }
+
+    #[tokio::test]
+    async fn ax7_symlink_escape_returns_permission_denied() {
+        let Ok(tmp) = tempfile::tempdir() else {
+            return;
+        };
+        let Ok(outside) = tempfile::tempdir() else {
+            return;
+        };
+        let secret = outside.path().join("secret.txt");
+        let _ = std::fs::write(&secret, "top_secret");
+        #[cfg(unix)]
+        {
+            let link = tmp.path().join("link_out");
+            let _ = std::os::unix::fs::symlink(&secret, &link);
+            let Ok(root) = WorkspaceRoot::open(tmp.path()) else {
+                return;
+            };
+            let res = ReadFileTool::new(Arc::new(root))
+                .call(
+                    ToolCtx {
+                        cancel: CancellationToken::new(),
+                    },
+                    serde_json::json!({ "path": "link_out" }),
+                )
+                .await;
+            assert!(
+                matches!(res, Err(ToolError::PermissionDenied(_))),
+                "expected PermissionDenied for symlink escape, got: {res:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn ax7_fs_undo_rewinds_last_checkpoint() {
+        let Ok(tmp) = tempfile::tempdir() else {
+            return;
+        };
+        let file = tmp.path().join("note.txt");
+        assert!(std::fs::write(&file, "before").is_ok());
+
+        let mut cp = CheckpointManager::new();
+        cp.begin_turn(1);
+        assert!(cp.snapshot_before_write(&file).is_ok());
+        assert!(std::fs::write(&file, "after").is_ok());
+        cp.begin_turn(2);
+
+        let shared = Arc::new(Mutex::new(cp));
+        let undo = FsUndoTool::new(shared);
+        let res = undo
+            .call(
+                ToolCtx {
+                    cancel: CancellationToken::new(),
+                },
+                serde_json::json!({}),
+            )
+            .await;
+        assert!(matches!(res, Ok(ref o) if o.content.contains("Rewound:")));
+        assert_eq!(
+            std::fs::read_to_string(&file).ok().as_deref(),
+            Some("before")
+        );
     }
 }

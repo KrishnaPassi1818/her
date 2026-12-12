@@ -118,6 +118,103 @@ fn normalize_target_for_root_check(path: &Path) -> Option<PathBuf> {
     Some(resolved)
 }
 
+/// Parses a simple command line into argv tokens without invoking a shell.
+/// Returns `None` if the command is empty, has unclosed quotes, or contains shell
+/// metacharacters (`;`, `&`, `|`, `<`, `>`, `` ` ``, `$`, `(`, `)`, `{`, `}`, newlines).
+pub fn parse_safe_argv(command: &str) -> Option<Vec<String>> {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Quote {
+        None,
+        Single,
+        Double,
+    }
+
+    let trimmed = command.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut has_token = false;
+    let mut quote = Quote::None;
+    let mut chars = trimmed.chars().peekable();
+
+    while let Some(ch) = chars.next() {
+        match quote {
+            Quote::None => match ch {
+                ';' | '&' | '|' | '<' | '>' | '`' | '$' | '(' | ')' | '{' | '}' | '\n' | '\r' => {
+                    return None;
+                }
+                '\'' => {
+                    quote = Quote::Single;
+                    has_token = true;
+                }
+                '"' => {
+                    quote = Quote::Double;
+                    has_token = true;
+                }
+                '\\' => {
+                    let next = chars.next()?;
+                    if next == '\n' || next == '\r' {
+                        return None;
+                    }
+                    current.push(next);
+                    has_token = true;
+                }
+                c if c.is_whitespace() => {
+                    if has_token {
+                        tokens.push(std::mem::take(&mut current));
+                        has_token = false;
+                    }
+                }
+                c => {
+                    current.push(c);
+                    has_token = true;
+                }
+            },
+            Quote::Single => {
+                if ch == '\'' {
+                    quote = Quote::None;
+                } else {
+                    current.push(ch);
+                }
+            }
+            Quote::Double => match ch {
+                '"' => quote = Quote::None,
+                '`' | '$' => return None,
+                '\\' => {
+                    let next = chars.next()?;
+                    current.push(next);
+                }
+                c => current.push(c),
+            },
+        }
+    }
+
+    if quote != Quote::None {
+        return None;
+    }
+    if has_token {
+        tokens.push(current);
+    }
+    (!tokens.is_empty()).then_some(tokens)
+}
+
+/// Checks whether `command` parses cleanly into argv without shell metacharacters
+/// and begins with the exact token sequence of an allowlisted command prefix.
+pub fn matches_command_allowlist(command: &str, prefixes: &[String]) -> bool {
+    let Some(cmd_tokens) = parse_safe_argv(command) else {
+        return false;
+    };
+    prefixes.iter().any(|prefix| {
+        parse_safe_argv(prefix).is_some_and(|prefix_tokens| {
+            cmd_tokens.len() >= prefix_tokens.len()
+                && cmd_tokens.get(..prefix_tokens.len()) == Some(prefix_tokens.as_slice())
+        })
+    })
+}
+
 fn escalate_tier(tier: Tier) -> Tier {
     match tier {
         Tier::ReadOnly => Tier::WorkspaceWrite,
@@ -345,19 +442,17 @@ impl PermissionGate {
             };
         }
 
-        // 5. Tier 3 command prefix allowlist
+        // 5. Tier 3 command argv allowlist (rejects shell metacharacters and partial token prefixes)
         if tier == Tier::ShellControl
             && let Some(cmd) = command_arg
+            && matches_command_allowlist(cmd, &self.command_prefixes)
         {
-            let trimmed = cmd.trim();
-            if self.command_prefixes.iter().any(|p| trimmed.starts_with(p)) {
-                return PermissionDecision {
-                    granted: true,
-                    requires_prompt: false,
-                    tier,
-                    reason: "command matched prefix allowlist".to_owned(),
-                };
-            }
+            return PermissionDecision {
+                granted: true,
+                requires_prompt: false,
+                tier,
+                reason: "command matched argv allowlist".to_owned(),
+            };
         }
 
         // 6. Session grants

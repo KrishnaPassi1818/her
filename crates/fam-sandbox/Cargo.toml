@@ -8,10 +8,10 @@ description = "Capability-based FS root (cap-std), SafePath, process groups, and
 
 [dependencies]
 cap-std.workspace = true
-fam-types.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tokio-util.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

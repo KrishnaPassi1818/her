@@ -9,9 +9,9 @@ pub struct Confinement {
 }
 
 impl Confinement {
-    /// Create a Confinement instance with a primary workspace and a list of authorized roots.
-    /// If no additional roots are provided, defaults include the user's home directory
-    /// and standard user folders (Downloads, Documents, Desktop) when available.
+    /// Create a Confinement instance confined strictly to the primary workspace by default.
+    /// Additional read roots must be configured explicitly via `with_authorized_roots` or
+    /// `FAM_AUTHORIZED_ROOTS` (least-privilege boundary).
     pub fn new(workspace: impl AsRef<Path>) -> Result<Self> {
         let canonical_workspace = std::fs::canonicalize(workspace.as_ref())
             .unwrap_or_else(|_| workspace.as_ref().to_path_buf());
@@ -30,7 +30,7 @@ impl Confinement {
         let mut roots = Vec::new();
         roots.push(canonical_workspace.clone());
 
-        // Add custom roots if provided
+        // Add explicit custom roots if provided
         for r in custom_roots {
             if let Ok(c) = std::fs::canonicalize(&r) {
                 if !roots.contains(&c) {
@@ -41,28 +41,7 @@ impl Confinement {
             }
         }
 
-        // Add default user locations if HOME is set
-        if let Ok(home) = std::env::var("HOME") {
-            let home_path = PathBuf::from(&home);
-            if let Ok(canonical_home) = std::fs::canonicalize(&home_path) {
-                if !roots.contains(&canonical_home) {
-                    roots.push(canonical_home.clone());
-                }
-                // Also add standard folders if they exist
-                for sub in &["Downloads", "Documents", "Desktop"] {
-                    let sub_path = canonical_home.join(sub);
-                    if sub_path.exists() {
-                        if let Ok(c_sub) = std::fs::canonicalize(&sub_path) {
-                            if !roots.contains(&c_sub) {
-                                roots.push(c_sub);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Also check FAM_AUTHORIZED_ROOTS environment variable
+        // Also check explicit FAM_AUTHORIZED_ROOTS environment variable
         if let Ok(env_roots) = std::env::var("FAM_AUTHORIZED_ROOTS") {
             for part in env_roots.split(':') {
                 let trimmed = part.trim();
@@ -383,10 +362,24 @@ mod tests {
         fs::write(&secret_file, "secret").unwrap();
 
         let conf = Confinement::with_authorized_roots(tmp_ws.path(), vec![]).unwrap();
-        // Since tmp_secret is an isolated tempdir outside tmp_ws and not HOME, it should be rejected
+        // Since tmp_secret is an isolated tempdir outside tmp_ws, it must be rejected.
         let res = conf.resolve(&secret_file);
         assert!(res.is_err());
         assert!(res.unwrap_err().to_string().contains("AccessDenied"));
+    }
+
+    #[test]
+    fn test_confinement_does_not_include_home_by_default() {
+        let tmp_ws = tempfile::tempdir().unwrap();
+        let conf = Confinement::new(tmp_ws.path()).unwrap();
+        if let Ok(home) = std::env::var("HOME") {
+            let outside = PathBuf::from(home).join(".bashrc");
+            let res = conf.resolve(&outside);
+            assert!(
+                res.is_err(),
+                "Confinement::new must not expose HOME by default"
+            );
+        }
     }
 
     #[test]
