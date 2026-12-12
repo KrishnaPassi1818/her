@@ -2,17 +2,17 @@ use her_testkit::MockOllamaServer;
 use std::path::PathBuf;
 use std::process::Command;
 
-fn fam_bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_aanya"))
+fn her_bin() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_her"))
 }
 
-fn legacy_fam_shim_bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_fam"))
+fn legacy_aanya_shim_bin() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_aanya"))
 }
 
 #[test]
 fn cli_doctor_json_and_config_show() {
-    let doc = Command::new(fam_bin()).args(["doctor", "--json"]).output();
+    let doc = Command::new(her_bin()).args(["doctor", "--json"]).output();
     assert!(doc.is_ok());
     if let Ok(out) = doc {
         assert!(out.status.success());
@@ -21,7 +21,7 @@ fn cli_doctor_json_and_config_show() {
     }
 
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let cfg = Command::new(fam_bin())
+    let cfg = Command::new(her_bin())
         .current_dir(root)
         .args(["config", "show", "--effective"])
         .output();
@@ -38,7 +38,7 @@ async fn cli_headless_print_against_mock_ollama() {
     let Ok(srv) = MockOllamaServer::start("Headless Rust OK").await else {
         return;
     };
-    let out = tokio::process::Command::new(fam_bin())
+    let out = tokio::process::Command::new(her_bin())
         .args([
             "-p",
             "say hi",
@@ -63,7 +63,7 @@ fn cli_clean_env_no_node_dependency() {
     let tmp_home = tempfile::tempdir().ok();
     assert!(tmp_dir.is_some() && tmp_home.is_some());
     if let (Some(dir), Some(home)) = (tmp_dir, tmp_home) {
-        let out = Command::new(fam_bin())
+        let out = Command::new(her_bin())
             .current_dir(dir.path())
             .env("HOME", home.path())
             .env("PATH", "/usr/bin:/bin")
@@ -77,7 +77,7 @@ fn cli_clean_env_no_node_dependency() {
             assert!(!stdout.contains("\"command\": \"node\""));
         }
 
-        let doc = Command::new(fam_bin())
+        let doc = Command::new(her_bin())
             .current_dir(dir.path())
             .env("HOME", home.path())
             .env("PATH", "/usr/bin:/bin")
@@ -96,7 +96,7 @@ fn cli_clean_env_no_node_dependency() {
 
 #[tokio::test]
 async fn cli_positional_prompt_verbose_quiet_and_tools_list() {
-    let tools_out = Command::new(fam_bin())
+    let tools_out = Command::new(her_bin())
         .args(["tools", "list", "--json"])
         .output();
     assert!(tools_out.is_ok());
@@ -113,7 +113,7 @@ async fn cli_positional_prompt_verbose_quiet_and_tools_list() {
     let tmp_home = tempfile::tempdir().ok();
     assert!(tmp_home.is_some());
     if let Some(home) = tmp_home {
-        let out = tokio::process::Command::new(fam_bin())
+        let out = tokio::process::Command::new(her_bin())
             .env("HOME", home.path())
             .args([
                 "say hi cleanly",
@@ -144,17 +144,18 @@ async fn cli_positional_prompt_verbose_quiet_and_tools_list() {
         );
     }
 
-    let shim = Command::new(legacy_fam_shim_bin())
+    let shim = Command::new(legacy_aanya_shim_bin())
         .args(["tools", "list", "--json"])
         .output();
     assert!(matches!(shim, Ok(ref o) if o.status.success()));
 
     for sh in ["bash", "zsh", "fish"] {
-        let comp = Command::new(fam_bin()).args(["completions", sh]).output();
+        let comp = Command::new(her_bin()).args(["completions", sh]).output();
         assert!(matches!(comp, Ok(ref o) if o.status.success()));
         if let Ok(o) = comp {
             let txt = String::from_utf8_lossy(&o.stdout);
-            assert!(txt.contains("aanya"));
+            assert!(txt.contains("her"));
+            assert!(!txt.contains("aanya"));
         }
     }
 }
@@ -174,7 +175,7 @@ async fn cli_tui_backend_ndjson_roundtrip() {
         return;
     };
 
-    let child_res = tokio::process::Command::new(fam_bin())
+    let child_res = tokio::process::Command::new(her_bin())
         .env("HOME", home.path())
         .args(["--ollama-url", &srv.base_url(), "--no-log", "tui-backend"])
         .stdin(Stdio::piped())

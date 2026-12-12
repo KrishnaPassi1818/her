@@ -5,15 +5,15 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Canonical `aanya` CLI binary (with temporary `fam` compatibility shim)"
+description = "Canonical `her` CLI binary (with optional `aanya` compatibility shim)"
 
 [[bin]]
-name = "aanya"
+name = "her"
 path = "src/main.rs"
 
 [[bin]]
-name = "fam"
-path = "src/fam_shim.rs"
+name = "aanya"
+path = "src/aanya_shim.rs"
 
 [dependencies]
 anyhow.workspace = true

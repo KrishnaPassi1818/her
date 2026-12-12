@@ -34,8 +34,8 @@ impl<'a> Widget for MessagesWidget<'a> {
                 "assistant" => (
                     msg.model
                         .as_deref()
-                        .map(|m| format!("aanya ({}) > ", m))
-                        .unwrap_or_else(|| "aanya > ".to_string()),
+                        .map(|m| format!("her ({}) > ", m))
+                        .unwrap_or_else(|| "her > ".to_string()),
                     Style::default()
                         .fg(Color::Green)
                         .add_modifier(Modifier::BOLD),
@@ -69,7 +69,7 @@ impl<'a> Widget for MessagesWidget<'a> {
 
         // 2. Active Streaming Delta
         if let Some(delta) = &self.app.active_delta {
-            let model_label = format!("aanya ({}) > ", self.app.status.model);
+            let model_label = format!("her ({}) > ", self.app.status.model);
             let prefix_style = Style::default()
                 .fg(Color::Green)
                 .add_modifier(Modifier::BOLD);

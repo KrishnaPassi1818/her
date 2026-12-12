@@ -23,7 +23,7 @@ use std::{
 #[command(
     name = "her-tui",
     version,
-    about = "Ratatui TUI frontend for Aanya agent harness"
+    about = "Ratatui TUI frontend for HER agent harness"
 )]
 struct Args {
     /// Connect directly to standard input/output for IPC
@@ -51,16 +51,16 @@ struct Args {
     role: Option<String>,
 }
 
-fn find_sibling_aanya() -> String {
+fn find_sibling_her() -> String {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let sibling = dir.join("aanya");
+            let sibling = dir.join("her");
             if sibling.is_file() {
                 return sibling.to_string_lossy().into_owned();
             }
         }
     }
-    "aanya".to_owned()
+    "her".to_owned()
 }
 
 fn main() -> Result<()> {
@@ -85,7 +85,7 @@ fn main() -> Result<()> {
             None => bail!("--backend-cmd must not be empty"),
         }
     } else if args.stdio {
-        bail!("--stdio IPC mode requires --backend-bin or --backend-cmd; run `aanya` for the interactive TUI");
+        bail!("--stdio IPC mode requires --backend-bin or --backend-cmd; run `her` for the interactive TUI");
     } else {
         let mut default_args = Vec::new();
         if let Some(m) = &args.model {
@@ -97,7 +97,7 @@ fn main() -> Result<()> {
             default_args.push(r.clone());
         }
         default_args.push("tui-backend".to_owned());
-        (find_sibling_aanya(), default_args)
+        (find_sibling_her(), default_args)
     };
 
     let mut child = Command::new(&prog)
@@ -274,7 +274,7 @@ mod tests {
         let parsed = Args::try_parse_from([
             "her-tui",
             "--backend-bin",
-            "/usr/local/bin/aanya",
+            "/usr/local/bin/her",
             "--backend-arg",
             "--no-log",
             "--backend-arg",
@@ -286,7 +286,7 @@ mod tests {
         ]);
         assert!(parsed.is_ok());
         if let Ok(args) = parsed {
-            assert_eq!(args.backend_bin.as_deref(), Some("/usr/local/bin/aanya"));
+            assert_eq!(args.backend_bin.as_deref(), Some("/usr/local/bin/her"));
             assert_eq!(
                 args.backend_args,
                 vec!["--no-log", "--approval-mode", "default", "tui-backend"]

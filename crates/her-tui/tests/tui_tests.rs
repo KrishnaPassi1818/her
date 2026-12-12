@@ -46,7 +46,7 @@ fn test_messages_rendering_and_streaming() {
     app.apply_backend_message(ToTuiMessage::Message {
         id: "m1".to_string(),
         role: "user".to_string(),
-        content: "How do I build fam?".to_string(),
+        content: "How do I build her?".to_string(),
         model: None,
     });
     app.apply_backend_message(ToTuiMessage::Chunk {
@@ -58,7 +58,7 @@ fn test_messages_rendering_and_streaming() {
     let view = terminal.backend().to_string();
 
     assert!(
-        view.contains("User > How do I build fam?"),
+        view.contains("User > How do I build her?"),
         "Expected user message"
     );
     assert!(

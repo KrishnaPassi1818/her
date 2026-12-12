@@ -1,22 +1,22 @@
-//! Legacy `fam` CLI compatibility shim forwarding directly to the `aanya` executable.
+//! Legacy `aanya` CLI compatibility shim forwarding directly to the `her` executable.
 
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
-fn resolve_aanya_exe() -> PathBuf {
+fn resolve_her_exe() -> PathBuf {
     if let Ok(exe) = std::env::current_exe()
         && let Some(dir) = exe.parent()
     {
-        let sibling = dir.join("aanya");
+        let sibling = dir.join("her");
         if sibling.is_file() {
             return sibling;
         }
     }
-    PathBuf::from("aanya")
+    PathBuf::from("her")
 }
 
 fn main() -> ExitCode {
-    let target = resolve_aanya_exe();
+    let target = resolve_her_exe();
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     match Command::new(&target).args(&args).status() {
         Ok(status) => match status.code() {
@@ -27,7 +27,7 @@ fn main() -> ExitCode {
             #[allow(clippy::print_stderr)]
             {
                 eprintln!(
-                    "fam compatibility shim failed to invoke '{}': {err}",
+                    "aanya compatibility shim failed to invoke '{}': {err}",
                     target.display()
                 );
             }

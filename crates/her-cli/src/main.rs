@@ -1,4 +1,4 @@
-//! `fam` CLI entrypoint (`R-P7-02`, `R-P7-04`).
+//! `her` CLI entrypoint (`R-P7-02`, `R-P7-04`).
 
 mod bench_ax;
 mod bench_her;
@@ -82,9 +82,9 @@ enum Verbosity {
 
 #[derive(Parser)]
 #[command(
-    name = "aanya",
+    name = "her",
     version,
-    about = "aanya: local-first Rust AI agent harness"
+    about = "her: local-first Rust AI agent harness"
 )]
 struct Cli {
     /// Optional positional prompt for one-shot headless execution
@@ -218,28 +218,28 @@ enum CompletionShell {
 fn render_shell_completion(shell: CompletionShell) -> &'static str {
     match shell {
         CompletionShell::Bash => concat!(
-            "_aanya() {\n",
+            "_her() {\n",
             "    local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n",
             "    if [ \"$COMP_CWORD\" -eq 1 ]; then\n",
             "        COMPREPLY=( $(compgen -W \"doctor tools bench bench-ax test config trace memory checkpoint replay panic resume migrate tui completions -p --print --quiet --verbose --debug --no-log --model --ollama-url --output-format --approve-mode --role --workspace --help --version\" -- \"$cur\") )\n",
             "    fi\n",
             "}\n",
-            "complete -F _aanya aanya\n"
+            "complete -F _her her\n"
         ),
         CompletionShell::Zsh => concat!(
-            "#compdef aanya\n",
+            "#compdef her\n",
             "_arguments '*:command:(doctor tools bench bench-ax test config trace memory checkpoint replay panic resume migrate tui completions)'\n"
         ),
         CompletionShell::Fish => concat!(
-            "complete -c aanya -f\n",
+            "complete -c her -f\n",
             "for cmd in doctor tools bench bench-ax test config trace memory checkpoint replay panic resume migrate tui completions\n",
-            "    complete -c aanya -n \"__fish_use_subcommand\" -a \"$cmd\"\n",
+            "    complete -c her -n \"__fish_use_subcommand\" -a \"$cmd\"\n",
             "end\n",
-            "complete -c aanya -s p -l print -d 'Headless non-interactive print mode'\n",
-            "complete -c aanya -s q -l quiet -d 'Final response only'\n",
-            "complete -c aanya -s v -l verbose -d 'Compact live step summaries'\n",
-            "complete -c aanya -l debug -d 'Detailed tool/permission diagnostics'\n",
-            "complete -c aanya -l no-log -d 'Disable non-security trace persistence'\n"
+            "complete -c her -s p -l print -d 'Headless non-interactive print mode'\n",
+            "complete -c her -s q -l quiet -d 'Final response only'\n",
+            "complete -c her -s v -l verbose -d 'Compact live step summaries'\n",
+            "complete -c her -l debug -d 'Detailed tool/permission diagnostics'\n",
+            "complete -c her -l no-log -d 'Disable non-security trace persistence'\n"
         ),
     }
 }
@@ -684,7 +684,7 @@ Available commands:
   /help           Show this help message
   /clear          Clear conversation history
   /undo, /rewind  Undo filesystem mutations from the last turn
-  /exit, /quit    Exit aanya
+  /exit, /quit    Exit her
 
 Keys:
   Enter           Send prompt
@@ -1386,7 +1386,7 @@ async fn main() -> Result<()> {
                 if let Some(parent) = lock.parent() {
                     std::fs::create_dir_all(parent)?;
                 }
-                std::fs::write(&lock, reason.unwrap_or_else(|| "aanya panic".to_owned()))?;
+                std::fs::write(&lock, reason.unwrap_or_else(|| "her panic".to_owned()))?;
                 println!("PANIC engaged: {}", lock.display());
             }
         }
@@ -1438,7 +1438,7 @@ async fn main() -> Result<()> {
         }
         None => {
             if let Some(tui_bin) = find_sibling_binary("her-tui") {
-                let self_bin = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("aanya"));
+                let self_bin = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("her"));
                 let mut cmd = Command::new(tui_bin);
                 cmd.arg("--backend-bin").arg(self_bin);
                 if let Some(m) = &cli.model {
@@ -1470,7 +1470,7 @@ async fn main() -> Result<()> {
                 }
             } else {
                 println!(
-                    "aanya interactive TUI: pass '<prompt>' or -p '<prompt>' for headless mode, or --help for subcommands."
+                    "her interactive TUI: pass '<prompt>' or -p '<prompt>' for headless mode, or --help for subcommands."
                 );
             }
         }
