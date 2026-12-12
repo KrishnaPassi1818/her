@@ -867,7 +867,7 @@ dependencies = [
  "axum",
  "bytes",
  "fam-types",
- "globset",
+ "regex",
  "reqwest",
  "serde",
  "serde_json",
