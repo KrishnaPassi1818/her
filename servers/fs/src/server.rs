@@ -50,12 +50,11 @@ impl FsServer {
             };
 
             // Notifications have no id; do not send response
-            if req.id.is_none() {
+            let Some(id) = req.id else {
                 line.clear();
                 continue;
-            }
+            };
 
-            let id = req.id.unwrap();
             let resp = self.handle_request(&req.method, req.params, id);
             let mut bytes = serde_json::to_vec(&resp)?;
             bytes.push(b'\n');

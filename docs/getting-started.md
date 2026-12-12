@@ -1,4 +1,6 @@
-# 🚀 Getting Started with fam
+> **Superseded:** This pre-migration Node.js/`fam` guide is preserved for historical reference only. For current Rust **Aanya (`aanya`)** installation (`https://github.com/KrishnaPassi1818/aanya`), see [docs/user-guide/INSTALL.md](user-guide/INSTALL.md) and [README.md](../README.md).
+
+# 🚀 Getting Started with fam (Historical Pre-Migration Doc)
 
 This guide will walk you through setting up, configuring, and using **`fam`**, the local-first CLI AI agent harness.
 

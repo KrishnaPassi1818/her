@@ -43,6 +43,7 @@ version = "0.1.0"
 edition = "2024"
 authors = ["Krishna"]
 license = "MIT"
+repository = "https://github.com/KrishnaPassi1818/aanya"
 
 [workspace.dependencies]
 anyhow = "1.0"

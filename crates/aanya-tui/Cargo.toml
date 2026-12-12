@@ -4,6 +4,7 @@ version.workspace = true
 edition = "2021"
 authors.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 ratatui = { version = "0.30", features = ["crossterm"] }
