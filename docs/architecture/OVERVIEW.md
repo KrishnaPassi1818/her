@@ -1,35 +1,35 @@
-# Aanya Architecture Overview
+# HER Architecture Overview
 
 ## System Diagram
 
 ```
-  CLI (`aanya`, `fam` shim) / TUI (`aanya-tui`)
+  CLI (`her`, `fam` shim) / TUI (`her-tui`)
                     │
                     ▼
-          Session Actor (`aanya-agent`)
+          Session Actor (`her-agent`)
      ┌──────────────┼──────────────────────┐
      ▼              ▼                      ▼
-Provider       Policy & Confinement   Tool Registry (`aanya-tools`)
-(`aanya-provider`) (`aanya-policy`)   ├── FS & Undo (`aanya-tools-fs`)
-Ollama /qwen3.5    5 tiers, argv      ├── Search/Git/Code (`aanya-tools-*`)
-(think isolation,  allowlist,         ├── Shell/DB/Office (`aanya-sandbox-core`)
- arg repair)       write-roots        ├── Browser (`aanya-browser`, `thirtyfour`)
-                                      ├── Email (`aanya-tools-email`)
-                                      ├── Desktop (`aanya-desktop-core`, `aanya-platform`)
-                                      └── MCP Stdio Client (`aanya-mcp`)
+Provider       Policy & Confinement   Tool Registry (`her-tools`)
+(`her-provider`) (`her-policy`)   ├── FS & Undo (`her-tools-fs`)
+Ollama /qwen3.5    5 tiers, argv      ├── Search/Git/Code (`her-tools-*`)
+(think isolation,  allowlist,         ├── Shell/DB/Office (`her-sandbox-core`)
+ arg repair)       write-roots        ├── Browser (`her-browser`, `thirtyfour`)
+                                      ├── Email (`her-tools-email`)
+                                      ├── Desktop (`her-desktop-core`, `her-platform`)
+                                      └── MCP Stdio Client (`her-mcp`)
 ```
 
 ## Workspace Crates
 
 | Layer | Crates | Responsibility |
 |---|---|---|
-| Core Contracts | `aanya-types`, `aanya-config`, `aanya-trace`, `aanya-sys` | IDs, events, errors, layered TOML config, redacted JSONL traces |
-| Provider & Context | `aanya-provider`, `aanya-context`, `aanya-memory` | Ollama HTTP stream, tool-call repair, token budget, SQLite WAL memory |
-| Security & Sandbox | `aanya-policy`, `aanya-sandbox-core` (`crates/aanya-sandbox`) | 5-tier gate, privacy tainting, `cap-std` `WorkspaceRoot`, `SafePath`, `bwrap` |
-| Agent Runtime | `aanya-agent`, `aanya-session`, `aanya-tools` | Explicit FSM loop, checkpoints, stuck/loop guard, `Session` API |
-| Tooling | `aanya-tools-{fs,search,shell,git,code,web,db,office,email}`, `aanya-browser`, `aanya-desktop-core`, `aanya-mcp` | In-process native domain tools + MCP bridge |
-| MCP Servers | `servers/fs` (`aanya-fs`), `servers/sandbox` (`aanya-sandbox`), `servers/desktop` (`aanya-desktop`) | Standalone MCP stdio server binaries |
-| Frontends & QA | `aanya-cli`, `aanya-tui`, `aanya-eval`, `aanya-testkit`, `xtask` | CLI, TUI, `axum` fixture server, 30+6 & 64-task eval suites, CI |
+| Core Contracts | `her-types`, `her-config`, `her-trace`, `her-sys` | IDs, events, errors, layered TOML config, redacted JSONL traces |
+| Provider & Context | `her-provider`, `her-context`, `her-memory` | Ollama HTTP stream, tool-call repair, token budget, SQLite WAL memory |
+| Security & Sandbox | `her-policy`, `her-sandbox-core` (`crates/her-sandbox`) | 5-tier gate, privacy tainting, `cap-std` `WorkspaceRoot`, `SafePath`, `bwrap` |
+| Agent Runtime | `her-agent`, `her-session`, `her-tools` | Explicit FSM loop, checkpoints, stuck/loop guard, `Session` API |
+| Tooling | `her-tools-{fs,search,shell,git,code,web,db,office,email}`, `her-browser`, `her-desktop-core`, `her-mcp` | In-process native domain tools + MCP bridge |
+| MCP Servers | `servers/fs` (`her-fs`), `servers/sandbox` (`her-sandbox`), `servers/desktop` (`her-desktop`) | Standalone MCP stdio server binaries |
+| Frontends & QA | `her-cli`, `her-tui`, `her-eval`, `her-testkit`, `xtask` | CLI, TUI, `axum` fixture server, 30+6 & 64-task eval suites, CI |
 
 ## Data Flow per Turn
 

@@ -1,4 +1,4 @@
-# Building & Testing Aanya
+# Building & Testing HER
 
 ## Hardware Build Constraint
 
@@ -15,7 +15,7 @@ export CARGO_BUILD_JOBS=2
 CARGO_BUILD_JOBS=2 cargo build --workspace
 
 # Release binaries
-CARGO_BUILD_JOBS=2 cargo build --release --locked --bin aanya --bin fam --bin aanya-tui
+CARGO_BUILD_JOBS=2 cargo build --release --locked --bin her --bin aanya --bin her-tui
 ```
 
 ## CI & Layered Test Suites
@@ -28,11 +28,11 @@ CARGO_BUILD_JOBS=2 cargo xtask ci
 ./scripts/run-all-tests.sh --layer all
 
 # Equivalent CLI wrapper
-cargo run -p aanya-cli -- test --layer all
+cargo run -p her-cli -- test --layer all
 ```
 
 ### Live Suites (Optional / Environment-Dependent)
 
-- `aanya bench run --suite aanya --split primary` — requires Ollama running locally (`127.0.0.1:11434`) with `qwen3.5:4b` and Chrome/Chromium + `chromedriver` in `PATH`.
+- `her bench run --suite her --split primary` — requires Ollama running locally (`127.0.0.1:11434`) with `qwen3.5:4b` and Chrome/Chromium + `chromedriver` in `PATH`.
 - `scripts/ci-desktop.sh` — runs desktop/window tests under headless `Xvfb` + `openbox` when available.
 - Optional external Cargo audit utilities (`cargo-machete`, `cargo-deny`, `cargo-audit`, `cargo-llvm-cov`) can be run if installed locally.

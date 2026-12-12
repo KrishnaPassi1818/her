@@ -1,4 +1,4 @@
-> **Superseded:** This pre-migration Node.js/`fam` guide is preserved for historical reference only. For current Rust **Aanya (`aanya`)** installation (`https://github.com/KrishnaPassi1818/aanya`), see [docs/user-guide/INSTALL.md](user-guide/INSTALL.md) and [README.md](../README.md).
+> **Superseded:** This pre-migration Node.js/`fam` guide is preserved for historical reference only. For current Rust **HER (`her`)** installation (`https://github.com/KrishnaPassi1818/her`), see [docs/user-guide/INSTALL.md](user-guide/INSTALL.md) and [README.md](../README.md).
 
 # 🚀 Getting Started with fam (Historical Pre-Migration Doc)
 

@@ -1,6 +1,6 @@
 # Permissions & Risk Tiers
 
-Policy enforcement is implemented in `crates/aanya-policy/src/lib.rs` and configured in `config/policy.toml`.
+Policy enforcement is implemented in `crates/her-policy/src/lib.rs` and configured in `config/policy.toml`.
 
 ## Five-Tier Risk Model
 
@@ -22,5 +22,5 @@ Policy enforcement is implemented in `crates/aanya-policy/src/lib.rs` and config
 ## Interactive Approval & Global Kill Switch
 
 - When `AgentConfig.interactive_approval` is `true` and a check returns `requires_prompt: true` (and is NOT blocked by `deny` or path escapes), `AgentLoop` transitions to `AwaitingApproval`, emits `AgentEvent::ApprovalRequest`, and waits for `SessionCommand::ApprovalDecision` (`approve`, `approve_once`, `approve_session`, or `deny`).
-- Running `aanya panic` writes the lock file checked by `PermissionGate::set_pause_all`; clearing via `aanya panic --resume` restores normal policy evaluation.
+- Running `her panic` writes the lock file checked by `PermissionGate::set_pause_all`; clearing via `her panic --resume` restores normal policy evaluation.
 - Strict fail-closed resolution (`strict_unknown_tools = true`): any unrecognized tool defaults to Tier 3 (`ShellControl`) and logs `policy.unknown_tool`. Every registered tool's tier coverage is tested automatically by `policy_coverage.rs`.

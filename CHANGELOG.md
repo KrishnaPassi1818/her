@@ -1,6 +1,15 @@
 # Changelog
 
-All notable changes in the migration and hardening from legacy `fam` to **Aanya** (`aanya`).
+All notable changes in **HER** (`her`), including its prior **Aanya** (`aanya`) and legacy `fam` milestones.
+
+## [0.1.0-her] - 2026-12-12
+
+### Changed
+- Renamed project identity across the entire repository from **Aanya** (`aanya`) to **HER** (`her`), updating GitHub repository metadata to `https://github.com/KrishnaPassi1818/her`.
+- Renamed all 31 crates (`her-*`), workspace servers (`her-fs`, `her-sandbox`, `her-desktop`), schemas (`schemas/her-error.schema.json`), benchmark suite (`benchmarks/her/tasks`, `--suite her`), immutable guard directory (`.her/immutable.txt`), and TUI prompt (`her > `).
+- Renamed canonical binaries to `her` and `her-tui`, replacing the transitional `fam` shim with an optional `aanya` forwarding compatibility shim (`crates/her-cli/src/aanya_shim.rs`).
+- Added idempotent, non-destructive, validated migration (`her migrate` and startup auto-migration) across `~/.aanya`/`~/.fam` -> `~/.her` and XDG directories (`~/.config/aanya`, `~/.local/share/aanya`, `~/.cache/aanya` -> `her`), plus `HER_*` env vars with `AANYA_*`/`FAM_*` fallback.
+- Wired `tui-backend` NDJSON IPC, per-turn cancellation tokens, and extended approval decision aliases in `her-agent`, `her-cli`, and `her-tui`.
 
 ## [0.1.0-aanya] - 2026-12-12
 

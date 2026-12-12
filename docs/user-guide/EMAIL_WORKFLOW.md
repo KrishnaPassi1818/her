@@ -1,12 +1,12 @@
 # Email Workflow Guide
 
-Implemented in `crates/aanya-tools-email/src/{lib,protocol}.rs`.
+Implemented in `crates/her-tools-email/src/{lib,protocol}.rs`.
 
 ## Two Supported Backends
 
 1. **Deterministic Test Mailbox (`FixtureMailboxBackend`)**: Zero-network JSON/in-memory mailbox used in tests, offline verification, and benchmarks. Configure a JSON fixture file via:
    ```bash
-   export AANYA_EMAIL_FIXTURE=/path/to/mailbox.json
+   export HER_EMAIL_FIXTURE=/path/to/mailbox.json
    ```
    Enforces an `allowed_recipients` list when configured and preserves `drafts_created` + `sent_snapshot` receipts (`verified_in_sent: true`).
 2. **Async IMAP / SMTP Client (`ImapSmtpBackend`)**: Pure-Rust TCP and `tokio-rustls` TLS client (`protocol.rs`) wrapping passwords in `secrecy::SecretString` (never serialized into logs or tool responses). Tested offline against local TCP SMTP/IMAP listener fixtures.

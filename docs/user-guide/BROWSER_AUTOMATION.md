@@ -1,13 +1,13 @@
 # Browser Automation (`thirtyfour` WebDriver)
 
-Implemented in `crates/aanya-browser/src/{webdriver,tools}.rs`.
+Implemented in `crates/her-browser/src/{webdriver,tools}.rs`.
 
 ## Overview
 
-Aanya automates real Chromium-family browsers (`chrome`, `chromium`, `brave`) using `thirtyfour = "0.38"` WebDriver over local ephemeral ports (`127.0.0.1`). Check driver readiness anytime:
+HER automates real Chromium-family browsers (`chrome`, `chromium`, `brave`) using `thirtyfour = "0.38"` WebDriver over local ephemeral ports (`127.0.0.1`). Check driver readiness anytime:
 
 ```bash
-aanya doctor
+her doctor
 ```
 
 On startup, no browser is launched until a task invokes `browser.launch`.

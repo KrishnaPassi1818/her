@@ -1,6 +1,6 @@
 # Tool Contracts
 
-All in-process tools implement `aanya_tools::Tool` (`crates/aanya-tools/src/lib.rs`) and follow one shared validation, policy, timeout, and cancellation pipeline.
+All in-process tools implement `aanya_tools::Tool` (`crates/her-tools/src/lib.rs`) and follow one shared validation, policy, timeout, and cancellation pipeline.
 
 ## `ToolSpec` Structure
 
@@ -22,9 +22,9 @@ Every tool publishes a static `aanya_types::ToolSpec`:
 3. **JSON Schema validation**: rejects missing required properties or invalid types with `ToolError::Validation` (surfaced to the model for self-correction).
 4. **Permission check (`PermissionGate`)**: evaluates global pause kill-switch, explicit `deny` globs, Plan mode, Tier 4 refusal/confirmation, allowlist globs, Tier 3 safe-argv allowlist, and write-root boundary checks.
 5. **Interactive approval (optional)**: when `decision.requires_prompt` and `interactive_approval == true`, emits `AgentEvent::ApprovalRequest` and awaits `SessionCommand::ApprovalDecision` (bounded at 60s or cancellation). Hard safety blocks (`requires_prompt == false`) never prompt.
-6. **Panic & timeout isolation**: runs `tool.call(ctx, args)` inside a spawned Tokio task selected against `cancel.cancelled()` and `timeout_ms`; panics or aborts convert into structured error `ToolResult` entries rather than crashing `aanya`.
+6. **Panic & timeout isolation**: runs `tool.call(ctx, args)` inside a spawned Tokio task selected against `cancel.cancelled()` and `timeout_ms`; panics or aborts convert into structured error `ToolResult` entries rather than crashing `her`.
 
 ## Typed Errors & Cancellation
 
 - `ToolError`: `Validation`, `PermissionDenied`, `Execution`, `Timeout(u64)`, `Cancelled`.
-- `ToolCtx.cancel` propagates Ctrl+C / `SessionCommand::Interrupt` directly into subprocess execution (`aanya-sandbox` PGID `SIGTERM -> SIGKILL`), WebDriver operations (`aanya-browser`), and MCP requests (`notifications/cancelled` in `aanya-mcp`).
+- `ToolCtx.cancel` propagates Ctrl+C / `SessionCommand::Interrupt` directly into subprocess execution (`her-sandbox` PGID `SIGTERM -> SIGKILL`), WebDriver operations (`her-browser`), and MCP requests (`notifications/cancelled` in `her-mcp`).

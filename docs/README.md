@@ -1,4 +1,4 @@
-> **Note:** Pre-migration Node/`fam` docs in this folder are archived history. For the active Rust **Aanya (`aanya`)** documentation index, see [README.md](../README.md) and the subdirectories [architecture/](architecture/), [security/](security/), [user-guide/](user-guide/), [development/](development/), and [benchmarks/](benchmarks/).
+> **Note:** Pre-migration Node/`fam` docs in this folder are archived history. For the active Rust **HER (`her`)** documentation index, see [README.md](../README.md) and the subdirectories [architecture/](architecture/), [security/](security/), [user-guide/](user-guide/), [development/](development/), and [benchmarks/](benchmarks/).
 
 # 📚 fam Documentation Hub (Pre-Migration Index)
 
