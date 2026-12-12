@@ -249,6 +249,11 @@ impl Tool for EditFileTool {
         Box::pin(async move {
             let args: EditArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
+            if args.old_text == args.new_text {
+                return Err(ToolError::Validation(
+                    "no-op edit: old_text and new_text are identical".to_owned(),
+                ));
+            }
             let sp = parse_confined_path(&self.root, &args.path)?;
             let content = self.root.read_to_string(&sp).map_err(map_sandbox_error)?;
 

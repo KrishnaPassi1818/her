@@ -945,10 +945,12 @@ pub fn write_suite_reports(docs_bench_dir: &Path, report: &AanyaSuiteReport) -> 
         docs_bench_dir.join("RECOVERY_ANALYSIS.md"),
         render_recovery_md(report),
     )?;
-    std::fs::write(
-        docs_bench_dir.join("HOLDOUT_RESULTS.md"),
-        render_holdout_md(report),
-    )?;
+    if report.gate.holdout_total > 0 {
+        std::fs::write(
+            docs_bench_dir.join("HOLDOUT_RESULTS.md"),
+            render_holdout_md(report),
+        )?;
+    }
     Ok(())
 }
 
