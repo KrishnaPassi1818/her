@@ -87,19 +87,32 @@ pub fn repair_arguments(
     let props = input_schema.get("properties").and_then(|v| v.as_object());
     let mut normalized_keys = args.clone();
     if let Some(p) = props {
-        let remap = |map: &mut BTreeMap<String, serde_json::Value>, target: &str, aliases: &[&str]| {
-            if p.contains_key(target) && !map.contains_key(target) {
-                for alias in aliases {
-                    if let Some(val) = map.remove(*alias) {
-                        map.insert(target.to_owned(), val);
-                        break;
+        let remap =
+            |map: &mut BTreeMap<String, serde_json::Value>, target: &str, aliases: &[&str]| {
+                if p.contains_key(target) && !map.contains_key(target) {
+                    for alias in aliases {
+                        if let Some(val) = map.remove(*alias) {
+                            map.insert(target.to_owned(), val);
+                            break;
+                        }
                     }
                 }
-            }
-        };
-        remap(&mut normalized_keys, "from", &["source", "src", "old_path", "path"]);
-        remap(&mut normalized_keys, "to", &["destination", "dest", "target", "new_path"]);
-        remap(&mut normalized_keys, "path", &["file_path", "filepath", "file"]);
+            };
+        remap(
+            &mut normalized_keys,
+            "from",
+            &["source", "src", "old_path", "path"],
+        );
+        remap(
+            &mut normalized_keys,
+            "to",
+            &["destination", "dest", "target", "new_path"],
+        );
+        remap(
+            &mut normalized_keys,
+            "path",
+            &["file_path", "filepath", "file"],
+        );
     }
     let mut out = BTreeMap::new();
 

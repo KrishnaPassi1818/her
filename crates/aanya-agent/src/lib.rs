@@ -327,25 +327,30 @@ impl AgentLoop {
                 ..Default::default()
             };
 
-            let (full_text, tool_calls, turn_tokens) =
-                match Self::collect_stream_response(self.provider.as_ref(), req, tx, &cancel).await
+            let (full_text, tool_calls, turn_tokens) = match Self::collect_stream_response(
+                self.provider.as_ref(),
+                req,
+                tx,
+                &cancel,
+            )
+            .await
+            {
+                Ok(v) => v,
+                Err(e)
+                    if !retried_parse
+                        && (e.user_message.contains("XML")
+                            || e.user_message.contains("json")
+                            || e.user_message.contains("parse")) =>
                 {
-                    Ok(v) => v,
-                    Err(e)
-                        if !retried_parse
-                            && (e.user_message.contains("XML")
-                                || e.user_message.contains("json")
-                                || e.user_message.contains("parse")) =>
-                    {
-                        retried_parse = true;
-                        history.push(Message::User {
+                    retried_parse = true;
+                    history.push(Message::User {
                             content: "Your previous response had a malformed tool-call syntax. Retry using valid function tool call arguments or reply in plain text.".to_owned(),
                             parts: None,
                         });
-                        continue;
-                    }
-                    Err(e) => return Err(e),
-                };
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
             total_tokens += turn_tokens;
 
             if tool_calls.is_empty() {
