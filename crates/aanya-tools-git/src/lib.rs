@@ -88,12 +88,13 @@ impl Tool for GitTool {
             )
             .await
             .map_err(|e| ToolError::Execution(e.to_string()))?;
+            let body = if out.stdout.is_empty() {
+                out.stderr
+            } else {
+                out.stdout
+            };
             Ok(ToolOutput {
-                content: if out.stdout.is_empty() {
-                    out.stderr
-                } else {
-                    out.stdout
-                },
+                content: format!("exit={}\n{body}", out.exit_code),
                 is_error: out.exit_code != 0,
                 ..Default::default()
             })
