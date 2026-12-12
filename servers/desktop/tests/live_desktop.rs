@@ -7,13 +7,16 @@ use std::thread;
 use std::time::Duration;
 
 fn temp_apps_toml() -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("fam-live-desktop-{}.toml", std::process::id()))
+    std::env::temp_dir().join(format!("her-live-desktop-{}.toml", std::process::id()))
 }
 
 #[test]
 fn desktop_live_launch_wait_type_close_and_reap() {
-    if std::env::var("FAM_LIVE_DESKTOP").as_deref() != Ok("1") {
-        // @desktop-live: skipped unless FAM_LIVE_DESKTOP=1
+    let live = std::env::var("HER_LIVE_DESKTOP")
+        .or_else(|_| std::env::var("FAM_LIVE_DESKTOP"))
+        .ok();
+    if live.as_deref() != Ok("1") {
+        // @desktop-live: skipped unless HER_LIVE_DESKTOP=1
         return;
     }
 

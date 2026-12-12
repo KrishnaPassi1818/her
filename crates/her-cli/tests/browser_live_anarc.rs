@@ -377,12 +377,15 @@ async fn browser_e2e_canonical_9_tools_against_fixture_site() -> Result<(), Box<
 
 #[tokio::test]
 async fn anarc_live_fixture_suite() -> Result<(), Box<dyn Error>> {
-    if std::env::var("FAM_LIVE_ANARC").as_deref() != Ok("1") {
-        eprintln!("skipping @anarc-live test (set FAM_LIVE_ANARC=1 to run)");
+    let live = std::env::var("HER_LIVE_ANARC")
+        .or_else(|_| std::env::var("FAM_LIVE_ANARC"))
+        .ok();
+    if live.as_deref() != Ok("1") {
+        eprintln!("skipping @anarc-live test (set HER_LIVE_ANARC=1 to run)");
         return Ok(());
     }
     let Some(cmd) = resolve_anarc_command(Some("anarc-ctl")) else {
-        eprintln!("skipping @anarc-live test: anarc-ctl not found via FAM_ANARC_CTL or PATH");
+        eprintln!("skipping @anarc-live test: anarc-ctl not found via HER_ANARC_CTL or PATH");
         return Ok(());
     };
 

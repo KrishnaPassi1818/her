@@ -2,7 +2,7 @@ name: Automation CI (L0-L4)
 
 on:
   push:
-    branches: ["main", "feat/**", "rust/**"]
+    branches: ["main", "feat/**", "rust/**", "chore/**"]
   pull_request:
 
 env:
@@ -53,5 +53,5 @@ jobs:
           if [ -x scripts/ci-desktop.sh ]; then
             ./scripts/ci-desktop.sh
           else
-            xvfb-run -a cargo test -p aanya-agent -p aanya-cli --no-fail-fast
+            xvfb-run -a cargo test -p her-agent -p her-cli --no-fail-fast
           fi
