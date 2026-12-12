@@ -37,9 +37,9 @@ impl HookManager {
     }
 }
 
-/// Loads `FAM.md` or `AGENTS.md` from `workspace_root` if present.
+/// Loads `AANYA.md`, legacy `FAM.md`, or `AGENTS.md` from `workspace_root` if present.
 pub fn load_project_instructions(workspace_root: &Path) -> Option<String> {
-    for name in ["FAM.md", "AGENTS.md"] {
+    for name in ["AANYA.md", "FAM.md", "AGENTS.md"] {
         let p = workspace_root.join(name);
         if p.is_file()
             && let Ok(text) = std::fs::read_to_string(p)

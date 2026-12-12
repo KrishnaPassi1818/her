@@ -145,7 +145,7 @@ pub fn screenshot(target: &Target, windows: &[Window]) -> Result<Image, Platform
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let tmp_path: PathBuf =
-        std::env::temp_dir().join(format!("fam-grim-{}-{now_nanos}.png", std::process::id()));
+        std::env::temp_dir().join(format!("aanya-grim-{}-{now_nanos}.png", std::process::id()));
 
     let mut cmd = Command::new("grim");
     match target {

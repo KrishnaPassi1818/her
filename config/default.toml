@@ -1,4 +1,4 @@
-# Default general configuration for fam
+# Default general configuration for Aanya
 
 [general]
 defaultModel = "ollama:qwen3.5:4b"

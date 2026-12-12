@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[derive(Parser)]
-#[command(name = "xtask", about = "Build, CI, schema, and hygiene tasks for fam")]
+#[command(name = "xtask", about = "Build, CI, schema, and hygiene tasks for Aanya")]
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,

@@ -148,4 +148,13 @@ async fn cli_positional_prompt_verbose_quiet_and_tools_list() {
         .args(["tools", "list", "--json"])
         .output();
     assert!(matches!(shim, Ok(ref o) if o.status.success()));
+
+    for sh in ["bash", "zsh", "fish"] {
+        let comp = Command::new(fam_bin()).args(["completions", sh]).output();
+        assert!(matches!(comp, Ok(ref o) if o.status.success()));
+        if let Ok(o) = comp {
+            let txt = String::from_utf8_lossy(&o.stdout);
+            assert!(txt.contains("aanya"));
+        }
+    }
 }

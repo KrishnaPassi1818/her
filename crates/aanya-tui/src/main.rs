@@ -23,7 +23,7 @@ use std::{
 #[command(
     name = "aanya-tui",
     version,
-    about = "Ratatui TUI frontend for fam agent harness"
+    about = "Ratatui TUI frontend for Aanya agent harness"
 )]
 struct Args {
     /// Connect directly to standard input/output for IPC

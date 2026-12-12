@@ -178,6 +178,11 @@ enum SubCmd {
     },
     /// Run AX live local-model evaluations against the deterministic fixture suite
     BenchAx(bench_ax::BenchAxArgs),
+    /// Generate shell completion script for bash, zsh, or fish
+    Completions {
+        #[arg(value_enum)]
+        shell: CompletionShell,
+    },
     /// Run layered test suites (wraps scripts/run-all-tests.sh)
     Test {
         #[arg(long, default_value = "all")]
@@ -187,6 +192,42 @@ enum SubCmd {
         #[arg(long)]
         live_anarc: bool,
     },
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, ValueEnum, Debug)]
+enum CompletionShell {
+    Bash,
+    Zsh,
+    Fish,
+}
+
+fn render_shell_completion(shell: CompletionShell) -> &'static str {
+    match shell {
+        CompletionShell::Bash => concat!(
+            "_aanya() {\n",
+            "    local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n",
+            "    if [ \"$COMP_CWORD\" -eq 1 ]; then\n",
+            "        COMPREPLY=( $(compgen -W \"doctor tools bench bench-ax test config trace memory checkpoint replay panic resume migrate tui completions -p --print --quiet --verbose --debug --no-log --model --ollama-url --output-format --approve-mode --role --workspace --help --version\" -- \"$cur\") )\n",
+            "    fi\n",
+            "}\n",
+            "complete -F _aanya aanya\n"
+        ),
+        CompletionShell::Zsh => concat!(
+            "#compdef aanya\n",
+            "_arguments '*:command:(doctor tools bench bench-ax test config trace memory checkpoint replay panic resume migrate tui completions)'\n"
+        ),
+        CompletionShell::Fish => concat!(
+            "complete -c aanya -f\n",
+            "for cmd in doctor tools bench bench-ax test config trace memory checkpoint replay panic resume migrate tui completions\n",
+            "    complete -c aanya -n \"__fish_use_subcommand\" -a \"$cmd\"\n",
+            "end\n",
+            "complete -c aanya -s p -l print -d 'Headless non-interactive print mode'\n",
+            "complete -c aanya -s q -l quiet -d 'Final response only'\n",
+            "complete -c aanya -s v -l verbose -d 'Compact live step summaries'\n",
+            "complete -c aanya -l debug -d 'Detailed tool/permission diagnostics'\n",
+            "complete -c aanya -l no-log -d 'Disable non-security trace persistence'\n"
+        ),
+    }
 }
 
 #[derive(Subcommand)]
@@ -1074,6 +1115,9 @@ async fn main() -> Result<()> {
                 );
             }
         },
+        Some(SubCmd::Completions { shell }) => {
+            print!("{}", render_shell_completion(shell));
+        }
         Some(SubCmd::Test {
             layer,
             live_desktop,

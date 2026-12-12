@@ -172,7 +172,7 @@ pub fn screenshot(target: &Target) -> Result<Image, PlatformError> {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let tmp_path: PathBuf =
-        std::env::temp_dir().join(format!("fam-x11-{}-{now_nanos}.png", std::process::id()));
+        std::env::temp_dir().join(format!("aanya-x11-{}-{now_nanos}.png", std::process::id()));
     let wid_arg = match target {
         Target::Window(id) => id.0.as_str(),
         _ => "root",
