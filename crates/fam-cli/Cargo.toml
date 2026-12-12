@@ -30,6 +30,7 @@ fam-testkit.workspace = true
 fam-tools.workspace = true
 fam-tools-code.workspace = true
 fam-tools-db.workspace = true
+fam-tools-email.workspace = true
 fam-tools-fs.workspace = true
 fam-tools-git.workspace = true
 fam-tools-office.workspace = true

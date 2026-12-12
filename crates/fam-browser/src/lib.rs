@@ -1,4 +1,10 @@
-//! CDP browser automation, ref-based accessibility/DOM snapshot, exploration ledger, and G5 guard (`R-P5-03`).
+//! CDP browser automation, `thirtyfour` `WebDriver` adapters, ref-based snapshots, and G5 guard (`R-P5-03`).
+
+pub mod tools;
+pub mod webdriver;
+
+pub use tools::{register_webdriver_browser_tools, webdriver_tool_names};
+pub use webdriver::{BrowserKind, BrowserSessionManager, DetectedBrowser, detect_browsers};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;

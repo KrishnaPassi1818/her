@@ -16,6 +16,7 @@ use fam_session::CheckpointManager;
 use fam_tools::ToolRegistry;
 use fam_tools_code::TestRunTool;
 use fam_tools_db::SqlQueryTool;
+use fam_tools_email::{EmailBackend, FixtureMailboxBackend, register_email_tools};
 use fam_tools_fs::{
     DeleteFileTool, EditFileTool, FileInfoTool, FsUndoTool, GlobTool, ListDirTool, MoveFileTool,
     ReadFileTool, WriteFileTool,
@@ -307,7 +308,17 @@ fn build_tool_registry(
     reg.register(Arc::new(TestRunTool::new(Arc::clone(&root))));
     reg.register(Arc::new(HttpRequestTool::new(Vec::new())));
     reg.register(Arc::new(SqlQueryTool::new(Arc::clone(&root))));
-    reg.register(Arc::new(DocxReadTool::new(root)));
+    reg.register(Arc::new(DocxReadTool::new(Arc::clone(&root))));
+    fam_browser::register_webdriver_browser_tools(&mut reg, root);
+    let email_backend: Arc<dyn EmailBackend> = match std::env::var("AANYA_EMAIL_FIXTURE")
+        .or_else(|_| std::env::var("FAM_EMAIL_FIXTURE"))
+    {
+        Ok(path) if !path.trim().is_empty() => {
+            Arc::new(FixtureMailboxBackend::open_json_file(Path::new(&path))?)
+        }
+        _ => Arc::new(FixtureMailboxBackend::new(Vec::new(), Vec::new())),
+    };
+    register_email_tools(&mut reg, email_backend);
     let platform: Arc<dyn fam_platform::PlatformBackend> =
         Arc::from(fam_platform::default_backend());
     let (deny_apps, deny_wins) = cfg.map_or_else(
@@ -402,6 +413,31 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
         ),
     };
 
+    let detected_browsers = fam_browser::detect_browsers();
+    let wd_browsers: Vec<String> = detected_browsers
+        .iter()
+        .filter(|b| b.kind != fam_browser::BrowserKind::Anarc)
+        .map(|b| {
+            format!(
+                "{}({}{})",
+                b.kind.as_str(),
+                b.executable,
+                if b.webdriver.is_some() {
+                    "+driver"
+                } else {
+                    ",no-driver"
+                }
+            )
+        })
+        .collect();
+    let (wd_ok, wd_det) = if wd_browsers.is_empty() {
+        (
+            false,
+            "no Chrome/Chromium/Brave WebDriver target detected".to_owned(),
+        )
+    } else {
+        (true, wd_browsers.join(", "))
+    };
     let desktop_compositor = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| {
         if std::env::var_os("WAYLAND_DISPLAY").is_some() {
             "wayland".to_owned()
@@ -535,6 +571,11 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
             component: "ANARC",
             ok: anarc_ok,
             detail: anarc_det,
+        },
+        DoctorCheck {
+            component: "WebDriver",
+            ok: wd_ok,
+            detail: wd_det,
         },
         DoctorCheck {
             component: "FixtureServer",

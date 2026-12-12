@@ -105,6 +105,25 @@ commandPrefixAllowlist = [
 "browser_do" = 1
 "browser_upload" = 2
 
+# Native WebDriver Browser Tools (thirtyfour)
+"browser.detect" = 0
+"browser.tabs" = 0
+"browser.search" = 0
+"browser.extract" = 0
+"browser.launch" = 1
+"browser.navigate" = 1
+"browser.click" = 1
+"browser.type" = 1
+"browser.screenshot" = 1
+"browser.download" = 2
+
+# Email Workflow Tools
+"email.list" = 0
+"email.get" = 0
+"email.summarize" = 0
+"email.create_draft" = 1
+"email.send" = 3
+
 # Desktop Tools
 "desktop.apps_list" = 0
 "desktop.apps_search" = 0

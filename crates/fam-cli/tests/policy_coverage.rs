@@ -5,6 +5,7 @@ use fam_session::CheckpointManager;
 use fam_tools::ToolRegistry;
 use fam_tools_code::TestRunTool;
 use fam_tools_db::SqlQueryTool;
+use fam_tools_email::{EmailBackend, FixtureMailboxBackend, register_email_tools};
 use fam_tools_fs::{
     DeleteFileTool, EditFileTool, FileInfoTool, FsUndoTool, GlobTool, ListDirTool, MoveFileTool,
     ReadFileTool, WriteFileTool,
@@ -55,7 +56,11 @@ fn l2_every_registered_and_server_tool_has_explicit_policy_tier()
     reg.register(Arc::new(TestRunTool::new(Arc::clone(&ws))));
     reg.register(Arc::new(HttpRequestTool::new(Vec::new())));
     reg.register(Arc::new(SqlQueryTool::new(Arc::clone(&ws))));
-    reg.register(Arc::new(DocxReadTool::new(ws)));
+    reg.register(Arc::new(DocxReadTool::new(Arc::clone(&ws))));
+    fam_browser::register_webdriver_browser_tools(&mut reg, ws);
+    let email_backend: Arc<dyn EmailBackend> =
+        Arc::new(FixtureMailboxBackend::new(Vec::new(), Vec::new()));
+    register_email_tools(&mut reg, email_backend);
     let platform: Arc<dyn fam_platform::PlatformBackend> =
         Arc::from(fam_platform::default_backend());
     register_all_desktop_tools(&mut reg, &platform, None, Vec::new(), Vec::new());
@@ -106,6 +111,10 @@ fn l2_every_registered_and_server_tool_has_explicit_policy_tier()
                 missing.push(underscore_key);
             }
         }
+    }
+
+    for wd_name in fam_browser::webdriver_tool_names() {
+        canonical_browser.insert((*wd_name).to_owned());
     }
 
     assert!(

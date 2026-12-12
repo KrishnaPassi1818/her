@@ -21,6 +21,7 @@ members = [
   "crates/fam-tools-code",
   "crates/fam-tools-web",
   "crates/fam-tools-db",
+  "crates/fam-tools-email",
   "crates/fam-tools-office",
   "crates/fam-mcp",
   "crates/fam-browser",
@@ -65,6 +66,7 @@ serde_json = "1.0"
 sha2 = "0.10"
 tempfile = "3.10"
 thiserror = "2.0"
+thirtyfour = { version = "0.38", default-features = false, features = ["reqwest", "rustls", "cdp"] }
 tokio = { version = "1.40", features = ["full"] }
 tokio-tungstenite = "0.26"
 tokio-util = "0.7"
@@ -93,6 +95,7 @@ fam-tools-git = { path = "crates/fam-tools-git" }
 fam-tools-code = { path = "crates/fam-tools-code" }
 fam-tools-web = { path = "crates/fam-tools-web" }
 fam-tools-db = { path = "crates/fam-tools-db" }
+fam-tools-email = { path = "crates/fam-tools-email" }
 fam-tools-office = { path = "crates/fam-tools-office" }
 fam-mcp = { path = "crates/fam-mcp" }
 fam-browser = { path = "crates/fam-browser" }
