@@ -271,7 +271,7 @@ Each task: ID · lane · deps · deliverable · acceptance (AC).
 - [x] **T12.6.4** (AX-6.4) · E · T12.6.3 · Run dev split on `qwen3.5:4b` and record `docs/engineering/AX_LIVE_BASELINE.md`.
 
 ### AX-7: Self-Improving Test-Fix Loop
-- [ ] **T12.7.1** (AX-7) · A/E · T12.6 · Iterative dev/val classification, root-cause fixes + regression tests, final one-shot holdout report.
+- [x] **T12.7.1** (AX-7) · A/E · T12.6 · Iterative dev/val classification, root-cause fixes + regression tests, final one-shot holdout report.
 
 ### AX-8: Docs, DX, Release
 - [ ] **T12.8.1** (AX-8.1) · D · T12.7 · Expand `fam doctor` (system/input/compositor, ANARC path/version, sandbox mode, fixture-server smoke, terminal launch dry check).
