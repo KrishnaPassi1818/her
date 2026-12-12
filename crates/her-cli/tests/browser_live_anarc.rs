@@ -380,7 +380,7 @@ async fn anarc_live_fixture_suite() -> Result<(), Box<dyn Error>> {
     let live = std::env::var("HER_LIVE_ANARC")
         .or_else(|_| std::env::var("FAM_LIVE_ANARC"))
         .ok();
-    if live.as_deref() != Ok("1") {
+    if live.as_deref() != Some("1") {
         eprintln!("skipping @anarc-live test (set HER_LIVE_ANARC=1 to run)");
         return Ok(());
     }

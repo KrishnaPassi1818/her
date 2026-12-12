@@ -15,7 +15,7 @@ fn desktop_live_launch_wait_type_close_and_reap() {
     let live = std::env::var("HER_LIVE_DESKTOP")
         .or_else(|_| std::env::var("FAM_LIVE_DESKTOP"))
         .ok();
-    if live.as_deref() != Ok("1") {
+    if live.as_deref() != Some("1") {
         // @desktop-live: skipped unless HER_LIVE_DESKTOP=1
         return;
     }
