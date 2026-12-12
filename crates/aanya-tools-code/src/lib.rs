@@ -27,6 +27,10 @@ pub fn parse_test_digest(raw: &str, exit_code: i32) -> TestDigest {
                 || low.contains("right:")
                 || low.contains("assertion")
                 || low.contains("expected")
+                || (exit_code != 0
+                    && (low.contains("warning:")
+                        || low.contains("unused return value")
+                        || l.contains(" --> ")))
         })
         .take(30)
         .map(str::to_owned)
@@ -145,5 +149,24 @@ mod tests {
         );
         assert!(!d.passed);
         assert_eq!(d.failing_lines.len(), 2);
+    }
+
+    #[test]
+    fn retains_compiler_warnings_on_failed_test_run() {
+        let d = parse_test_digest(
+            "warning: unused return value of `str::replace` that must be used\n --> src/slug.rs:5:5\nerror: test failed",
+            101,
+        );
+        assert!(!d.passed);
+        assert!(
+            d.failing_lines
+                .iter()
+                .any(|l| l.contains("unused return value"))
+        );
+        assert!(
+            d.failing_lines
+                .iter()
+                .any(|l| l.contains("src/slug.rs:5:5"))
+        );
     }
 }
