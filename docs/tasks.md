@@ -274,10 +274,10 @@ Each task: ID · lane · deps · deliverable · acceptance (AC).
 - [x] **T12.7.1** (AX-7) · A/E · T12.6 · Iterative dev/val classification, root-cause fixes + regression tests, final one-shot holdout report.
 
 ### AX-8: Docs, DX, Release
-- [ ] **T12.8.1** (AX-8.1) · D · T12.7 · Expand `fam doctor` (system/input/compositor, ANARC path/version, sandbox mode, fixture-server smoke, terminal launch dry check).
-- [ ] **T12.8.2** (AX-8.2) · D · T12.8.1 · `fam test --layer L0..L6`, `--live-desktop`, `--live-anarc` + `scripts/run-all-tests.sh`.
-- [ ] **T12.8.3** (AX-8.3) · D · T12.8.2 · Update `docs/system-tools.md`, `docs/security.md`, `docs/mcp.md`, `README.md`.
-- [ ] **T12.8.4** (AX-8.4) · all · T12.8.3 · Write `docs/engineering/AX_FINAL_REPORT.md` and run final `scripts/run-all-tests.sh` verification.
+- [x] **T12.8.1** (AX-8.1) · D · T12.7 · Expand `fam doctor` (system/input/compositor, ANARC path/version, sandbox mode, fixture-server smoke, terminal launch dry check).
+- [x] **T12.8.2** (AX-8.2) · D · T12.8.1 · `fam test --layer L0..L6`, `--live-desktop`, `--live-anarc` + `scripts/run-all-tests.sh`.
+- [x] **T12.8.3** (AX-8.3) · D · T12.8.2 · Update `docs/system-tools.md`, `docs/security.md`, `docs/mcp.md`, `README.md`.
+- [x] **T12.8.4** (AX-8.4) · all · T12.8.3 · Write `docs/engineering/AX_FINAL_REPORT.md` and run final `scripts/run-all-tests.sh` verification.
 
 ## Backlog (not scheduled)
 Voice I/O (whisper.cpp, TTS), a web UI, sampling/elicitation support, OCR, multi-profile configs, plugin marketplace.

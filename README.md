@@ -17,6 +17,12 @@ cargo build --release -p fam-cli
 # Inspect effective merged configuration
 ./target/release/fam config show --effective
 
+# Run layered test suite (L0..L4 deterministic, L5 live Ollama, L6 injection)
+./target/release/fam test --layer all
+
+# Run live AX benchmark suite against deterministic local fixture server
+./target/release/fam bench-ax --split dev --k 3
+
 # Run full workspace CI checks
 cargo xtask ci
 ```

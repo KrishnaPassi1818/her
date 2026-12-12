@@ -136,6 +136,15 @@ enum SubCmd {
     },
     /// Run AX live local-model evaluations against the deterministic fixture suite
     BenchAx(bench_ax::BenchAxArgs),
+    /// Run layered test suites (wraps scripts/run-all-tests.sh)
+    Test {
+        #[arg(long, default_value = "all")]
+        layer: String,
+        #[arg(long)]
+        live_desktop: bool,
+        #[arg(long)]
+        live_anarc: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -372,6 +381,53 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
         )
     };
 
+    let (fixture_ok, fixture_det) = match fam_eval::spawn_fixture_server().await {
+        Ok((addr, _state, handle)) => {
+            let url = format!("http://{addr}");
+            let ok = reqwest::Client::new()
+                .get(format!("{url}/"))
+                .send()
+                .await
+                .is_ok_and(|r| r.status().is_success());
+            handle.abort();
+            (
+                ok,
+                if ok {
+                    format!("smoke OK ({url}/)")
+                } else {
+                    format!("smoke HTTP error ({url}/)")
+                },
+            )
+        }
+        Err(e) => (false, format!("spawn failed: {e}")),
+    };
+    let terminal_candidates = [
+        "xterm",
+        "foot",
+        "kitty",
+        "alacritty",
+        "ghostty",
+        "wezterm",
+        "konsole",
+        "gnome-terminal",
+    ];
+    let found_terms: Vec<&str> = terminal_candidates
+        .iter()
+        .copied()
+        .filter(|b| check_bin(b, "--version").0 || check_bin(b, "-version").0)
+        .collect();
+    let (term_ok, term_det) = if found_terms.is_empty() {
+        (
+            false,
+            "dry check: no terminal emulator found on PATH".to_owned(),
+        )
+    } else {
+        (
+            true,
+            format!("dry check ready ({})", found_terms.join(", ")),
+        )
+    };
+
     let checks = vec![
         DoctorCheck {
             component: "OS",
@@ -419,6 +475,16 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
             component: "ANARC",
             ok: anarc_ok,
             detail: anarc_det,
+        },
+        DoctorCheck {
+            component: "FixtureServer",
+            ok: fixture_ok,
+            detail: fixture_det,
+        },
+        DoctorCheck {
+            component: "TerminalDryCheck",
+            ok: term_ok,
+            detail: term_det,
         },
     ];
 
@@ -616,6 +682,26 @@ async fn main() -> Result<()> {
         Some(SubCmd::BenchAx(args)) => {
             let cfg = load_effective_config(cli.model, cli.role)?;
             bench_ax::run_bench_ax(args, cfg).await?;
+        }
+        Some(SubCmd::Test {
+            layer,
+            live_desktop,
+            live_anarc,
+        }) => {
+            let root = find_repo_root()?;
+            let script = root.join("scripts/run-all-tests.sh");
+            let mut cmd = std::process::Command::new("bash");
+            cmd.arg(&script).arg("--layer").arg(&layer);
+            if live_desktop {
+                cmd.arg("--live-desktop");
+            }
+            if live_anarc {
+                cmd.arg("--live-anarc");
+            }
+            let status = cmd.current_dir(&root).status()?;
+            if !status.success() {
+                std::process::exit(status.code().unwrap_or(1));
+            }
         }
         None => {
             println!(

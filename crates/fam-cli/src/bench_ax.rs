@@ -621,9 +621,8 @@ async fn handle_tab_op(
                     .and_then(|t| st.tabs.iter().position(|(id, u)| id == t || u.contains(t)))
             })
             .unwrap_or(0);
-        if idx < st.tabs.len() {
+        if let Some((_, url)) = st.tabs.get(idx).cloned() {
             st.active_idx = idx;
-            let url = st.tabs[idx].1.clone();
             let _ = EvalBrowserTool::http_get(st, client, &url).await?;
         }
         Ok(json!({

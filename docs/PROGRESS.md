@@ -1,5 +1,16 @@
 # Development Progress Log
 
+## 2026-12-12 antigravity AX-8 (T12.8.1–T12.8.4): `fam doctor` Expansion, `fam test`, `scripts/run-all-tests.sh` & Final Report (status: done)
+- **Commit**: `6488220` (prior AX-7); AX-8 committed cleanly after this entry.
+- **What changed**:
+  - **AX-8.1 (`crates/fam-cli/src/main.rs`)**: Expanded `run_doctor` with `FixtureServer` live HTTP smoke check and `TerminalDryCheck` (non-launching `.desktop`/PATH scan for `xterm`, `foot`, `kitty`, `alacritty`, `ghostty`, `wezterm`, `konsole`, `gnome-terminal`).
+  - **AX-8.2 (`scripts/run-all-tests.sh`, `crates/fam-cli/src/main.rs`)**: Added `scripts/run-all-tests.sh` (`--layer all|L0|L1|L2|L3|L4|L5|L6`, `--live-desktop`, `--live-anarc`, summary table, non-zero exit on failure) and `fam test` CLI subcommand delegating to it.
+  - **AX-8.3–8.4 (`docs/system-tools.md`, `docs/mcp.md`, `README.md`, `docs/engineering/AX_FINAL_REPORT.md`)**: Documented all 19 desktop/system tools, safety rules, OS support matrix, updated `README.md` & `docs/mcp.md`, and wrote `docs/engineering/AX_FINAL_REPORT.md` summarizing G1–G10, AX-6/AX-7 progression, and known limitations.
+- **Commands run + real output**:
+  - `./target/debug/fam doctor`: `[PASS] FixtureServer: smoke OK (http://127.0.0.1:43213/)`, `[PASS] TerminalDryCheck: dry check ready (xterm, foot, alacritty)`, `[PASS] Bubblewrap: available (sandbox_mode=bwrap active)`, `[WARN] ANARC: anarc-ctl not found via FAM_ANARC_CTL, servers.toml, or PATH`.
+  - `./scripts/run-all-tests.sh`: `L0-fmt`, `L0-clippy`, `L0-langs`, `L0-deps`, `L1-unit`, `L2-contract`, `L2-mcp`, `L3-policy`, `L4-desktop`, `L4-fs`, `L4-browser`, `L4-cross`, `L4-sandbox`, `L6-inject` -> `ALL REQUESTED LAYERS PASSED`.
+  - `CARGO_BUILD_JOBS=2 cargo xtask ci`: `check-languages: rust_files=119, legacy_ts_py_files=0, rust_share=100.0%`, `xtask ci: ALL CHECKS PASSED`.
+
 ## 2026-12-12 antigravity AX-7 (T12.7.1): Self-Improving Test-Fix Loop & One-Shot Holdout (status: partial — bars met/exceeded on web_fixture/cross_domain/desktop_apps, documented gap analysis for filesystem & holdout)
 - **Commits**: `aea2c96` (Iter 1: system prompt wiring, `temp=0.15`, `EvalBrowserTool` JSON schemas + URL retrieval boost, `SafePath::parse` `PermissionDenied`), `7c4ba79` (Iter 2: `kill_process` `minimum: 1` routing PID 1 to permission gate, browser `fill`/`check`/`click`/`submit form`/`switch` tab handling), `14d20e1` (Iter 3: `qwen35.md` multi-file glob+edit & quote guidance).
 - **Commands run + real output**:
