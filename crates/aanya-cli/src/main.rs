@@ -50,6 +50,17 @@ enum CliApprovalMode {
     BypassSafe,
 }
 
+impl CliApprovalMode {
+    const fn as_cli_str(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::AcceptEdits => "accept-edits",
+            Self::Plan => "plan",
+            Self::BypassSafe => "bypass-safe",
+        }
+    }
+}
+
 impl From<CliApprovalMode> for ApprovalMode {
     fn from(m: CliApprovalMode) -> Self {
         match m {
@@ -101,27 +112,27 @@ struct Cli {
     debug: bool,
 
     /// Suppress non-security trace logging for sensitive sessions
-    #[arg(long)]
+    #[arg(long, global = true)]
     no_log: bool,
 
     /// Model reference override (e.g. ollama:qwen3.5:4b)
-    #[arg(long)]
+    #[arg(long, global = true)]
     model: Option<String>,
 
     /// Role override (assistant, coder, router)
-    #[arg(long)]
+    #[arg(long, global = true)]
     role: Option<String>,
 
     /// Enforce local-only execution (disables cloud providers)
-    #[arg(long)]
+    #[arg(long, global = true)]
     local_only: bool,
 
     /// Override Ollama base URL
-    #[arg(long)]
+    #[arg(long, global = true)]
     ollama_url: Option<String>,
 
     /// Tool approval mode (default, accept-edits, plan, bypass-safe)
-    #[arg(long, value_enum, default_value_t = CliApprovalMode::Default)]
+    #[arg(long, global = true, value_enum, default_value_t = CliApprovalMode::Default)]
     approval_mode: CliApprovalMode,
 
     #[command(subcommand)]
@@ -192,6 +203,9 @@ enum SubCmd {
         #[arg(long)]
         live_anarc: bool,
     },
+    /// Internal NDJSON stdio backend for `aanya-tui`
+    #[command(name = "tui-backend", hide = true)]
+    TuiBackend,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, ValueEnum, Debug)]
@@ -665,17 +679,30 @@ fn default_panic_lock_path() -> PathBuf {
     PathBuf::from(home).join(".aanya/panic.lock")
 }
 
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
-async fn run_headless(
-    prompt: String,
-    fmt: OutputFormat,
-    verbosity: Verbosity,
+const TUI_HELP_TEXT: &str = "\
+Available commands:
+  /help           Show this help message
+  /clear          Clear conversation history
+  /undo, /rewind  Undo filesystem mutations from the last turn
+  /exit, /quit    Exit aanya
+
+Keys:
+  Enter           Send prompt
+  Up / Down       Navigate input history
+  PageUp / Down   Scroll conversation
+  Esc             Interrupt current response
+  Ctrl+C          Quit";
+
+#[allow(clippy::too_many_arguments)]
+async fn init_session_runtime(
+    initial_prompt: Option<&str>,
+    interactive_approval: bool,
     no_log: bool,
     model: Option<String>,
     role: Option<String>,
     ollama_url: Option<String>,
     approval_mode: CliApprovalMode,
-) -> Result<()> {
+) -> Result<(Session, Option<JsonlTracer>, RunId)> {
     let loaded_cfg = load_effective_config(model.clone(), role.clone())?;
     let provider = OllamaProvider::new(OllamaConfig {
         base_url: ollama_url
@@ -697,6 +724,7 @@ async fn run_headless(
         max_steps: usize::try_from(loaded_cfg.general.max_steps).unwrap_or(30),
         workspace_root: Some(cwd.clone()),
         shared_checkpoints: Some(Arc::clone(&checkpoints)),
+        interactive_approval,
         ..Default::default()
     };
     if let Some(m) = model {
@@ -704,6 +732,20 @@ async fn run_headless(
     }
     if let Some(r) = role {
         cfg.role = r;
+    }
+    let full_model_key =
+        if cfg.model.contains(':') && loaded_cfg.models.models.contains_key(&cfg.model) {
+            cfg.model.clone()
+        } else {
+            format!("ollama:{}", cfg.model)
+        };
+    if let Some(mc) = loaded_cfg
+        .models
+        .models
+        .get(&full_model_key)
+        .or_else(|| loaded_cfg.models.models.get(&cfg.model))
+    {
+        cfg.max_ctx = mc.num_ctx;
     }
 
     let policy = PolicyOptions {
@@ -739,10 +781,12 @@ async fn run_headless(
     let mut tracer = JsonlTracer::with_options(&trace_dir, session_id, run_id.clone(), no_log).ok();
     if let Some(t) = tracer.as_mut() {
         let mut d = BTreeMap::new();
-        d.insert(
-            "prompt".to_owned(),
-            serde_json::json!(redact_secrets(&prompt)),
-        );
+        if let Some(prompt) = initial_prompt {
+            d.insert(
+                "prompt".to_owned(),
+                serde_json::json!(redact_secrets(prompt)),
+            );
+        }
         let _ = t.emit_detailed(
             TraceEventType::SessionStart,
             TraceDetails {
@@ -754,17 +798,261 @@ async fn run_headless(
         );
     }
 
-    if fmt == OutputFormat::Text && verbosity != Verbosity::Quiet {
-        println!("Goal: {}", redact_secrets(&prompt));
-    }
-
-    let mut session = Session::spawn_with_policy(
+    let session = Session::spawn_with_policy(
         Arc::new(provider),
         Arc::new(registry),
         cfg,
         &policy,
         pause_reason,
     );
+    Ok((session, tracer, run_id))
+}
+
+fn record_session_trace_event(
+    tracer: Option<&mut JsonlTracer>,
+    run_id: &RunId,
+    step_idx: &mut u64,
+    tool_names_by_id: &mut BTreeMap<String, String>,
+    ev: &AgentEvent,
+) {
+    let Some(t) = tracer else {
+        return;
+    };
+    match ev {
+        AgentEvent::ToolCall { id, name, args } => {
+            *step_idx += 1;
+            tool_names_by_id.insert(id.as_str().to_owned(), name.clone());
+            let mut d = BTreeMap::new();
+            d.insert("args".to_owned(), serde_json::json!(args));
+            let _ = t.emit_detailed(
+                TraceEventType::ToolCall,
+                TraceDetails {
+                    step_id: Some(*step_idx),
+                    tool_name: Some(name.clone()),
+                    status: Some("started".to_owned()),
+                    correlation_id: Some(id.as_str().to_owned()),
+                    ..Default::default()
+                },
+                d,
+            );
+        }
+        AgentEvent::ToolResult {
+            call_id,
+            is_error,
+            content,
+            duration_ms,
+        } => {
+            let tname = tool_names_by_id
+                .get(call_id.as_str())
+                .cloned()
+                .unwrap_or_else(|| "tool".to_owned());
+            let status_str = if *is_error { "error" } else { "ok" };
+            let ev_kind = if content.contains("PermissionDenied") {
+                TraceEventType::Permission
+            } else {
+                TraceEventType::ToolResult
+            };
+            let mut d = BTreeMap::new();
+            d.insert(
+                "preview".to_owned(),
+                serde_json::json!(redact_secrets(
+                    content.chars().take(240).collect::<String>().as_str()
+                )),
+            );
+            let _ = t.emit_detailed(
+                ev_kind,
+                TraceDetails {
+                    step_id: Some(*step_idx),
+                    tool_name: Some(tname),
+                    duration_ms: *duration_ms,
+                    status: Some(status_str.to_owned()),
+                    correlation_id: Some(call_id.as_str().to_owned()),
+                    ..Default::default()
+                },
+                d,
+            );
+        }
+        AgentEvent::Finish { total_tokens, .. } => {
+            let mut d = BTreeMap::new();
+            d.insert("totalTokens".to_owned(), serde_json::json!(total_tokens));
+            let _ = t.emit_detailed(
+                TraceEventType::SessionEnd,
+                TraceDetails {
+                    status: Some("done".to_owned()),
+                    correlation_id: Some(run_id.as_str().to_owned()),
+                    ..Default::default()
+                },
+                d,
+            );
+        }
+        AgentEvent::Error { message } => {
+            let mut d = BTreeMap::new();
+            d.insert(
+                "error".to_owned(),
+                serde_json::json!(redact_secrets(message)),
+            );
+            let _ = t.emit_detailed(
+                TraceEventType::Error,
+                TraceDetails {
+                    status: Some("error".to_owned()),
+                    correlation_id: Some(run_id.as_str().to_owned()),
+                    ..Default::default()
+                },
+                d,
+            );
+        }
+        _ => {}
+    }
+}
+
+fn write_tui_event(out: &mut impl std::io::Write, ev: &AgentEvent) -> Result<()> {
+    writeln!(out, "{}", serde_json::to_string(ev)?)?;
+    out.flush()?;
+    Ok(())
+}
+
+async fn run_tui_backend(
+    no_log: bool,
+    model: Option<String>,
+    role: Option<String>,
+    ollama_url: Option<String>,
+    approval_mode: CliApprovalMode,
+) -> Result<()> {
+    use std::io::{BufRead, Write};
+
+    let (mut session, mut tracer, run_id) =
+        init_session_runtime(None, true, no_log, model, role, ollama_url, approval_mode).await?;
+
+    let (cmd_tx, mut cmd_rx) = tokio::sync::mpsc::channel::<SessionCommand>(32);
+    std::thread::spawn(move || {
+        let stdin = std::io::stdin();
+        for line in stdin.lock().lines().map_while(Result::ok) {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if let Ok(cmd) = serde_json::from_str::<SessionCommand>(trimmed)
+                && cmd_tx.blocking_send(cmd).is_err()
+            {
+                return;
+            }
+        }
+        let _ = cmd_tx.blocking_send(SessionCommand::Exit);
+    });
+
+    let mut stdout = std::io::BufWriter::new(std::io::stdout());
+    let mut msg_seq: u64 = 0;
+    let mut step_idx: u64 = 0;
+    let mut tool_names_by_id: BTreeMap<String, String> = BTreeMap::new();
+    let mut stdin_closed = false;
+
+    loop {
+        tokio::select! {
+            maybe_cmd = cmd_rx.recv(), if !stdin_closed => {
+                match maybe_cmd {
+                    None => {
+                        stdin_closed = true;
+                        let _ = session.send(SessionCommand::Exit).await;
+                    }
+                    Some(SessionCommand::UserInput { text }) => {
+                        msg_seq += 1;
+                        write_tui_event(
+                            &mut stdout,
+                            &AgentEvent::Message {
+                                id: format!("user_{msg_seq}"),
+                                role: "user".to_owned(),
+                                content: text.clone(),
+                                model: None,
+                            },
+                        )?;
+                        let trimmed = text.trim();
+                        if trimmed == "/help" {
+                            write_tui_event(
+                                &mut stdout,
+                                &AgentEvent::Finish {
+                                    response: TUI_HELP_TEXT.to_owned(),
+                                    total_tokens: 0,
+                                },
+                            )?;
+                        } else if trimmed == "/exit" || trimmed == "/quit" {
+                            let _ = session.send(SessionCommand::Exit).await;
+                        } else {
+                            if let Some(t) = tracer.as_mut() {
+                                let mut d = BTreeMap::new();
+                                d.insert(
+                                    "prompt".to_owned(),
+                                    serde_json::json!(redact_secrets(&text)),
+                                );
+                                let _ = t.emit_detailed(
+                                    TraceEventType::SessionStart,
+                                    TraceDetails {
+                                        correlation_id: Some(run_id.as_str().to_owned()),
+                                        status: Some("turn_started".to_owned()),
+                                        ..Default::default()
+                                    },
+                                    d,
+                                );
+                            }
+                            let _ = session.send(SessionCommand::UserInput { text }).await;
+                        }
+                    }
+                    Some(cmd) => {
+                        let is_exit = matches!(cmd, SessionCommand::Exit);
+                        let _ = session.send(cmd).await;
+                        if is_exit {
+                            stdin_closed = true;
+                        }
+                    }
+                }
+            }
+            ev_opt = session.next_event() => {
+                let Some(ev) = ev_opt else {
+                    break;
+                };
+                record_session_trace_event(
+                    tracer.as_mut(),
+                    &run_id,
+                    &mut step_idx,
+                    &mut tool_names_by_id,
+                    &ev,
+                );
+                write_tui_event(&mut stdout, &ev)?;
+                if matches!(ev, AgentEvent::Exit) {
+                    break;
+                }
+            }
+        }
+    }
+    let _ = stdout.flush();
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+async fn run_headless(
+    prompt: String,
+    fmt: OutputFormat,
+    verbosity: Verbosity,
+    no_log: bool,
+    model: Option<String>,
+    role: Option<String>,
+    ollama_url: Option<String>,
+    approval_mode: CliApprovalMode,
+) -> Result<()> {
+    let (mut session, mut tracer, run_id) = init_session_runtime(
+        Some(&prompt),
+        false,
+        no_log,
+        model,
+        role,
+        ollama_url,
+        approval_mode,
+    )
+    .await?;
+
+    if fmt == OutputFormat::Text && verbosity != Verbosity::Quiet {
+        println!("Goal: {}", redact_secrets(&prompt));
+    }
+
     session
         .send(SessionCommand::UserInput { text: prompt })
         .await?;
@@ -1138,15 +1426,44 @@ async fn main() -> Result<()> {
                 std::process::exit(status.code().unwrap_or(1));
             }
         }
+        Some(SubCmd::TuiBackend) => {
+            run_tui_backend(
+                cli.no_log,
+                cli.model,
+                cli.role,
+                cli.ollama_url,
+                cli.approval_mode,
+            )
+            .await?;
+        }
         None => {
             if let Some(tui_bin) = find_sibling_binary("aanya-tui") {
+                let self_bin = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("aanya"));
                 let mut cmd = Command::new(tui_bin);
-                if let Some(m) = cli.model {
+                cmd.arg("--backend-bin").arg(self_bin);
+                if let Some(m) = &cli.model {
                     cmd.arg("--model").arg(m);
+                    cmd.arg("--backend-arg=--model")
+                        .arg(format!("--backend-arg={m}"));
                 }
-                if let Some(r) = cli.role {
+                if let Some(r) = &cli.role {
                     cmd.arg("--role").arg(r);
+                    cmd.arg("--backend-arg=--role")
+                        .arg(format!("--backend-arg={r}"));
                 }
+                if let Some(url) = &cli.ollama_url {
+                    cmd.arg("--backend-arg=--ollama-url")
+                        .arg(format!("--backend-arg={url}"));
+                }
+                if cli.local_only {
+                    cmd.arg("--backend-arg=--local-only");
+                }
+                if cli.no_log {
+                    cmd.arg("--backend-arg=--no-log");
+                }
+                cmd.arg("--backend-arg=--approval-mode")
+                    .arg(format!("--backend-arg={}", cli.approval_mode.as_cli_str()));
+                cmd.arg("--backend-arg=tui-backend");
                 let status = cmd.status()?;
                 if !status.success() {
                     std::process::exit(status.code().unwrap_or(1));

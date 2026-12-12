@@ -283,11 +283,6 @@ impl AgentLoop {
         for step in 0..self.cfg.max_steps {
             if cancel.is_cancelled() {
                 let _ = sm.transition(AgentState::Failed);
-                let _ = tx
-                    .send(AgentEvent::Error {
-                        message: "Cancelled".to_owned(),
-                    })
-                    .await;
                 return Err(AanyaError::new(
                     ErrorCode::Cancelled,
                     "Agent loop cancelled",
@@ -643,7 +638,7 @@ impl Session {
         pause_reason: Option<String>,
     ) -> Self {
         let (cmd_tx, cmd_rx) = mpsc::channel::<SessionCommand>(32);
-        let (turn_tx, turn_rx) = mpsc::channel::<Option<String>>(32);
+        let (turn_tx, turn_rx) = mpsc::channel::<Option<TurnRequest>>(32);
         let (approval_tx, approval_rx) = mpsc::channel::<PendingApprovalReply>(16);
         let (event_tx, event_rx) = mpsc::channel::<AgentEvent>(128);
         let mut gate_inner = PermissionGate::new(policy);
@@ -651,21 +646,24 @@ impl Session {
             gate_inner.set_pause_all(true, Some(reason));
         }
         let gate = Arc::new(gate_inner);
-        let cancel = CancellationToken::new();
-        let router_cancel = cancel.clone();
+        let session_cancel = CancellationToken::new();
+        let router_cancel = session_cancel.clone();
+        let active_turn_cancel = Arc::new(Mutex::new(None::<CancellationToken>));
 
         tokio::spawn(route_session_commands(
             cmd_rx,
             turn_tx,
             approval_tx,
             router_cancel,
+            Arc::clone(&active_turn_cancel),
         ));
         tokio::spawn(run_session_actor(
             agent_deps(provider, registry, gate, cfg),
             turn_rx,
             approval_rx,
             event_tx,
-            cancel,
+            session_cancel,
+            active_turn_cancel,
         ));
 
         Self { cmd_tx, event_rx }
@@ -812,12 +810,18 @@ async fn await_approval_reply(
             match maybe {
                 Ok(Some(rep)) if rep.request_id == info.call_id || rep.request_id.is_empty() => {
                     let d = rep.decision.to_ascii_lowercase();
-                    if d == "approve_session" || d == "always" {
+                    if d == "allow_session" || d == "approve_session" || d == "always" {
                         if let Ok(mut g) = new_grant_inner.lock() {
                             *g = Some(info.tool_name.clone());
                         }
                         ApprovalReply::ApproveSession
-                    } else if d == "approve" || d == "approve_once" || d == "yes" || d == "allow" {
+                    } else if d == "allow_once"
+                        || d == "approve"
+                        || d == "approve_once"
+                        || d == "yes"
+                        || d == "allow"
+                        || d == "edit_args"
+                    {
                         ApprovalReply::ApproveOnce
                     } else {
                         ApprovalReply::Deny(Some("User denied approval".to_owned()))
@@ -851,16 +855,31 @@ fn agent_deps(
     }
 }
 
+struct TurnRequest {
+    text: String,
+    cancel: CancellationToken,
+}
+
 async fn route_session_commands(
     mut cmd_rx: mpsc::Receiver<SessionCommand>,
-    turn_tx: mpsc::Sender<Option<String>>,
+    turn_tx: mpsc::Sender<Option<TurnRequest>>,
     approval_tx: mpsc::Sender<PendingApprovalReply>,
-    cancel: CancellationToken,
+    session_cancel: CancellationToken,
+    active_turn_cancel: Arc<Mutex<Option<CancellationToken>>>,
 ) {
     while let Some(cmd) = cmd_rx.recv().await {
         match cmd {
             SessionCommand::UserInput { text } => {
-                let _ = turn_tx.send(Some(text)).await;
+                let turn_cancel = session_cancel.child_token();
+                if let Ok(mut guard) = active_turn_cancel.lock() {
+                    *guard = Some(turn_cancel.clone());
+                }
+                let _ = turn_tx
+                    .send(Some(TurnRequest {
+                        text,
+                        cancel: turn_cancel,
+                    }))
+                    .await;
             }
             SessionCommand::ApprovalDecision {
                 request_id,
@@ -875,9 +894,14 @@ async fn route_session_commands(
                     .await;
             }
             SessionCommand::Interrupt => {
-                cancel.cancel();
+                if let Ok(guard) = active_turn_cancel.lock()
+                    && let Some(tok) = guard.as_ref()
+                {
+                    tok.cancel();
+                }
             }
             SessionCommand::Exit => {
+                session_cancel.cancel();
                 let _ = turn_tx.send(None).await;
                 break;
             }
@@ -885,13 +909,48 @@ async fn route_session_commands(
     }
 }
 
+fn clear_active_turn_cancel(active_turn_cancel: &Arc<Mutex<Option<CancellationToken>>>) {
+    if let Ok(mut guard) = active_turn_cancel.lock() {
+        *guard = None;
+    }
+}
+
+fn build_session_system_prompt(cfg: &AgentConfig) -> String {
+    let mut sys_prompt = cfg.system_prompt.clone().unwrap_or_else(|| {
+        let profile = if cfg.model.to_lowercase().contains("qwen") {
+            Some(include_str!("../../../prompts/profiles/qwen35.md"))
+        } else {
+            None
+        };
+        assemble_system_prompt(
+            include_str!("../../../prompts/core.md"),
+            include_str!("../../../prompts/roles/assistant.medium.md"),
+            profile,
+        )
+    });
+    if let Some(ws) = &cfg.workspace_root {
+        let note = format!(
+            "\n\n## Active Workspace\nWorkspace root (working directory): {}\nPass workspace-relative paths (e.g. 'README.md', 'src/lib.rs') or exact paths inside the workspace to file tools. Shell commands run directly inside the workspace root; do NOT prepend 'cd <workspace> &&'. Always prefer specialized file/search/browser/email tools before shell commands, and invoke ONLY tools defined in your tool schema.",
+            ws.display()
+        );
+        sys_prompt.push_str(&note);
+    }
+    sys_prompt
+}
+
 async fn run_session_actor(
     deps: SessionDeps,
-    mut turn_rx: mpsc::Receiver<Option<String>>,
+    mut turn_rx: mpsc::Receiver<Option<TurnRequest>>,
     mut approval_rx: mpsc::Receiver<PendingApprovalReply>,
     event_tx: mpsc::Sender<AgentEvent>,
-    cancel: CancellationToken,
+    _session_cancel: CancellationToken,
+    active_turn_cancel: Arc<Mutex<Option<CancellationToken>>>,
 ) {
+    let cwd_display = deps
+        .cfg
+        .workspace_root
+        .as_ref()
+        .map_or_else(|| ".".to_owned(), |p| p.display().to_string());
     let mut agent = AgentLoop::new(deps.provider, deps.registry, deps.gate, deps.cfg.clone());
     let mut history = Vec::new();
     let _ = event_tx
@@ -900,17 +959,27 @@ async fn run_session_actor(
             max_ctx: deps.cfg.max_ctx,
             tier: "default".to_owned(),
             is_local: true,
-            cwd: ".".to_owned(),
+            cwd: cwd_display,
             role: deps.cfg.role,
         })
         .await;
 
-    while let Some(maybe_text) = turn_rx.recv().await {
-        let Some(text) = maybe_text else {
+    while let Some(maybe_req) = turn_rx.recv().await {
+        let Some(TurnRequest { text, cancel }) = maybe_req else {
             let _ = event_tx.send(AgentEvent::Exit).await;
             break;
         };
         let trimmed = text.trim();
+        if trimmed == "/clear" {
+            history.clear();
+            let _ = event_tx.send(AgentEvent::Clear).await;
+            clear_active_turn_cancel(&active_turn_cancel);
+            continue;
+        }
+        if trimmed == "/exit" || trimmed == "/quit" {
+            let _ = event_tx.send(AgentEvent::Exit).await;
+            break;
+        }
         if trimmed == "/undo" || trimmed == "/rewind" {
             match agent.rewind_last_turn() {
                 Ok(paths) => {
@@ -934,38 +1003,21 @@ async fn run_session_actor(
                         .await;
                 }
             }
+            clear_active_turn_cancel(&active_turn_cancel);
             continue;
         }
         history.push(Message::User {
             content: text,
             parts: None,
         });
-        let mut sys_prompt = agent.cfg.system_prompt.clone().unwrap_or_else(|| {
-            let profile = if agent.cfg.model.to_lowercase().contains("qwen") {
-                Some(include_str!("../../../prompts/profiles/qwen35.md"))
-            } else {
-                None
-            };
-            assemble_system_prompt(
-                include_str!("../../../prompts/core.md"),
-                include_str!("../../../prompts/roles/assistant.medium.md"),
-                profile,
-            )
-        });
-        if let Some(ws) = &agent.cfg.workspace_root {
-            let note = format!(
-                "\n\n## Active Workspace\nWorkspace root (working directory): {}\nPass workspace-relative paths (e.g. 'README.md', 'src/lib.rs') or exact paths inside the workspace to file tools. Shell commands run directly inside the workspace root; do NOT prepend 'cd <workspace> &&'. Always prefer specialized file/search/browser/email tools before shell commands, and invoke ONLY tools defined in your tool schema.",
-                ws.display()
-            );
-            sys_prompt.push_str(&note);
-        }
+        let sys_prompt = build_session_system_prompt(&agent.cfg);
         if let Err(err) = agent
             .run_turn_with_approvals(
                 &mut history,
                 &sys_prompt,
                 &event_tx,
                 Some(&mut approval_rx),
-                cancel.clone(),
+                cancel,
             )
             .await
         {
@@ -975,6 +1027,7 @@ async fn run_session_actor(
                 })
                 .await;
         }
+        clear_active_turn_cancel(&active_turn_cancel);
     }
 }
 
@@ -1084,9 +1137,7 @@ mod tests {
         let _ = session.send(SessionCommand::Exit).await;
     }
 
-    #[tokio::test]
-    async fn interactive_approval_flow_executes_when_approved_and_denies_otherwise() {
-        use aanya_provider::scripted::{ScriptedProvider, ScriptedTurn};
+    fn build_dummy_tier3_registry() -> (Arc<std::sync::atomic::AtomicUsize>, ToolRegistry) {
         use aanya_tools::{Tool, ToolCtx, ToolError, ToolOutput};
         use aanya_types::{ToolAnnotations, ToolSpec};
         use futures::future::BoxFuture;
@@ -1131,6 +1182,15 @@ mod tests {
                 timeout_ms: 5000,
             },
         )));
+        (hits, reg)
+    }
+
+    #[tokio::test]
+    async fn interactive_approval_flow_executes_when_approved_and_denies_otherwise() {
+        use aanya_provider::scripted::{ScriptedProvider, ScriptedTurn};
+        use std::sync::atomic::Ordering;
+
+        let (hits, reg) = build_dummy_tier3_registry();
 
         let provider = Arc::new(ScriptedProvider::new(vec![
             ScriptedTurn::ToolCalls {
@@ -1187,6 +1247,114 @@ mod tests {
         assert!(saw_approval_req);
         assert!(saw_finish);
         assert_eq!(hits.load(Ordering::SeqCst), 1);
+        let _ = session.send(SessionCommand::Exit).await;
+    }
+
+    #[tokio::test]
+    async fn tui_approval_decisions_and_interrupt_do_not_poison_next_turn() {
+        use aanya_provider::scripted::{ScriptedProvider, ScriptedTurn};
+        use std::sync::atomic::Ordering;
+
+        let (hits, reg) = build_dummy_tier3_registry();
+
+        let provider = Arc::new(ScriptedProvider::new(vec![
+            ScriptedTurn::ToolCalls {
+                text: String::new(),
+                calls: vec![ToolCall {
+                    id: aanya_types::ToolCallId::from("call_allow_once"),
+                    name: "email_send".to_owned(),
+                    args: std::collections::BTreeMap::new(),
+                }],
+            },
+            ScriptedTurn::Text("first_done".to_owned()),
+            ScriptedTurn::ToolCalls {
+                text: String::new(),
+                calls: vec![ToolCall {
+                    id: aanya_types::ToolCallId::from("call_will_interrupt"),
+                    name: "email_send".to_owned(),
+                    args: std::collections::BTreeMap::new(),
+                }],
+            },
+            ScriptedTurn::Text("recovered_ok".to_owned()),
+        ]));
+
+        let mut session = Session::spawn_with_policy(
+            provider,
+            Arc::new(reg),
+            AgentConfig {
+                interactive_approval: true,
+                ..Default::default()
+            },
+            &PolicyOptions::default(),
+            None,
+        );
+        let _ = session.next_event().await;
+
+        // Turn 1: TUI sends "allow_once"
+        let _ = session
+            .send(SessionCommand::UserInput {
+                text: "send email".to_owned(),
+            })
+            .await;
+        let mut turn1_done = false;
+        while let Some(ev) = session.next_event().await {
+            match ev {
+                AgentEvent::ApprovalRequest { id, .. } => {
+                    let _ = session
+                        .send(SessionCommand::ApprovalDecision {
+                            request_id: id,
+                            decision: "allow_once".to_owned(),
+                            edited_args: None,
+                        })
+                        .await;
+                }
+                AgentEvent::Finish { response, .. } => {
+                    assert_eq!(response, "first_done");
+                    turn1_done = true;
+                    break;
+                }
+                _ => {}
+            }
+        }
+        assert!(turn1_done);
+        assert_eq!(hits.load(Ordering::SeqCst), 1);
+
+        // Turn 2: Interrupted while awaiting approval
+        let _ = session
+            .send(SessionCommand::UserInput {
+                text: "send email again".to_owned(),
+            })
+            .await;
+        let mut turn2_errored = false;
+        while let Some(ev) = session.next_event().await {
+            match ev {
+                AgentEvent::ApprovalRequest { .. } => {
+                    let _ = session.send(SessionCommand::Interrupt).await;
+                }
+                AgentEvent::Error { .. } => {
+                    turn2_errored = true;
+                    break;
+                }
+                _ => {}
+            }
+        }
+        assert!(turn2_errored);
+
+        // Turn 3: Subsequent turn still works cleanly after interrupt
+        let _ = session
+            .send(SessionCommand::UserInput {
+                text: "are you still working?".to_owned(),
+            })
+            .await;
+        let mut turn3_done = false;
+        while let Some(ev) = session.next_event().await {
+            if let AgentEvent::Finish { response, .. } = ev {
+                assert_eq!(response, "recovered_ok");
+                turn3_done = true;
+                break;
+            }
+        }
+        assert!(turn3_done);
         let _ = session.send(SessionCommand::Exit).await;
     }
 }

@@ -87,6 +87,7 @@ dependencies = [
  "aanya-tools-shell",
  "aanya-tools-web",
  "aanya-trace",
+ "aanya-tui",
  "aanya-types",
  "anyhow",
  "clap",

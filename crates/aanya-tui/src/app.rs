@@ -283,6 +283,7 @@ impl App {
                 self.active_delta = None;
                 self.active_tools.clear();
                 self.scroll_offset = 0;
+                self.is_processing = false;
             }
             ToTuiMessage::Exit => {
                 self.should_quit = true;

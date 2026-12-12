@@ -196,4 +196,9 @@ fn test_input_line_editing_and_interrupt() {
     // Esc interrupts while processing
     let interrupt = app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
     assert_eq!(interrupt, Some(FromTuiMessage::Interrupt));
+
+    // Clear resets processing state so input becomes responsive again
+    app.apply_backend_message(ToTuiMessage::Clear);
+    assert!(!app.is_processing);
+    assert!(app.messages.is_empty());
 }

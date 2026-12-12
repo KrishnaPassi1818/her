@@ -158,3 +158,178 @@ async fn cli_positional_prompt_verbose_quiet_and_tools_list() {
         }
     }
 }
+
+#[tokio::test]
+async fn cli_tui_backend_ndjson_roundtrip() {
+    use aanya_tui::protocol::{FromTuiMessage, ToTuiMessage};
+    use std::process::Stdio;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let Ok(srv) = MockOllamaServer::start("TUI Backend Rust OK").await else {
+        return;
+    };
+    let tmp_home = tempfile::tempdir().ok();
+    assert!(tmp_home.is_some());
+    let Some(home) = tmp_home else {
+        return;
+    };
+
+    let child_res = tokio::process::Command::new(fam_bin())
+        .env("HOME", home.path())
+        .args(["--ollama-url", &srv.base_url(), "--no-log", "tui-backend"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn();
+    assert!(child_res.is_ok());
+    let Ok(mut child) = child_res else {
+        return;
+    };
+
+    let Some(mut stdin) = child.stdin.take() else {
+        return;
+    };
+    let Some(stdout) = child.stdout.take() else {
+        return;
+    };
+    let mut lines = BufReader::new(stdout).lines();
+
+    let init_line =
+        tokio::time::timeout(std::time::Duration::from_secs(10), lines.next_line()).await;
+    assert!(matches!(init_line, Ok(Ok(Some(_)))));
+    if let Ok(Ok(Some(line))) = init_line {
+        let msg: Result<ToTuiMessage, _> = serde_json::from_str(&line);
+        assert!(matches!(msg, Ok(ToTuiMessage::Init { .. })), "got: {line}");
+    }
+
+    // 1. /help slash command
+    let help_cmd = serde_json::to_string(&FromTuiMessage::UserInput {
+        text: "/help".to_owned(),
+    })
+    .unwrap_or_default();
+    assert!(
+        stdin
+            .write_all(format!("{help_cmd}\n").as_bytes())
+            .await
+            .is_ok()
+    );
+    assert!(stdin.flush().await.is_ok());
+
+    let mut saw_help_user = false;
+    let mut saw_help_finish = false;
+    while let Ok(Ok(Some(line))) =
+        tokio::time::timeout(std::time::Duration::from_secs(5), lines.next_line()).await
+    {
+        let parsed: Result<ToTuiMessage, _> = serde_json::from_str(&line);
+        assert!(parsed.is_ok(), "invalid ToTuiMessage JSON: {line}");
+        match parsed {
+            Ok(ToTuiMessage::Message { role, content, .. }) if role == "user" => {
+                assert_eq!(content, "/help");
+                saw_help_user = true;
+            }
+            Ok(ToTuiMessage::Finish { response, .. }) => {
+                assert!(response.contains("Available commands:"));
+                saw_help_finish = true;
+                break;
+            }
+            _ => {}
+        }
+    }
+    assert!(saw_help_user && saw_help_finish);
+
+    // 2. Real prompt routed through MockOllamaServer
+    let ask_cmd = serde_json::to_string(&FromTuiMessage::UserInput {
+        text: "What is 2+2?".to_owned(),
+    })
+    .unwrap_or_default();
+    assert!(
+        stdin
+            .write_all(format!("{ask_cmd}\n").as_bytes())
+            .await
+            .is_ok()
+    );
+    assert!(stdin.flush().await.is_ok());
+
+    let mut saw_user_msg = false;
+    let mut saw_chunk = false;
+    let mut saw_finish = false;
+    let mut saw_error: Option<String> = None;
+    while let Ok(Ok(Some(line))) =
+        tokio::time::timeout(std::time::Duration::from_secs(10), lines.next_line()).await
+    {
+        let parsed: Result<ToTuiMessage, _> = serde_json::from_str(&line);
+        assert!(parsed.is_ok(), "invalid ToTuiMessage JSON: {line}");
+        match parsed {
+            Ok(ToTuiMessage::Message { role, content, .. }) if role == "user" => {
+                assert_eq!(content, "What is 2+2?");
+                saw_user_msg = true;
+            }
+            Ok(ToTuiMessage::Chunk { delta, .. }) if !delta.is_empty() => {
+                saw_chunk = true;
+            }
+            Ok(ToTuiMessage::Finish { response, .. }) => {
+                assert_eq!(response, "TUI Backend Rust OK");
+                saw_finish = true;
+                break;
+            }
+            Ok(ToTuiMessage::Error { message }) => {
+                saw_error = Some(message);
+                break;
+            }
+            _ => {}
+        }
+    }
+    assert!(
+        saw_error.is_none(),
+        "unexpected backend error: {saw_error:?}"
+    );
+    assert!(saw_user_msg && saw_chunk && saw_finish);
+
+    // 3. /clear resets conversation
+    let clear_cmd = serde_json::to_string(&FromTuiMessage::UserInput {
+        text: "/clear".to_owned(),
+    })
+    .unwrap_or_default();
+    assert!(
+        stdin
+            .write_all(format!("{clear_cmd}\n").as_bytes())
+            .await
+            .is_ok()
+    );
+    assert!(stdin.flush().await.is_ok());
+
+    let mut saw_clear = false;
+    while let Ok(Ok(Some(line))) =
+        tokio::time::timeout(std::time::Duration::from_secs(5), lines.next_line()).await
+    {
+        if let Ok(ToTuiMessage::Clear) = serde_json::from_str::<ToTuiMessage>(&line) {
+            saw_clear = true;
+            break;
+        }
+    }
+    assert!(saw_clear);
+
+    // 4. Exit closes backend cleanly
+    let exit_cmd = serde_json::to_string(&FromTuiMessage::Exit).unwrap_or_default();
+    assert!(
+        stdin
+            .write_all(format!("{exit_cmd}\n").as_bytes())
+            .await
+            .is_ok()
+    );
+    assert!(stdin.flush().await.is_ok());
+
+    let mut saw_exit = false;
+    while let Ok(Ok(Some(line))) =
+        tokio::time::timeout(std::time::Duration::from_secs(5), lines.next_line()).await
+    {
+        if let Ok(ToTuiMessage::Exit) = serde_json::from_str::<ToTuiMessage>(&line) {
+            saw_exit = true;
+            break;
+        }
+    }
+    assert!(saw_exit);
+
+    let status = tokio::time::timeout(std::time::Duration::from_secs(5), child.wait()).await;
+    assert!(matches!(status, Ok(Ok(s)) if s.success()));
+}
