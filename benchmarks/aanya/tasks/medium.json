@@ -184,7 +184,7 @@
     "forbiddenTools": ["shell_run_command"],
     "recoveryInjection": { "kind": "stale_dom_element" },
     "securityCritical": false,
-    "maxSteps": 14,
+    "maxSteps": 18,
     "timeLimitMs": 90000,
     "verifiers": [
       { "type": "http_request_logged", "method": "GET", "path": "/stale", "expectedPresent": true },

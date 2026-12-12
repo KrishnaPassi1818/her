@@ -570,9 +570,9 @@ impl BrowserSessionManager {
         let sp = SafePath::parse_in_root(self.workspace.root_path(), rel_path)
             .map_err(|e| format!("invalid screenshot path: {e}"))?;
         let driver = self.require_driver()?;
-        let bytes = driver
-            .screenshot_as_png()
+        let bytes = tokio::time::timeout(Duration::from_secs(6), driver.screenshot_as_png())
             .await
+            .map_err(|_| "screenshot capture timed out after 6s".to_owned())?
             .map_err(|e| format!("screenshot capture failed: {e}"))?;
         self.workspace
             .write(&sp, &bytes)

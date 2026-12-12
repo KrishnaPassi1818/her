@@ -60,9 +60,21 @@ pub fn register_webdriver_browser_tools(
     registry: &mut ToolRegistry,
     workspace: Arc<WorkspaceRoot>,
 ) {
+    register_webdriver_browser_tools_with_options(registry, workspace, false);
+}
+
+/// Same as [`register_webdriver_browser_tools`], optionally forcing headless browser launches (e.g. CI/benchmarks).
+pub fn register_webdriver_browser_tools_with_options(
+    registry: &mut ToolRegistry,
+    workspace: Arc<WorkspaceRoot>,
+    force_headless: bool,
+) {
     let mgr = Arc::new(Mutex::new(BrowserSessionManager::new(workspace)));
     registry.register(Arc::new(BrowserDetectTool::new()));
-    registry.register(Arc::new(BrowserLaunchTool::new(Arc::clone(&mgr))));
+    registry.register(Arc::new(BrowserLaunchTool::new(
+        Arc::clone(&mgr),
+        force_headless,
+    )));
     registry.register(Arc::new(BrowserTabsTool::new(Arc::clone(&mgr))));
     registry.register(Arc::new(BrowserNavigateTool::new(Arc::clone(&mgr))));
     registry.register(Arc::new(BrowserSearchTool::new(Arc::clone(&mgr))));
@@ -124,6 +136,7 @@ impl Tool for BrowserDetectTool {
 
 pub struct BrowserLaunchTool {
     mgr: Arc<Mutex<BrowserSessionManager>>,
+    force_headless: bool,
     spec: ToolSpec,
 }
 
@@ -139,9 +152,10 @@ const fn default_true() -> bool {
 }
 
 impl BrowserLaunchTool {
-    pub fn new(mgr: Arc<Mutex<BrowserSessionManager>>) -> Self {
+    pub fn new(mgr: Arc<Mutex<BrowserSessionManager>>, force_headless: bool) -> Self {
         Self {
             mgr,
+            force_headless,
             spec: make_spec(
                 "browser.launch",
                 "browser_launch",
@@ -175,8 +189,9 @@ impl Tool for BrowserLaunchTool {
             let args: LaunchArgs =
                 serde_json::from_value(input).map_err(|e| ToolError::Validation(e.to_string()))?;
             let mut mgr = self.mgr.lock().await;
+            let headless = self.force_headless || args.headless;
             let launched = mgr
-                .launch(args.browser, args.headless, &ctx.cancel)
+                .launch(args.browser, headless, &ctx.cancel)
                 .await
                 .map_err(ToolError::Execution)?;
             Ok(ToolOutput {
@@ -330,7 +345,7 @@ impl BrowserSearchTool {
             spec: make_spec(
                 "browser.search",
                 "browser_search",
-                "Search interactive DOM elements on the current page by text, id, name, or href",
+                "Search interactive buttons/links/inputs on the current page (use browser_extract to read visible page text)",
                 Tier::ReadOnly,
                 true,
                 true,

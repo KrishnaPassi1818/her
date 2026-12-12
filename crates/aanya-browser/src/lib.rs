@@ -3,7 +3,10 @@
 pub mod tools;
 pub mod webdriver;
 
-pub use tools::{register_webdriver_browser_tools, webdriver_tool_names};
+pub use tools::{
+    register_webdriver_browser_tools, register_webdriver_browser_tools_with_options,
+    webdriver_tool_names,
+};
 pub use webdriver::{BrowserKind, BrowserSessionManager, DetectedBrowser, detect_browsers};
 
 use serde::{Deserialize, Serialize};

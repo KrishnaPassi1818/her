@@ -2,7 +2,7 @@
 
 use crate::bench_ax::{BenchAxArgs, run_bench_ax};
 use aanya_agent::{AgentConfig, Session};
-use aanya_browser::register_webdriver_browser_tools;
+use aanya_browser::register_webdriver_browser_tools_with_options;
 use aanya_config::AanyaConfig;
 use aanya_desktop_core::register_all_desktop_tools;
 use aanya_eval::{
@@ -616,7 +616,7 @@ fn build_task_registry(
     reg.register(Arc::new(TestRunTool::new(Arc::clone(&root))));
     reg.register(Arc::new(HttpRequestTool::new(Vec::new())));
     reg.register(Arc::new(McpInventoryTool::new()));
-    register_webdriver_browser_tools(&mut reg, root);
+    register_webdriver_browser_tools_with_options(&mut reg, root, true);
     let dyn_email: Arc<dyn aanya_tools_email::EmailBackend> = email_backend;
     register_email_tools(&mut reg, dyn_email);
     register_all_desktop_tools(
