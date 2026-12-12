@@ -37,21 +37,39 @@ mod tests {
         }
     }
 
+    fn copy_dir_recursive(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(dst)?;
+        for entry in std::fs::read_dir(src)? {
+            let entry = entry?;
+            let path = entry.path();
+            let target = dst.join(entry.file_name());
+            if path.is_dir() {
+                copy_dir_recursive(&path, &target)?;
+            } else if path.is_file() {
+                std::fs::copy(&path, &target)?;
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn migrate_round_trip_on_oracle_data() {
         let oracle_data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/oracle/data");
         let Ok(tmp) = tempfile::tempdir() else {
             return;
         };
+        let src_dir = tmp.path().join("src");
+        let dst_dir = tmp.path().join("dst");
+        assert!(copy_dir_recursive(&oracle_data, &src_dir).is_ok());
 
-        let dry = migrate_fam_home(&oracle_data, tmp.path(), true);
+        let dry = migrate_fam_home(&src_dir, &dst_dir, true);
         assert!(
             matches!(dry, Ok(ref r) if r.dry_run && r.memory_items_verified == 2 && r.copied_configs == 7)
         );
 
-        let live = migrate_fam_home(&oracle_data, tmp.path(), false);
+        let live = migrate_fam_home(&src_dir, &dst_dir, false);
         assert!(matches!(live, Ok(ref r) if !r.dry_run && r.memory_items_verified == 2));
-        assert!(tmp.path().join("db/memory.sqlite").is_file());
+        assert!(dst_dir.join("db/memory.sqlite").is_file());
     }
 
     #[test]

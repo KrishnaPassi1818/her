@@ -16,4 +16,6 @@ __pycache__/
 evals/fixtures/web/*.js
 evals/fixtures/web/*.d.ts
 evals/fixtures/web/*.map
+*.sqlite-shm
+*.sqlite-wal
 
