@@ -132,8 +132,8 @@ async fn cli_positional_prompt_verbose_quiet_and_tools_list() {
             assert!(stdout.contains("Positional Rust OK"));
         }
         assert!(
-            !home.path().join(".aanya/traces").exists()
-                || std::fs::read_dir(home.path().join(".aanya/traces"))
+            !home.path().join(".her/traces").exists()
+                || std::fs::read_dir(home.path().join(".her/traces"))
                     .map(
                         |mut d| d.all(|e| e.ok().is_none_or(|x| std::fs::read_dir(x.path())
                             .map(|mut c| c.next().is_none())
@@ -157,6 +157,42 @@ async fn cli_positional_prompt_verbose_quiet_and_tools_list() {
             assert!(txt.contains("her"));
             assert!(!txt.contains("aanya"));
         }
+    }
+
+    // Verify `her migrate` auto-detects and safely migrates ~/.aanya and XDG dirs
+    let mig_home = tempfile::tempdir().ok();
+    assert!(mig_home.is_some());
+    if let Some(mh) = mig_home {
+        let aanya_dir = mh.path().join(".aanya");
+        let cfg_aanya = mh.path().join(".config/aanya");
+        assert!(std::fs::create_dir_all(&aanya_dir).is_ok());
+        assert!(std::fs::create_dir_all(&cfg_aanya).is_ok());
+        assert!(
+            std::fs::write(aanya_dir.join("default.toml"), "[general]\nmaxSteps = 42\n").is_ok()
+        );
+        assert!(
+            std::fs::write(
+                cfg_aanya.join("policy.toml"),
+                "[policy]\nallow = [\"workspace/**\"]\n"
+            )
+            .is_ok()
+        );
+
+        let mig_out = Command::new(her_bin())
+            .env("HOME", mh.path())
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("XDG_DATA_HOME")
+            .env_remove("XDG_CACHE_HOME")
+            .args(["migrate"])
+            .output();
+        assert!(matches!(mig_out, Ok(ref o) if o.status.success()));
+        assert!(mh.path().join(".her/default.toml").is_file());
+        assert!(mh.path().join(".config/her/policy.toml").is_file());
+        assert!(
+            mh.path()
+                .join(".aanya/backup-pre-her/default.toml")
+                .is_file()
+        );
     }
 }
 

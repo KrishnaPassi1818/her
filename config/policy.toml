@@ -15,7 +15,7 @@ commandPrefixAllowlist = [
 ]
 
 [policy.toolTierOverrides]
-# Filesystem (native aanya-tools-fs & servers/fs)
+# Filesystem (native her-tools-fs & servers/fs)
 "fs.read_file" = 0
 "fs.read_file_range" = 0
 "fs.list_dir" = 0

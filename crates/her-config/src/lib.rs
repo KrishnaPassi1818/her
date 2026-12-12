@@ -1,7 +1,7 @@
-//! Layered TOML configuration loader and validator for `fam`.
+//! Layered TOML configuration loader and validator for `HER`.
 //!
-//! Precedence: bundled `config/*.toml` -> global `~/.fam/*.toml` -> project `./.fam/*.toml`
-//! -> environment variables (`FAM_*`) -> CLI overrides.
+//! Precedence: bundled `config/*.toml` -> global `~/.her/*.toml` (with `~/.config/her/*.toml` fallback)
+//! -> project `./.her/*.toml` -> environment variables (`HER_*`, with `AANYA_*`/`FAM_*` fallback) -> CLI overrides.
 
 use her_types::Tier;
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
-/// Errors produced while loading or validating `fam` configuration.
+/// Errors produced while loading or validating `HER` configuration.
 #[derive(Debug, Error)]
 pub enum ConfigError {
     #[error("failed to read config file {file}: {source}")]
@@ -47,7 +47,7 @@ impl Default for GeneralConfig {
             default_role: "assistant".to_owned(),
             fallback_model: "gemini:gemini-2.5-flash".to_owned(),
             log_level: "info".to_owned(),
-            data_dir: "~/.aanya".to_owned(),
+            data_dir: "~/.her".to_owned(),
             max_steps: 30,
             max_wall_time_ms: 300_000,
         }
@@ -413,26 +413,35 @@ pub fn load_config(opts: &LoadConfigOptions) -> Result<HerConfig, ConfigError> {
         .try_into()
         .map_err(|e: toml::de::Error| ConfigError::Validation(e.to_string()))?;
 
-    // Environment variable overrides (`AANYA_*` primary, `FAM_*` compatibility fallback)
-    if let Ok(v) =
-        std::env::var("AANYA_DEFAULT_MODEL").or_else(|_| std::env::var("FAM_DEFAULT_MODEL"))
+    // Environment variable overrides (`HER_*` primary, `AANYA_*` / `FAM_*` compatibility fallback)
+    if let Ok(v) = std::env::var("HER_DEFAULT_MODEL")
+        .or_else(|_| std::env::var("AANYA_DEFAULT_MODEL"))
+        .or_else(|_| std::env::var("FAM_DEFAULT_MODEL"))
     {
         cfg.general.default_model = v;
     }
-    if let Ok(v) =
-        std::env::var("AANYA_DEFAULT_ROLE").or_else(|_| std::env::var("FAM_DEFAULT_ROLE"))
+    if let Ok(v) = std::env::var("HER_DEFAULT_ROLE")
+        .or_else(|_| std::env::var("AANYA_DEFAULT_ROLE"))
+        .or_else(|_| std::env::var("FAM_DEFAULT_ROLE"))
     {
         cfg.general.default_role = v;
     }
-    if let Ok(v) = std::env::var("AANYA_LOG_LEVEL").or_else(|_| std::env::var("FAM_LOG_LEVEL")) {
+    if let Ok(v) = std::env::var("HER_LOG_LEVEL")
+        .or_else(|_| std::env::var("AANYA_LOG_LEVEL"))
+        .or_else(|_| std::env::var("FAM_LOG_LEVEL"))
+    {
         cfg.general.log_level = v;
     }
-    if let Ok(v) =
-        std::env::var("AANYA_FALLBACK_MODEL").or_else(|_| std::env::var("FAM_FALLBACK_MODEL"))
+    if let Ok(v) = std::env::var("HER_FALLBACK_MODEL")
+        .or_else(|_| std::env::var("AANYA_FALLBACK_MODEL"))
+        .or_else(|_| std::env::var("FAM_FALLBACK_MODEL"))
     {
         cfg.general.fallback_model = v;
     }
-    if let Ok(v) = std::env::var("AANYA_DATA_DIR").or_else(|_| std::env::var("FAM_DATA_DIR")) {
+    if let Ok(v) = std::env::var("HER_DATA_DIR")
+        .or_else(|_| std::env::var("AANYA_DATA_DIR"))
+        .or_else(|_| std::env::var("FAM_DATA_DIR"))
+    {
         cfg.general.data_dir = v;
     }
 
@@ -469,7 +478,7 @@ fn validate_config(cfg: &HerConfig) -> Result<(), ConfigError> {
     Ok(())
 }
 
-/// Formats the effective merged config as pretty JSON (`fam config show --effective`).
+/// Formats the effective merged config as pretty JSON (`her config show --effective`).
 pub fn show_effective_json(cfg: &HerConfig) -> Result<String, ConfigError> {
     serde_json::to_string_pretty(cfg).map_err(|e| ConfigError::Validation(e.to_string()))
 }

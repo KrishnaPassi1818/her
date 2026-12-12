@@ -501,12 +501,12 @@ impl PlatformBackend for LinuxBackend {
         let cmdline = fs::read(format!("/proc/{pid}/cmdline"))
             .map(|b| String::from_utf8_lossy(&b).to_ascii_lowercase())
             .unwrap_or_default();
-        if (comm == "aanya" || comm == "fam")
+        if (comm == "her" || comm == "aanya" || comm == "fam")
             || comm == "anarc-ctl"
             || cmdline.contains("anarc-ctl")
         {
             return Err(PlatformError::PermissionDenied(format!(
-                "refusing to kill protected fam/ANARC process PID {pid} ({comm})"
+                "refusing to kill protected her/ANARC process PID {pid} ({comm})"
             )));
         }
 

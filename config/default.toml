@@ -1,10 +1,10 @@
-# Default general configuration for Aanya
+# Default general configuration for HER
 
 [general]
 defaultModel = "ollama:qwen3.5:4b"
 defaultRole = "assistant"
 fallbackModel = "gemini:gemini-2.5-flash"
 logLevel = "info"
-dataDir = "~/.aanya"
+dataDir = "~/.her"
 maxSteps = 30
 maxWallTimeMs = 300000

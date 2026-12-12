@@ -1,4 +1,4 @@
-//! SQLite WAL memory store, working memory, and `fam migrate` (`R-P2-05`, `R-P2-06`).
+//! SQLite WAL memory store, working memory, and `her migrate` (`R-P2-05`, `R-P2-06`).
 
 pub mod db;
 pub mod migrate;
@@ -6,7 +6,8 @@ pub mod working;
 
 pub use db::{MemoryDatabase, MemoryError, MemoryItem};
 pub use migrate::{
-    MigrateError, MigrateReport, ensure_migrated_home, migrate_fam_home, migrate_legacy_home,
+    MigrateError, MigrateReport, XdgMigrateEntry, ensure_all_migrated_dirs, ensure_migrated_home,
+    legacy_directory_pairs, migrate_all_legacy_dirs, migrate_fam_home, migrate_legacy_home,
 };
 pub use working::{Scratchpad, TodoItem, TodoManager};
 
@@ -77,20 +78,80 @@ mod tests {
         let Ok(tmp) = tempfile::tempdir() else {
             return;
         };
-        let legacy = tmp.path().join(".fam");
-        let target = tmp.path().join(".aanya");
+        let legacy = tmp.path().join(".aanya");
+        let target = tmp.path().join(".her");
         assert!(std::fs::create_dir_all(&legacy).is_ok());
         assert!(std::fs::write(legacy.join("default.toml"), "[general]\nmaxSteps = 44\n").is_ok());
 
         let first = ensure_migrated_home(&legacy, &target);
-        assert!(matches!(first, Ok(Some(ref r)) if r.copied_configs == 1));
+        assert!(
+            matches!(first, Ok(Some(ref r)) if r.copied_configs == 1 && r.validated_configs == 1)
+        );
         assert!(target.join("default.toml").is_file());
-        assert!(target.join(".migrated-from-fam").is_file());
-        assert!(legacy.join("backup-pre-aanya/default.toml").is_file());
+        assert!(target.join(".migrated-from-legacy").is_file());
+        assert!(legacy.join("backup-pre-her/default.toml").is_file());
         assert!(legacy.join("default.toml").is_file());
 
-        // Second invocation is a no-op once target exists.
+        // Second invocation is a no-op once migrated marker exists.
         let second = ensure_migrated_home(&legacy, &target);
         assert!(matches!(second, Ok(None)));
+    }
+
+    #[test]
+    fn migrate_does_not_overwrite_existing_her_config_and_migrates_xdg_dirs() {
+        let Ok(tmp) = tempfile::tempdir() else {
+            return;
+        };
+        let home = tmp.path();
+        assert!(std::fs::create_dir_all(home.join(".config/aanya")).is_ok());
+        assert!(std::fs::create_dir_all(home.join(".config/her")).is_ok());
+        assert!(std::fs::create_dir_all(home.join(".local/share/aanya")).is_ok());
+        assert!(std::fs::create_dir_all(home.join(".cache/aanya")).is_ok());
+
+        // Existing HER config must NOT be overwritten
+        assert!(
+            std::fs::write(
+                home.join(".config/aanya/default.toml"),
+                "[general]\nmaxSteps = 10\n"
+            )
+            .is_ok()
+        );
+        assert!(
+            std::fs::write(
+                home.join(".config/her/default.toml"),
+                "[general]\nmaxSteps = 99\n"
+            )
+            .is_ok()
+        );
+        assert!(
+            std::fs::write(
+                home.join(".local/share/aanya/state.json"),
+                "{\"ok\":true}\n"
+            )
+            .is_ok()
+        );
+        assert!(std::fs::write(home.join(".cache/aanya/models.cache"), "cached\n").is_ok());
+
+        let entries = migrate_all_legacy_dirs(home, None, None, None, false);
+        assert!(matches!(entries, Ok(ref v) if v.len() == 3));
+
+        let existing_her_cfg = std::fs::read_to_string(home.join(".config/her/default.toml"));
+        assert!(matches!(existing_her_cfg, Ok(ref s) if s.contains("maxSteps = 99")));
+        assert!(home.join(".local/share/her/state.json").is_file());
+        assert!(home.join(".cache/her/models.cache").is_file());
+    }
+
+    #[test]
+    fn migrate_rejects_invalid_toml_config() {
+        let Ok(tmp) = tempfile::tempdir() else {
+            return;
+        };
+        let legacy = tmp.path().join(".aanya");
+        let target = tmp.path().join(".her");
+        assert!(std::fs::create_dir_all(&legacy).is_ok());
+        assert!(std::fs::write(legacy.join("default.toml"), "broken = [unterminated").is_ok());
+
+        let res = migrate_legacy_home(&legacy, &target, false);
+        assert!(matches!(res, Err(MigrateError::InvalidConfig { .. })));
     }
 }

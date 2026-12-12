@@ -342,7 +342,7 @@ fn safe_screenshot_output_path(requested: Option<&str>) -> Result<PathBuf, Strin
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     Ok(canon_cwd
-        .join(".aanya/tmp")
+        .join(".her/tmp")
         .join(format!("shot-{}-{nanos}.png", std::process::id())))
 }
 

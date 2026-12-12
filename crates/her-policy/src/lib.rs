@@ -224,14 +224,15 @@ fn escalate_tier(tier: Tier) -> Tier {
     }
 }
 
-/// Parses `AANYA_WRITE_ROOTS` (falling back to `FAM_WRITE_ROOTS`) together with the workspace root.
+/// Parses `HER_WRITE_ROOTS` (falling back to `AANYA_WRITE_ROOTS` / `FAM_WRITE_ROOTS`) together with the workspace root.
 pub fn collect_write_roots(workspace_root: Option<&Path>) -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Some(ws) = workspace_root {
         roots.push(canonicalize_write_root(ws));
     }
-    if let Ok(raw) =
-        std::env::var("AANYA_WRITE_ROOTS").or_else(|_| std::env::var("FAM_WRITE_ROOTS"))
+    if let Ok(raw) = std::env::var("HER_WRITE_ROOTS")
+        .or_else(|_| std::env::var("AANYA_WRITE_ROOTS"))
+        .or_else(|_| std::env::var("FAM_WRITE_ROOTS"))
     {
         for part in std::env::split_paths(&raw) {
             if !part.as_os_str().is_empty() {
@@ -393,7 +394,7 @@ impl PermissionGate {
         tier: Tier,
         command_arg: Option<&str>,
     ) -> PermissionDecision {
-        // 0. Global kill switch (pause_all / aanya panic)
+        // 0. Global kill switch (pause_all / her panic)
         if let Some(reason) = &self.paused_reason {
             return PermissionDecision {
                 granted: false,

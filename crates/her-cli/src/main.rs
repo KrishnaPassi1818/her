@@ -9,7 +9,10 @@ use clap::{Parser, Subcommand, ValueEnum};
 use her_agent::{AgentConfig, Session};
 use her_config::{HerConfig, LoadConfigOptions, load_config, show_effective_json};
 use her_desktop_core::register_all_desktop_tools;
-use her_memory::{MemoryDatabase, ensure_migrated_home, migrate_legacy_home};
+use her_memory::{
+    MemoryDatabase, ensure_all_migrated_dirs, legacy_directory_pairs, migrate_all_legacy_dirs,
+    migrate_legacy_home,
+};
 use her_policy::{ApprovalMode, PolicyOptions, collect_write_roots};
 use her_provider::ollama::{OllamaConfig, OllamaProvider};
 use her_sandbox_core::{WorkspaceRoot, bwrap_available, bwrap_usable};
@@ -156,12 +159,12 @@ enum SubCmd {
         #[command(subcommand)]
         action: TraceAction,
     },
-    /// Migrate legacy ~/.fam data
+    /// Migrate legacy ~/.aanya / ~/.fam and XDG aanya directories safely to HER
     Migrate {
         #[arg(long)]
-        from: PathBuf,
+        from: Option<PathBuf>,
         #[arg(long)]
-        to: PathBuf,
+        to: Option<PathBuf>,
         #[arg(long)]
         dry_run: bool,
     },
@@ -309,7 +312,15 @@ fn check_bin(name: &str, arg: &str) -> (bool, String) {
 }
 
 fn default_global_config_dir() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".aanya"))
+    std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".her"))
+}
+
+fn xdg_env_paths() -> (Option<PathBuf>, Option<PathBuf>, Option<PathBuf>) {
+    (
+        std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from),
+        std::env::var_os("XDG_DATA_HOME").map(PathBuf::from),
+        std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from),
+    )
 }
 
 pub(crate) fn find_repo_root() -> Result<PathBuf> {
@@ -329,23 +340,30 @@ fn load_effective_config(
     cli_default_model: Option<String>,
     cli_default_role: Option<String>,
 ) -> anyhow::Result<HerConfig> {
-    if let (Some(home), Some(target)) = (
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".fam")),
-        default_global_config_dir(),
-    ) {
-        let _ = ensure_migrated_home(&home, &target);
+    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+        let (xdg_cfg, xdg_data, xdg_cache) = xdg_env_paths();
+        let _ = ensure_all_migrated_dirs(
+            &home,
+            xdg_cfg.as_deref(),
+            xdg_data.as_deref(),
+            xdg_cache.as_deref(),
+        );
     }
     let cwd = std::env::current_dir()?;
-    let project_dir = if cwd.join(".aanya").is_dir() {
+    let project_dir = if cwd.join(".her").is_dir() {
+        cwd.join(".her")
+    } else if cwd.join(".aanya").is_dir() {
         cwd.join(".aanya")
     } else if cwd.join(".fam").is_dir() {
         cwd.join(".fam")
     } else {
-        cwd.join(".aanya")
+        cwd.join(".her")
     };
+    let global_dir = default_global_config_dir()
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(|d| PathBuf::from(d).join("her")));
     Ok(load_config(&LoadConfigOptions {
         defaults_dir: Some(cwd.join("config")),
-        global_dir: default_global_config_dir(),
+        global_dir,
         project_dir: Some(project_dir),
         cli_default_model,
         cli_default_role,
@@ -380,7 +398,8 @@ fn build_tool_registry(
     reg.register(Arc::new(SqlQueryTool::new(Arc::clone(&root))));
     reg.register(Arc::new(DocxReadTool::new(Arc::clone(&root))));
     her_browser::register_webdriver_browser_tools(&mut reg, root);
-    let email_backend: Arc<dyn EmailBackend> = match std::env::var("AANYA_EMAIL_FIXTURE")
+    let email_backend: Arc<dyn EmailBackend> = match std::env::var("HER_EMAIL_FIXTURE")
+        .or_else(|_| std::env::var("AANYA_EMAIL_FIXTURE"))
         .or_else(|_| std::env::var("FAM_EMAIL_FIXTURE"))
     {
         Ok(path) if !path.trim().is_empty() => {
@@ -479,7 +498,7 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
         }
         None => (
             false,
-            "anarc-ctl not found via FAM_ANARC_CTL, servers.toml, or PATH".to_owned(),
+            "anarc-ctl not found via HER_ANARC_CTL, servers.toml, or PATH".to_owned(),
         ),
     };
 
@@ -612,6 +631,40 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
             detail: cfg_det,
         },
         DoctorCheck {
+            component: "DataDirs",
+            ok: true,
+            detail: {
+                let target = default_global_config_dir()
+                    .map_or_else(|| "~/.her".to_owned(), |p| p.display().to_string());
+                let pending_legacy: Vec<String> = std::env::var_os("HOME")
+                    .map(PathBuf::from)
+                    .map(|home| {
+                        let (xdg_cfg, xdg_data, xdg_cache) = xdg_env_paths();
+                        legacy_directory_pairs(
+                            &home,
+                            xdg_cfg.as_deref(),
+                            xdg_data.as_deref(),
+                            xdg_cache.as_deref(),
+                        )
+                        .into_iter()
+                        .filter(|(_, from, to)| {
+                            from.is_dir() && !to.join(".migrated-from-legacy").exists()
+                        })
+                        .map(|(label, from, _)| format!("{label} ({})", from.display()))
+                        .collect()
+                    })
+                    .unwrap_or_default();
+                if pending_legacy.is_empty() {
+                    format!("active={target} (no pending legacy migrations)")
+                } else {
+                    format!(
+                        "active={target}; pending legacy dirs: {}",
+                        pending_legacy.join(", ")
+                    )
+                }
+            },
+        },
+        DoctorCheck {
             component: "Ollama",
             ok: ollama_ok,
             detail: ollama_det,
@@ -676,7 +729,7 @@ async fn run_doctor(json_out: bool, ollama_url: Option<String>) -> Result<()> {
 
 fn default_panic_lock_path() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_owned());
-    PathBuf::from(home).join(".aanya/panic.lock")
+    PathBuf::from(home).join(".her/panic.lock")
 }
 
 const TUI_HELP_TEXT: &str = "\
@@ -776,7 +829,7 @@ async fn init_session_runtime(
     let session_id = SessionId::from(format!("sess_{run_stamp}"));
     let run_id = RunId::from(format!("run_{run_stamp}"));
     let trace_dir = default_global_config_dir()
-        .unwrap_or_else(|| cwd.join(".aanya"))
+        .unwrap_or_else(|| cwd.join(".her"))
         .join("traces");
     let mut tracer = JsonlTracer::with_options(&trace_dir, session_id, run_id.clone(), no_log).ok();
     if let Some(t) = tracer.as_mut() {
@@ -1372,8 +1425,50 @@ async fn main() -> Result<()> {
             }
         },
         Some(SubCmd::Migrate { from, to, dry_run }) => {
-            let report = migrate_legacy_home(&from, &to, dry_run)?;
-            println!("{}", serde_json::to_string_pretty(&report)?);
+            if let (Some(src), Some(dst)) = (from, to) {
+                let report = migrate_legacy_home(&src, &dst, dry_run)?;
+                let validated_effective = if dry_run {
+                    true
+                } else {
+                    load_config(&LoadConfigOptions {
+                        defaults_dir: Some(std::env::current_dir()?.join("config")),
+                        global_dir: Some(dst.clone()),
+                        ..Default::default()
+                    })
+                    .is_ok()
+                };
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "report": report,
+                        "validated_effective": validated_effective
+                    }))?
+                );
+            } else {
+                let home = std::env::var_os("HOME")
+                    .map(PathBuf::from)
+                    .ok_or_else(|| anyhow::anyhow!("HOME environment variable is not set"))?;
+                let (xdg_cfg, xdg_data, xdg_cache) = xdg_env_paths();
+                let entries = migrate_all_legacy_dirs(
+                    &home,
+                    xdg_cfg.as_deref(),
+                    xdg_data.as_deref(),
+                    xdg_cache.as_deref(),
+                    dry_run,
+                )?;
+                let validated_effective = if dry_run {
+                    true
+                } else {
+                    load_effective_config(cli.model, cli.role).is_ok()
+                };
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "entries": entries,
+                        "validated_effective": validated_effective
+                    }))?
+                );
+            }
         }
         Some(SubCmd::Panic { resume, reason }) => {
             let lock = default_panic_lock_path();

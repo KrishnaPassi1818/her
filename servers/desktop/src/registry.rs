@@ -18,14 +18,15 @@ pub struct AppRegistryEntry {
 }
 
 pub fn default_apps_toml_path() -> PathBuf {
-    let data_dir = env::var("AANYA_DATA_DIR")
+    let data_dir = env::var("HER_DATA_DIR")
+        .or_else(|_| env::var("AANYA_DATA_DIR"))
         .or_else(|_| env::var("FAM_DATA_DIR"))
         .map(PathBuf::from)
         .unwrap_or_else(|_| {
             let home = env::var("HOME")
                 .or_else(|_| env::var("USERPROFILE"))
                 .unwrap_or_else(|_| ".".to_string());
-            PathBuf::from(home).join(".aanya")
+            PathBuf::from(home).join(".her")
         });
     data_dir.join("apps.toml")
 }

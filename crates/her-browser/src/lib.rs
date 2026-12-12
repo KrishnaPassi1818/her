@@ -130,7 +130,7 @@ fn lookup_executable(candidate: &str, path_env: Option<&std::ffi::OsStr>) -> Opt
 }
 
 /// Resolves the `anarc-ctl` executable path cleanly without hardcoded machine paths (ADR-013):
-/// 1. `FAM_ANARC_CTL` env var
+/// 1. `HER_ANARC_CTL` (or legacy `AANYA_ANARC_CTL`/`FAM_ANARC_CTL`) env var
 /// 2. Configured command when non-empty and not literal `"anarc-ctl"` (or resolved on `PATH`)
 /// 3. `anarc-ctl` lookup on `PATH`
 #[must_use]
@@ -156,7 +156,8 @@ pub fn resolve_anarc_command_with(
 /// Process-environment wrapper around [`resolve_anarc_command_with`].
 #[must_use]
 pub fn resolve_anarc_command(configured: Option<&str>) -> Option<String> {
-    let env_val = std::env::var("AANYA_ANARC_CTL")
+    let env_val = std::env::var("HER_ANARC_CTL")
+        .or_else(|_| std::env::var("AANYA_ANARC_CTL"))
         .or_else(|_| std::env::var("FAM_ANARC_CTL"))
         .ok();
     let path_env = std::env::var_os("PATH");

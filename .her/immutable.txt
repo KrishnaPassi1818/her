@@ -7,4 +7,4 @@ packages/core/src/tools/permission.ts
 packages/core/src/backup/**
 packages/improve/src/acceptance/**
 docs/DECISIONS.md
-.aanya/immutable.txt
+.her/immutable.txt

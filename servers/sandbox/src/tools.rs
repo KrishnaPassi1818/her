@@ -217,8 +217,9 @@ fn authorized_sandbox_roots() -> Vec<PathBuf> {
     if let Ok(cwd) = std::env::current_dir() {
         roots.push(std::fs::canonicalize(&cwd).unwrap_or(cwd));
     }
-    if let Ok(raw) =
-        std::env::var("AANYA_WRITE_ROOTS").or_else(|_| std::env::var("FAM_WRITE_ROOTS"))
+    if let Ok(raw) = std::env::var("HER_WRITE_ROOTS")
+        .or_else(|_| std::env::var("AANYA_WRITE_ROOTS"))
+        .or_else(|_| std::env::var("FAM_WRITE_ROOTS"))
     {
         for part in std::env::split_paths(&raw) {
             if !part.as_os_str().is_empty() {
@@ -768,7 +769,7 @@ pub async fn execute_run_code(args: Value) -> ToolCallResult {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let tmp_file = cwd.join(format!(
-        ".aanya_code_{}_{}.{}",
+        ".her_code_{}_{}.{}",
         std::process::id(),
         now_nanos,
         extension

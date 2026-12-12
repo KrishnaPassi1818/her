@@ -1,5 +1,5 @@
-# Copy to ~/.aanya/servers.toml to override binary paths locally without modifying tracked config.
-# Alternatively, export AANYA_ANARC_CTL=/path/to/anarc-ctl.
+# Copy to ~/.her/servers.toml to override binary paths locally without modifying tracked config.
+# Alternatively, export HER_ANARC_CTL=/path/to/anarc-ctl.
 
 [servers.browser]
 transport = "stdio"
