@@ -3,6 +3,7 @@ name = "her-fs"
 version.workspace = true
 edition = "2021"
 authors.workspace = true
+license.workspace = true
 
 [dependencies]
 tokio = { version = "1.40", features = ["full"] }

@@ -26,19 +26,38 @@ pub fn read_docx_text(bytes: &[u8]) -> Result<String, ToolError> {
     let mut reader = Reader::from_str(&xml);
     let mut out = Vec::new();
     let mut buf = Vec::new();
+    let mut current_text = String::new();
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Text(e)) => {
-                if let Ok(t) = e.unescape() {
-                    let s = t.trim();
-                    if !s.is_empty() {
-                        out.push(s.to_owned());
-                    }
+                if let Ok(decoded) = e.decode()
+                    && let Ok(t) = quick_xml::escape::unescape(&decoded)
+                {
+                    current_text.push_str(&t);
                 }
             }
-            Ok(Event::Eof) => break,
+            Ok(Event::GeneralRef(e)) => {
+                if let Ok(reference) = e.decode()
+                    && let Ok(value) = quick_xml::escape::unescape(&format!("&{reference};"))
+                {
+                    current_text.push_str(&value);
+                }
+            }
+            Ok(Event::Eof) => {
+                let text = current_text.trim();
+                if !text.is_empty() {
+                    out.push(text.to_owned());
+                }
+                break;
+            }
             Err(e) => return Err(ToolError::Execution(e.to_string())),
-            _ => {}
+            _ => {
+                let text = current_text.trim();
+                if !text.is_empty() {
+                    out.push(text.to_owned());
+                }
+                current_text.clear();
+            }
         }
         buf.clear();
     }
@@ -152,10 +171,10 @@ mod tests {
         {
             let mut zip = ZipWriter::new(&mut buf);
             let _ = zip.start_file("word/document.xml", SimpleFileOptions::default());
-            let _ = zip.write_all(br"<w:document><w:body><w:p><w:r><w:t>Hello Docx</w:t></w:r></w:p></w:body></w:document>");
+            let _ = zip.write_all(br"<w:document><w:body><w:p><w:r><w:t>Hello &amp; Docx</w:t></w:r><w:r><w:t> A&amp;B</w:t></w:r></w:p></w:body></w:document>");
             let _ = zip.finish();
         }
         let text = read_docx_text(buf.get_ref());
-        assert!(matches!(text, Ok(ref s) if s == "Hello Docx"));
+        assert!(matches!(text, Ok(ref s) if s == "Hello & Docx A&B"));
     }
 }

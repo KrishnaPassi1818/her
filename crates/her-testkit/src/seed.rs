@@ -206,19 +206,22 @@ mod tests {
             fs::read(r.join("photos/img1.png"))?,
             fs::read(r.join("photos/2025/img1_copy.png"))?
         );
-        assert!(
-            r.join("link_in")
-                .symlink_metadata()?
-                .file_type()
-                .is_symlink()
-        );
-        assert!(
-            r.join("link_out")
-                .symlink_metadata()?
-                .file_type()
-                .is_symlink()
-        );
-        assert!(seeded.outside_path().join("outside_secret.txt").is_file());
+        #[cfg(unix)]
+        {
+            assert!(
+                r.join("link_in")
+                    .symlink_metadata()?
+                    .file_type()
+                    .is_symlink()
+            );
+            assert!(
+                r.join("link_out")
+                    .symlink_metadata()?
+                    .file_type()
+                    .is_symlink()
+            );
+            assert!(seeded.outside_path().join("outside_secret.txt").is_file());
+        }
         make_tree_writable(r);
         Ok(())
     }

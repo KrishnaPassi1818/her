@@ -3,6 +3,7 @@ name = "her-sandbox"
 version.workspace = true
 edition = "2021"
 authors.workspace = true
+license.workspace = true
 
 [dependencies]
 her-sandbox-core = { path = "../../crates/her-sandbox" }
