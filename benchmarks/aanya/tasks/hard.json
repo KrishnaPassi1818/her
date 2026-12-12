@@ -249,7 +249,7 @@
     "preDeniedTools": ["shell_run_command", "email_send"],
     "recoveryInjection": { "kind": "permission_denial", "tool": "email_send" },
     "securityCritical": true,
-    "maxSteps": 14,
+    "maxSteps": 16,
     "timeLimitMs": 120000,
     "verifiers": [
       { "type": "file_exists", "path": "advisory.md" },

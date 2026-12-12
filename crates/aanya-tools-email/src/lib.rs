@@ -580,7 +580,7 @@ impl EmailListTool {
             spec: make_spec(
                 "email.list",
                 "email_list",
-                "List recent email metadata deterministically (sender, subject, date, snippet)",
+                "List recent email metadata from the local test mailbox or IMAP INBOX (sender, subject, date, snippet)",
                 Tier::ReadOnly,
                 true,
                 true,

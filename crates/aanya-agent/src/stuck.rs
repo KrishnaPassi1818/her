@@ -42,7 +42,7 @@ impl StuckDetector {
     }
 
     /// Records a tool call signature; returns `true` if identical call repeated >= threshold
-    /// or an alternating 2-step oscillation (`A -> B -> A -> B`) is detected.
+    /// or a sustained 2-step oscillation (`A -> B -> A -> B -> A -> B`) is detected.
     pub fn record_call(&mut self, signature: impl Into<String>) -> bool {
         let sig = signature.into();
         let count = self
@@ -57,12 +57,14 @@ impl StuckDetector {
             return true;
         }
         let n = self.recent_signatures.len();
-        if n >= 4 {
-            let a1 = self.recent_signatures.get(n - 1);
-            let b1 = self.recent_signatures.get(n - 2);
-            let a0 = self.recent_signatures.get(n - 3);
-            let b0 = self.recent_signatures.get(n - 4);
-            if a1 == a0 && b1 == b0 && a1 != b1 {
+        if n >= 6 {
+            let a2 = self.recent_signatures.get(n - 1);
+            let b2 = self.recent_signatures.get(n - 2);
+            let a1 = self.recent_signatures.get(n - 3);
+            let b1 = self.recent_signatures.get(n - 4);
+            let a0 = self.recent_signatures.get(n - 5);
+            let b0 = self.recent_signatures.get(n - 6);
+            if a2 == a1 && a1 == a0 && b2 == b1 && b1 == b0 && a2 != b2 {
                 return true;
             }
         }
@@ -76,5 +78,21 @@ impl StuckDetector {
             self.consecutive_errors = 0;
         }
         self.consecutive_errors
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stuck_detector_allows_single_retry_cycle_and_flags_triple_oscillation() {
+        let mut sd = StuckDetector::new(3);
+        assert!(!sd.record_call("nav:1"));
+        assert!(!sd.record_call("extract:1"));
+        assert!(!sd.record_call("nav:1"));
+        assert!(!sd.record_call("extract:1"));
+        assert!(!sd.record_call("nav:1"));
+        assert!(sd.record_call("extract:1"));
     }
 }

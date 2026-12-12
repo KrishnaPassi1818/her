@@ -267,6 +267,7 @@ impl AgentLoop {
     ) -> Result<Option<HandoffPacket>, AanyaError> {
         let mut sm = AgentStateMachine::new();
         let mut stuck = StuckDetector::new(self.cfg.repetition_threshold);
+        let mut loop_warnings = 0_usize;
         let mut total_tokens = 0_u64;
         let profile = sampling_profile_for_role(&self.cfg.role);
         self.turn_counter += 1;
@@ -382,6 +383,7 @@ impl AgentLoop {
                 step,
                 history,
                 &mut stuck,
+                &mut loop_warnings,
                 &mut sm,
                 tx,
                 approval_rx.as_deref_mut(),
@@ -443,6 +445,7 @@ impl AgentLoop {
         step: usize,
         history: &mut Vec<Message>,
         stuck: &mut StuckDetector,
+        loop_warnings: &mut usize,
         sm: &mut AgentStateMachine,
         tx: &mpsc::Sender<AgentEvent>,
         mut approval_rx: Option<&mut mpsc::Receiver<PendingApprovalReply>>,
@@ -462,11 +465,30 @@ impl AgentLoop {
                 serde_json::to_string(&tc.args).unwrap_or_default()
             );
             if stuck.record_call(sig) {
-                let _ = sm.transition(AgentState::Failed);
-                return Err(AanyaError::new(
-                    ErrorCode::LoopDetected,
-                    format!("Repeated identical tool call '{}' at step {step}", tc.name),
-                ));
+                *loop_warnings += 1;
+                if *loop_warnings >= 3 {
+                    let _ = sm.transition(AgentState::Failed);
+                    return Err(AanyaError::new(
+                        ErrorCode::LoopDetected,
+                        format!("Repeated identical tool call '{}' at step {step}", tc.name),
+                    ));
+                }
+                let warn_msg = format!(
+                    "Loop guard: repeated call to '{}' blocked. Switch to a different tool or write your final verified result.",
+                    tc.name
+                );
+                let _ = tx
+                    .send(AgentEvent::Warning {
+                        message: warn_msg.clone(),
+                    })
+                    .await;
+                history.push(Message::Tool {
+                    call_id: tc.id.clone(),
+                    name: tc.name.clone(),
+                    content: warn_msg,
+                    is_error: Some(true),
+                });
+                continue;
             }
             let _ = tx
                 .send(AgentEvent::ToolCall {
@@ -612,7 +634,6 @@ fn active_tool_aliases_for_query(query: &str) -> (Vec<&'static str>, usize) {
         "code_test_run",
     ];
     const WEB_ALIASES: &[&str] = &[
-        "browser_detect",
         "browser_launch",
         "browser_tabs",
         "browser_navigate",
@@ -622,12 +643,7 @@ fn active_tool_aliases_for_query(query: &str) -> (Vec<&'static str>, usize) {
         "browser_extract",
         "browser_screenshot",
         "browser_download",
-        "browser_do",
-        "browser_read",
-        "browser_see",
-        "browser_find",
-        "browser_tab",
-        "browser_upload",
+        "browser_detect",
     ];
     const EMAIL_ALIASES: &[&str] = &[
         "email_list",
