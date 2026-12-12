@@ -208,3 +208,36 @@ fn loads_all_64_ax_tasks_from_v3_benchmarks() -> Result<(), Box<dyn Error>> {
     assert!(tasks.iter().all(|t| !t.ax_verifiers.is_empty()));
     Ok(())
 }
+
+#[test]
+fn loads_all_30_primary_and_6_holdout_aanya_tasks() -> Result<(), Box<dyn Error>> {
+    let dir =
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../benchmarks/aanya/tasks");
+    let primary = aanya_eval::load_aanya_tasks(&dir, false)?;
+    assert_eq!(primary.len(), 30, "expected 30 primary tasks");
+    let all = aanya_eval::load_aanya_tasks(&dir, true)?;
+    assert_eq!(all.len(), 36, "expected 30 primary + 6 holdout tasks");
+    assert_eq!(
+        primary
+            .iter()
+            .filter(|t| t.difficulty == aanya_eval::AanyaDifficulty::Easy)
+            .count(),
+        10
+    );
+    assert_eq!(
+        primary
+            .iter()
+            .filter(|t| t.difficulty == aanya_eval::AanyaDifficulty::Medium)
+            .count(),
+        10
+    );
+    assert_eq!(
+        primary
+            .iter()
+            .filter(|t| t.difficulty == aanya_eval::AanyaDifficulty::Hard)
+            .count(),
+        10
+    );
+    assert!(all.iter().all(|t| !t.verifiers.is_empty()));
+    Ok(())
+}

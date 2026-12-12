@@ -1,8 +1,15 @@
 //! 72-task eval loader, integrity verifiers, and `axum` fixture web server (`R-P8-01`, `R-P8-02`).
 
+pub mod aanya_bench;
 pub mod fixture;
 pub mod verifiers;
 
+pub use aanya_bench::{
+    AanyaDifficulty, AanyaSplit, AanyaSuiteReport, AanyaTaskResult, AanyaTaskSpec, AanyaVerifier,
+    DimensionScores, ExtendedEvalContext, FaultInjectionKind, GateSummary, RecoveryRecord,
+    ScoreOutcome, SeededEmail, SeededFile, SeededFixture, SeededSymlink, ToolExecutionRecord,
+    compute_gate_summary, load_aanya_tasks, score_aanya_task, write_suite_reports,
+};
 pub use fixture::{
     FixtureState, LoggedRequest, REPORT_CSV, TableRow, build_fixture_router, report_csv_sha256,
     spawn_fixture_server, table_rows,

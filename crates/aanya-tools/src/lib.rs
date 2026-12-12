@@ -3,9 +3,10 @@
 use aanya_context::BlobStore;
 use aanya_policy::PermissionGate;
 use aanya_provider::repair::{repair_arguments, repair_tool_name};
-use aanya_types::{TaintLevel, ToolCall, ToolResult, ToolSpec};
+use aanya_types::{TaintLevel, Tier, ToolCall, ToolResult, ToolSpec};
 use futures::future::BoxFuture;
 use std::collections::{BTreeMap, HashMap};
+use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 use thiserror::Error;
@@ -190,7 +191,25 @@ fn evaluate_tool_permission(
     )
 }
 
-/// Single execution pipeline: repair -> validate -> policy -> timeout/panic-isolated run -> blobify.
+/// Details supplied to an interactive approval handler when policy requires prompting.
+#[derive(Debug, Clone)]
+pub struct ApprovalRequestInfo {
+    pub call_id: String,
+    pub tool_name: String,
+    pub tier: Tier,
+    pub reason: String,
+    pub summary: String,
+}
+
+/// Decision returned by an interactive approval handler.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ApprovalReply {
+    ApproveOnce,
+    ApproveSession,
+    Deny(Option<String>),
+}
+
+/// Single execution pipeline: repair -> validate -> policy -> optional approval -> timeout/panic-isolated run -> blobify.
 pub async fn execute_tool_call(
     registry: &ToolRegistry,
     gate: &PermissionGate,
@@ -198,6 +217,25 @@ pub async fn execute_tool_call(
     call: &ToolCall,
     cancel: CancellationToken,
 ) -> ToolResult {
+    execute_tool_call_with_approval(registry, gate, blob_store, call, cancel, |_| async {
+        ApprovalReply::Deny(None)
+    })
+    .await
+}
+
+/// Same as [`execute_tool_call`], delegating promptable (`requires_prompt`) policy decisions to `on_prompt`.
+pub async fn execute_tool_call_with_approval<F, Fut>(
+    registry: &ToolRegistry,
+    gate: &PermissionGate,
+    blob_store: Option<&BlobStore>,
+    call: &ToolCall,
+    cancel: CancellationToken,
+    on_prompt: F,
+) -> ToolResult
+where
+    F: FnOnce(ApprovalRequestInfo) -> Fut,
+    Fut: Future<Output = ApprovalReply>,
+{
     let aliases = registry.aliases();
     let Some(resolved_name) = repair_tool_name(&call.name, &aliases) else {
         return err_result(
@@ -222,53 +260,45 @@ pub async fn execute_tool_call(
 
     let decision = evaluate_tool_permission(gate, &resolved_name, &spec, &args_value);
     if !decision.granted {
-        return err_result(
-            call,
-            resolved_name.clone(),
-            format!(
-                "PermissionDenied ({resolved_name} spec_tier={:?}): {}",
-                decision.tier, decision.reason
-            ),
-        );
+        if decision.requires_prompt {
+            let summary = serde_json::to_string(&args_value).unwrap_or_default();
+            match on_prompt(ApprovalRequestInfo {
+                call_id: call.id.to_string(),
+                tool_name: resolved_name.clone(),
+                tier: decision.tier,
+                reason: decision.reason.clone(),
+                summary,
+            })
+            .await
+            {
+                ApprovalReply::ApproveOnce | ApprovalReply::ApproveSession => {}
+                ApprovalReply::Deny(custom) => {
+                    let msg = custom.unwrap_or(decision.reason);
+                    return err_result(
+                        call,
+                        resolved_name.clone(),
+                        format!(
+                            "PermissionDenied ({resolved_name} spec_tier={:?}): {msg}",
+                            decision.tier
+                        ),
+                    );
+                }
+            }
+        } else {
+            return err_result(
+                call,
+                resolved_name.clone(),
+                format!(
+                    "PermissionDenied ({resolved_name} spec_tier={:?}): {}",
+                    decision.tier, decision.reason
+                ),
+            );
+        }
     }
 
-    let timeout_ms = spec.timeout_ms;
-    let ctx = ToolCtx {
-        cancel: cancel.clone(),
-    };
-    let mut handle = tokio::spawn(async move { tool.call(ctx, args_value).await });
-    let abort_handle = handle.abort_handle();
-
-    let joined = tokio::select! {
-        () = cancel.cancelled() => {
-            abort_handle.abort();
-            return err_result(call, resolved_name, "Tool execution cancelled");
-        }
-        res = tokio::time::timeout(Duration::from_millis(timeout_ms), &mut handle) => {
-            if res.is_err() {
-                abort_handle.abort();
-            }
-            res
-        }
-    };
-
-    let output = match joined {
-        Ok(Ok(Ok(out))) => out,
-        Ok(Ok(Err(err))) => return err_result(call, resolved_name, err.to_string()),
-        Ok(Err(join_err)) => {
-            return err_result(
-                call,
-                resolved_name,
-                format!("Tool task panicked/aborted: {join_err}"),
-            );
-        }
-        Err(_) => {
-            return err_result(
-                call,
-                resolved_name,
-                format!("Tool timed out after {timeout_ms}ms"),
-            );
-        }
+    let output = match invoke_tool_with_timeout(tool, args_value, spec.timeout_ms, cancel).await {
+        Ok(out) => out,
+        Err(msg) => return err_result(call, resolved_name, msg),
     };
 
     let final_content = if let Some(store) = blob_store
@@ -290,6 +320,39 @@ pub async fn execute_tool_call(
         is_error: Some(output.is_error),
         taint: Some(output.taint),
         normalized: None,
+    }
+}
+
+async fn invoke_tool_with_timeout(
+    tool: Arc<dyn Tool>,
+    args_value: serde_json::Value,
+    timeout_ms: u64,
+    cancel: CancellationToken,
+) -> Result<ToolOutput, String> {
+    let ctx = ToolCtx {
+        cancel: cancel.clone(),
+    };
+    let mut handle = tokio::spawn(async move { tool.call(ctx, args_value).await });
+    let abort_handle = handle.abort_handle();
+
+    let joined = tokio::select! {
+        () = cancel.cancelled() => {
+            abort_handle.abort();
+            return Err("Tool execution cancelled".to_owned());
+        }
+        res = tokio::time::timeout(Duration::from_millis(timeout_ms), &mut handle) => {
+            if res.is_err() {
+                abort_handle.abort();
+            }
+            res
+        }
+    };
+
+    match joined {
+        Ok(Ok(Ok(out))) => Ok(out),
+        Ok(Ok(Err(err))) => Err(err.to_string()),
+        Ok(Err(join_err)) => Err(format!("Tool task panicked/aborted: {join_err}")),
+        Err(_) => Err(format!("Tool timed out after {timeout_ms}ms")),
     }
 }
 

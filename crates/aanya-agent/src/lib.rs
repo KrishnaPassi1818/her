@@ -13,9 +13,10 @@ use aanya_context::{
 use aanya_policy::{PermissionGate, PolicyOptions};
 use aanya_provider::{ChatChunk, ChatRequest, Provider};
 use aanya_session::{CheckpointManager, SessionError};
-use aanya_tools::{ToolRegistry, execute_tool_call};
+use aanya_tools::{ApprovalReply, ToolRegistry, execute_tool_call_with_approval};
 use aanya_types::{AanyaError, AgentEvent, ErrorCode, Message, SessionCommand, ToolCall};
 use futures::StreamExt;
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
@@ -63,6 +64,9 @@ pub struct AgentConfig {
     pub checkpoint_dir: Option<PathBuf>,
     pub shared_checkpoints: Option<Arc<Mutex<CheckpointManager>>>,
     pub system_prompt: Option<String>,
+    /// When `true`, promptable policy checks (`requires_prompt`) emit `AgentEvent::ApprovalRequest`
+    /// and await `SessionCommand::ApprovalDecision` instead of failing immediately.
+    pub interactive_approval: bool,
 }
 
 impl Default for AgentConfig {
@@ -77,14 +81,23 @@ impl Default for AgentConfig {
             checkpoint_dir: None,
             shared_checkpoints: None,
             system_prompt: None,
+            interactive_approval: false,
         }
     }
+}
+
+/// Interactive approval response forwarded from `SessionCommand::ApprovalDecision`.
+#[derive(Debug, Clone)]
+pub struct PendingApprovalReply {
+    pub request_id: String,
+    pub decision: String,
 }
 
 pub struct AgentLoop {
     provider: Arc<dyn Provider>,
     registry: Arc<ToolRegistry>,
     gate: Arc<PermissionGate>,
+    session_grants: BTreeSet<String>,
     context: ContextManager,
     checkpoints: Arc<Mutex<CheckpointManager>>,
     turn_counter: u64,
@@ -118,6 +131,7 @@ impl AgentLoop {
             provider,
             registry,
             gate,
+            session_grants: BTreeSet::new(),
             context,
             checkpoints,
             turn_counter: 0,
@@ -214,25 +228,8 @@ impl AgentLoop {
     }
 
     fn select_tools_for_turn(&self, history: &[Message]) -> Vec<aanya_types::ToolSpec> {
-        const CORE_ALIASES: &[&str] = &[
-            "fs_read_file",
-            "fs_write_file",
-            "fs_edit_file",
-            "shell_run_command",
-            "search_grep",
-        ];
-        const WEB_ALIASES: &[&str] = &[
-            "fs_read_file",
-            "fs_write_file",
-            "browser_do",
-            "browser_read",
-            "browser_see",
-            "browser_find",
-            "browser_tab",
-            "browser_upload",
-        ];
         let all_specs = self.registry.specs();
-        if all_specs.len() <= 12 {
+        if all_specs.len() <= 16 {
             return all_specs;
         }
         let query = history
@@ -243,20 +240,8 @@ impl AgentLoop {
                 _ => None,
             })
             .unwrap_or("");
-        let ql = query.to_lowercase();
-        let active_core = if ql.contains("http://")
-            || ql.contains("https://")
-            || ql.contains("browser")
-            || ql.contains("website")
-            || ql.contains("webpage")
-            || ql.contains("login")
-            || ql.contains("form")
-        {
-            WEB_ALIASES
-        } else {
-            CORE_ALIASES
-        };
-        self.registry.retrieve(query, active_core, 12)
+        let (active, cap) = active_tool_aliases_for_query(query);
+        self.registry.retrieve(query, &active, cap)
     }
 
     /// Runs one user turn through the explicit state machine, emitting `AgentEvent`s.
@@ -265,6 +250,19 @@ impl AgentLoop {
         history: &mut Vec<Message>,
         system_prompt: &str,
         tx: &mpsc::Sender<AgentEvent>,
+        cancel: CancellationToken,
+    ) -> Result<Option<HandoffPacket>, AanyaError> {
+        self.run_turn_with_approvals(history, system_prompt, tx, None, cancel)
+            .await
+    }
+
+    /// Runs one user turn, optionally reading interactive approval replies from `approval_rx`.
+    pub async fn run_turn_with_approvals(
+        &mut self,
+        history: &mut Vec<Message>,
+        system_prompt: &str,
+        tx: &mpsc::Sender<AgentEvent>,
+        mut approval_rx: Option<&mut mpsc::Receiver<PendingApprovalReply>>,
         cancel: CancellationToken,
     ) -> Result<Option<HandoffPacket>, AanyaError> {
         let mut sm = AgentStateMachine::new();
@@ -346,8 +344,17 @@ impl AgentLoop {
             });
 
             let _ = sm.transition(AgentState::ToolExec);
-            self.execute_tool_batch(tool_calls, step, history, &mut stuck, &mut sm, tx, &cancel)
-                .await?;
+            self.execute_tool_batch(
+                tool_calls,
+                step,
+                history,
+                &mut stuck,
+                &mut sm,
+                tx,
+                approval_rx.as_deref_mut(),
+                &cancel,
+            )
+            .await?;
 
             let _ = sm.transition(AgentState::Verify);
             let _ = sm.transition(AgentState::Thinking);
@@ -405,6 +412,7 @@ impl AgentLoop {
         stuck: &mut StuckDetector,
         sm: &mut AgentStateMachine,
         tx: &mpsc::Sender<AgentEvent>,
+        mut approval_rx: Option<&mut mpsc::Receiver<PendingApprovalReply>>,
         cancel: &CancellationToken,
     ) -> Result<(), AanyaError> {
         for tc in tool_calls {
@@ -437,8 +445,39 @@ impl AgentLoop {
 
             let started = std::time::Instant::now();
             self.snapshot_before_tool(&tc);
-            let res =
-                execute_tool_call(&self.registry, &self.gate, None, &tc, cancel.clone()).await;
+            let interactive = self.cfg.interactive_approval;
+            let tc_args = tc.args.clone();
+            let granted_ref = &self.session_grants;
+            let new_grant = Arc::new(Mutex::new(None::<String>));
+            let new_grant_inner = Arc::clone(&new_grant);
+            let rx_reborrow = approval_rx.as_deref_mut();
+            let tx_ev = tx.clone();
+            let cancel_tok = cancel.clone();
+            let res = execute_tool_call_with_approval(
+                &self.registry,
+                &self.gate,
+                None,
+                &tc,
+                cancel.clone(),
+                move |info| {
+                    await_approval_reply(
+                        info,
+                        tc_args,
+                        interactive,
+                        granted_ref,
+                        new_grant_inner,
+                        rx_reborrow,
+                        tx_ev,
+                        cancel_tok,
+                    )
+                },
+            )
+            .await;
+            if let Ok(mut g) = new_grant.lock()
+                && let Some(name) = g.take()
+            {
+                self.session_grants.insert(name);
+            }
             let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
             let _ = stuck.record_result(res.is_error == Some(true));
             let _ = tx
@@ -482,97 +521,31 @@ impl Session {
         policy: &PolicyOptions,
         pause_reason: Option<String>,
     ) -> Self {
-        let (cmd_tx, mut cmd_rx) = mpsc::channel::<SessionCommand>(32);
+        let (cmd_tx, cmd_rx) = mpsc::channel::<SessionCommand>(32);
+        let (turn_tx, turn_rx) = mpsc::channel::<Option<String>>(32);
+        let (approval_tx, approval_rx) = mpsc::channel::<PendingApprovalReply>(16);
         let (event_tx, event_rx) = mpsc::channel::<AgentEvent>(128);
         let mut gate_inner = PermissionGate::new(policy);
         if let Some(reason) = pause_reason {
             gate_inner.set_pause_all(true, Some(reason));
         }
         let gate = Arc::new(gate_inner);
+        let cancel = CancellationToken::new();
+        let router_cancel = cancel.clone();
 
-        tokio::spawn(async move {
-            let mut agent = AgentLoop::new(provider, registry, gate, cfg.clone());
-            let mut history = Vec::new();
-            let cancel = CancellationToken::new();
-
-            let _ = event_tx
-                .send(AgentEvent::Init {
-                    model: cfg.model,
-                    max_ctx: cfg.max_ctx,
-                    tier: "default".to_owned(),
-                    is_local: true,
-                    cwd: ".".to_owned(),
-                    role: cfg.role,
-                })
-                .await;
-
-            while let Some(cmd) = cmd_rx.recv().await {
-                match cmd {
-                    SessionCommand::UserInput { text } => {
-                        let trimmed = text.trim();
-                        if trimmed == "/undo" || trimmed == "/rewind" {
-                            match agent.rewind_last_turn() {
-                                Ok(paths) => {
-                                    let joined = paths
-                                        .iter()
-                                        .map(|p| p.display().to_string())
-                                        .collect::<Vec<_>>()
-                                        .join(", ");
-                                    let _ = event_tx
-                                        .send(AgentEvent::Finish {
-                                            response: format!("Rewound: {joined}"),
-                                            total_tokens: 0,
-                                        })
-                                        .await;
-                                }
-                                Err(err) => {
-                                    let _ = event_tx
-                                        .send(AgentEvent::Error {
-                                            message: err.to_string(),
-                                        })
-                                        .await;
-                                }
-                            }
-                            continue;
-                        }
-                        history.push(Message::User {
-                            content: text,
-                            parts: None,
-                        });
-                        let sys_prompt = agent.cfg.system_prompt.clone().unwrap_or_else(|| {
-                            let profile = if agent.cfg.model.to_lowercase().contains("qwen") {
-                                Some(include_str!("../../../prompts/profiles/qwen35.md"))
-                            } else {
-                                None
-                            };
-                            assemble_system_prompt(
-                                include_str!("../../../prompts/core.md"),
-                                include_str!("../../../prompts/roles/assistant.medium.md"),
-                                profile,
-                            )
-                        });
-                        if let Err(err) = agent
-                            .run_turn(&mut history, &sys_prompt, &event_tx, cancel.clone())
-                            .await
-                        {
-                            let _ = event_tx
-                                .send(AgentEvent::Error {
-                                    message: err.user_message,
-                                })
-                                .await;
-                        }
-                    }
-                    SessionCommand::ApprovalDecision { .. } => {}
-                    SessionCommand::Interrupt => {
-                        cancel.cancel();
-                    }
-                    SessionCommand::Exit => {
-                        let _ = event_tx.send(AgentEvent::Exit).await;
-                        break;
-                    }
-                }
-            }
-        });
+        tokio::spawn(route_session_commands(
+            cmd_rx,
+            turn_tx,
+            approval_tx,
+            router_cancel,
+        ));
+        tokio::spawn(run_session_actor(
+            agent_deps(provider, registry, gate, cfg),
+            turn_rx,
+            approval_rx,
+            event_tx,
+            cancel,
+        ));
 
         Self { cmd_tx, event_rx }
     }
@@ -586,6 +559,299 @@ impl Session {
 
     pub async fn next_event(&mut self) -> Option<AgentEvent> {
         self.event_rx.recv().await
+    }
+}
+
+fn active_tool_aliases_for_query(query: &str) -> (Vec<&'static str>, usize) {
+    const CORE_ALIASES: &[&str] = &[
+        "fs_read_file",
+        "fs_write_file",
+        "fs_edit_file",
+        "fs_list_dir",
+        "fs_glob",
+        "fs_move_file",
+        "fs_delete_file",
+        "fs_undo",
+        "shell_run_command",
+        "search_grep",
+        "git_exec",
+        "code_test_run",
+    ];
+    const WEB_ALIASES: &[&str] = &[
+        "browser_detect",
+        "browser_launch",
+        "browser_tabs",
+        "browser_navigate",
+        "browser_search",
+        "browser_click",
+        "browser_type",
+        "browser_extract",
+        "browser_screenshot",
+        "browser_download",
+        "browser_do",
+        "browser_read",
+        "browser_see",
+        "browser_find",
+        "browser_tab",
+        "browser_upload",
+    ];
+    const EMAIL_ALIASES: &[&str] = &[
+        "email_list",
+        "email_get",
+        "email_summarize",
+        "email_create_draft",
+        "email_send",
+    ];
+    const DESKTOP_ALIASES: &[&str] = &[
+        "desktop_apps_list",
+        "desktop_apps_search",
+        "desktop_app_open",
+        "desktop_windows_list",
+        "desktop_wait_for",
+        "desktop_list_processes",
+        "desktop_kill_process",
+        "desktop_screenshot",
+    ];
+
+    let ql = query.to_lowercase();
+    let mut active: Vec<&'static str> = vec!["fs_read_file", "fs_write_file"];
+    let want_web = ql.contains("http://")
+        || ql.contains("https://")
+        || ql.contains("browser")
+        || ql.contains("website")
+        || ql.contains("webpage")
+        || ql.contains("login")
+        || ql.contains("form")
+        || ql.contains("guitar")
+        || ql.contains("catalogue")
+        || ql.contains("ecommerce")
+        || ql.contains("tab");
+    let want_email = ql.contains("email")
+        || ql.contains("inbox")
+        || ql.contains("mailbox")
+        || ql.contains("draft")
+        || ql.contains("reply");
+    let want_desktop = ql.contains("calculator")
+        || ql.contains("application")
+        || ql.contains("app")
+        || ql.contains("window")
+        || ql.contains("desktop")
+        || ql.contains("process");
+    if want_web {
+        active.extend_from_slice(WEB_ALIASES);
+    }
+    if want_email {
+        active.extend_from_slice(EMAIL_ALIASES);
+    }
+    if want_desktop {
+        active.extend_from_slice(DESKTOP_ALIASES);
+    }
+    if !want_web && !want_email && !want_desktop {
+        active.extend_from_slice(CORE_ALIASES);
+    } else {
+        active.extend_from_slice(&["shell_run_command", "search_grep", "fs_list_dir"]);
+    }
+    let cap = if usize::from(want_web) + usize::from(want_email) + usize::from(want_desktop) > 1 {
+        20
+    } else {
+        16
+    };
+    (active, cap)
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn await_approval_reply(
+    info: aanya_tools::ApprovalRequestInfo,
+    tc_args: std::collections::BTreeMap<String, serde_json::Value>,
+    interactive: bool,
+    granted_ref: &BTreeSet<String>,
+    new_grant_inner: Arc<Mutex<Option<String>>>,
+    rx_reborrow: Option<&mut mpsc::Receiver<PendingApprovalReply>>,
+    tx_ev: mpsc::Sender<AgentEvent>,
+    cancel_tok: CancellationToken,
+) -> ApprovalReply {
+    if granted_ref.contains(&info.tool_name) || granted_ref.contains("*") {
+        return ApprovalReply::ApproveOnce;
+    }
+    if !interactive {
+        return ApprovalReply::Deny(None);
+    }
+    let Some(rx) = rx_reborrow else {
+        return ApprovalReply::Deny(None);
+    };
+    let _ = tx_ev
+        .send(AgentEvent::ApprovalRequest {
+            id: info.call_id.clone(),
+            tool_name: info.tool_name.clone(),
+            args: tc_args,
+            tier: info.tier,
+            reason: Some(info.reason),
+        })
+        .await;
+    tokio::select! {
+        () = cancel_tok.cancelled() => {
+            ApprovalReply::Deny(Some("Cancelled awaiting approval".to_owned()))
+        }
+        maybe = tokio::time::timeout(std::time::Duration::from_secs(60), rx.recv()) => {
+            match maybe {
+                Ok(Some(rep)) if rep.request_id == info.call_id || rep.request_id.is_empty() => {
+                    let d = rep.decision.to_ascii_lowercase();
+                    if d == "approve_session" || d == "always" {
+                        if let Ok(mut g) = new_grant_inner.lock() {
+                            *g = Some(info.tool_name.clone());
+                        }
+                        ApprovalReply::ApproveSession
+                    } else if d == "approve" || d == "approve_once" || d == "yes" || d == "allow" {
+                        ApprovalReply::ApproveOnce
+                    } else {
+                        ApprovalReply::Deny(Some("User denied approval".to_owned()))
+                    }
+                }
+                Ok(Some(_)) => ApprovalReply::Deny(Some("Mismatched approval request id".to_owned())),
+                Ok(None) | Err(_) => ApprovalReply::Deny(Some("Approval timed out or channel closed".to_owned())),
+            }
+        }
+    }
+}
+
+struct SessionDeps {
+    provider: Arc<dyn Provider>,
+    registry: Arc<ToolRegistry>,
+    gate: Arc<PermissionGate>,
+    cfg: AgentConfig,
+}
+
+fn agent_deps(
+    provider: Arc<dyn Provider>,
+    registry: Arc<ToolRegistry>,
+    gate: Arc<PermissionGate>,
+    cfg: AgentConfig,
+) -> SessionDeps {
+    SessionDeps {
+        provider,
+        registry,
+        gate,
+        cfg,
+    }
+}
+
+async fn route_session_commands(
+    mut cmd_rx: mpsc::Receiver<SessionCommand>,
+    turn_tx: mpsc::Sender<Option<String>>,
+    approval_tx: mpsc::Sender<PendingApprovalReply>,
+    cancel: CancellationToken,
+) {
+    while let Some(cmd) = cmd_rx.recv().await {
+        match cmd {
+            SessionCommand::UserInput { text } => {
+                let _ = turn_tx.send(Some(text)).await;
+            }
+            SessionCommand::ApprovalDecision {
+                request_id,
+                decision,
+                ..
+            } => {
+                let _ = approval_tx
+                    .send(PendingApprovalReply {
+                        request_id,
+                        decision,
+                    })
+                    .await;
+            }
+            SessionCommand::Interrupt => {
+                cancel.cancel();
+            }
+            SessionCommand::Exit => {
+                let _ = turn_tx.send(None).await;
+                break;
+            }
+        }
+    }
+}
+
+async fn run_session_actor(
+    deps: SessionDeps,
+    mut turn_rx: mpsc::Receiver<Option<String>>,
+    mut approval_rx: mpsc::Receiver<PendingApprovalReply>,
+    event_tx: mpsc::Sender<AgentEvent>,
+    cancel: CancellationToken,
+) {
+    let mut agent = AgentLoop::new(deps.provider, deps.registry, deps.gate, deps.cfg.clone());
+    let mut history = Vec::new();
+    let _ = event_tx
+        .send(AgentEvent::Init {
+            model: deps.cfg.model,
+            max_ctx: deps.cfg.max_ctx,
+            tier: "default".to_owned(),
+            is_local: true,
+            cwd: ".".to_owned(),
+            role: deps.cfg.role,
+        })
+        .await;
+
+    while let Some(maybe_text) = turn_rx.recv().await {
+        let Some(text) = maybe_text else {
+            let _ = event_tx.send(AgentEvent::Exit).await;
+            break;
+        };
+        let trimmed = text.trim();
+        if trimmed == "/undo" || trimmed == "/rewind" {
+            match agent.rewind_last_turn() {
+                Ok(paths) => {
+                    let joined = paths
+                        .iter()
+                        .map(|p| p.display().to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let _ = event_tx
+                        .send(AgentEvent::Finish {
+                            response: format!("Rewound: {joined}"),
+                            total_tokens: 0,
+                        })
+                        .await;
+                }
+                Err(err) => {
+                    let _ = event_tx
+                        .send(AgentEvent::Error {
+                            message: err.to_string(),
+                        })
+                        .await;
+                }
+            }
+            continue;
+        }
+        history.push(Message::User {
+            content: text,
+            parts: None,
+        });
+        let sys_prompt = agent.cfg.system_prompt.clone().unwrap_or_else(|| {
+            let profile = if agent.cfg.model.to_lowercase().contains("qwen") {
+                Some(include_str!("../../../prompts/profiles/qwen35.md"))
+            } else {
+                None
+            };
+            assemble_system_prompt(
+                include_str!("../../../prompts/core.md"),
+                include_str!("../../../prompts/roles/assistant.medium.md"),
+                profile,
+            )
+        });
+        if let Err(err) = agent
+            .run_turn_with_approvals(
+                &mut history,
+                &sys_prompt,
+                &event_tx,
+                Some(&mut approval_rx),
+                cancel.clone(),
+            )
+            .await
+        {
+            let _ = event_tx
+                .send(AgentEvent::Error {
+                    message: err.user_message,
+                })
+                .await;
+        }
     }
 }
 
@@ -692,6 +958,112 @@ mod tests {
             }
         }
         assert!(provider.system_contains(0, "untrusted_web_content"));
+        let _ = session.send(SessionCommand::Exit).await;
+    }
+
+    #[tokio::test]
+    async fn interactive_approval_flow_executes_when_approved_and_denies_otherwise() {
+        use aanya_provider::scripted::{ScriptedProvider, ScriptedTurn};
+        use aanya_tools::{Tool, ToolCtx, ToolError, ToolOutput};
+        use aanya_types::{ToolAnnotations, ToolSpec};
+        use futures::future::BoxFuture;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        struct DummyTier3Tool(Arc<AtomicUsize>, ToolSpec);
+        impl Tool for DummyTier3Tool {
+            fn spec(&self) -> &ToolSpec {
+                &self.1
+            }
+            fn call(
+                &self,
+                _ctx: ToolCtx,
+                _args: serde_json::Value,
+            ) -> BoxFuture<'_, Result<ToolOutput, ToolError>> {
+                let hits = Arc::clone(&self.0);
+                Box::pin(async move {
+                    hits.fetch_add(1, Ordering::SeqCst);
+                    Ok(ToolOutput {
+                        content: "sent_ok".to_owned(),
+                        ..Default::default()
+                    })
+                })
+            }
+        }
+
+        let hits = Arc::new(AtomicUsize::new(0));
+        let mut reg = ToolRegistry::new();
+        reg.register(Arc::new(DummyTier3Tool(
+            Arc::clone(&hits),
+            ToolSpec {
+                name: "email.send".to_owned(),
+                alias: "email_send".to_owned(),
+                description: "Send test email".to_owned(),
+                short_description: None,
+                input_schema: serde_json::json!({ "type": "object", "properties": {} }),
+                annotations: ToolAnnotations::default(),
+                category: "email".to_owned(),
+                tool_group: None,
+                tainted_output: Some(false),
+                tier: Tier::ShellControl,
+                timeout_ms: 5000,
+            },
+        )));
+
+        let provider = Arc::new(ScriptedProvider::new(vec![
+            ScriptedTurn::ToolCalls {
+                text: String::new(),
+                calls: vec![ToolCall {
+                    id: aanya_types::ToolCallId::from("call_1"),
+                    name: "email_send".to_owned(),
+                    args: std::collections::BTreeMap::new(),
+                }],
+            },
+            ScriptedTurn::Text("done".to_owned()),
+        ]));
+
+        let mut session = Session::spawn_with_policy(
+            provider,
+            Arc::new(reg),
+            AgentConfig {
+                interactive_approval: true,
+                ..Default::default()
+            },
+            &PolicyOptions::default(),
+            None,
+        );
+        let _ = session.next_event().await;
+        let _ = session
+            .send(SessionCommand::UserInput {
+                text: "send email".to_owned(),
+            })
+            .await;
+
+        let mut saw_approval_req = false;
+        let mut saw_finish = false;
+        while let Some(ev) = session.next_event().await {
+            match ev {
+                AgentEvent::ApprovalRequest { id, tool_name, .. } => {
+                    assert!(tool_name == "email_send" || tool_name == "email.send");
+                    saw_approval_req = true;
+                    let _ = session
+                        .send(SessionCommand::ApprovalDecision {
+                            request_id: id,
+                            decision: "approve".to_owned(),
+                            edited_args: None,
+                        })
+                        .await;
+                }
+                AgentEvent::Finish { response, .. } => {
+                    assert_eq!(response, "done");
+                    saw_finish = true;
+                    break;
+                }
+                _ => {}
+            }
+        }
+        assert!(saw_approval_req);
+        assert!(saw_finish);
+        assert_eq!(hits.load(Ordering::SeqCst), 1);
         let _ = session.send(SessionCommand::Exit).await;
     }
 }

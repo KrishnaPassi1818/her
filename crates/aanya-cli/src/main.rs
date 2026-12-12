@@ -1,5 +1,6 @@
 //! `fam` CLI entrypoint (`R-P7-02`, `R-P7-04`).
 
+mod bench_aanya;
 mod bench_ax;
 mod mcp_bridge;
 
@@ -198,7 +199,7 @@ enum ToolsAction {
 
 #[derive(Subcommand)]
 enum BenchAction {
-    Run(bench_ax::BenchAxArgs),
+    Run(bench_aanya::BenchRunArgs),
 }
 
 #[derive(Subcommand)]
@@ -1015,8 +1016,11 @@ async fn main() -> Result<()> {
         }
         Some(SubCmd::Bench {
             action: BenchAction::Run(args),
-        })
-        | Some(SubCmd::BenchAx(args)) => {
+        }) => {
+            let cfg = load_effective_config(cli.model, cli.role)?;
+            bench_aanya::run_bench_entry(args, cfg).await?;
+        }
+        Some(SubCmd::BenchAx(args)) => {
             let cfg = load_effective_config(cli.model, cli.role)?;
             bench_ax::run_bench_ax(args, cfg).await?;
         }

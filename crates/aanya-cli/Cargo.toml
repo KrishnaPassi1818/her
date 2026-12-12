@@ -49,11 +49,11 @@ serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
+tokio-util.workspace = true
 
 [dev-dependencies]
 aanya-desktop = { path = "../../servers/desktop" }
 aanya-sandbox = { path = "../../servers/sandbox" }
-tokio-util.workspace = true
 
 [lints.rust]
 unsafe_code = "forbid"
