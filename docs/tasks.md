@@ -279,5 +279,13 @@ Each task: ID · lane · deps · deliverable · acceptance (AC).
 - [x] **T12.8.3** (AX-8.3) · D · T12.8.2 · Update `docs/system-tools.md`, `docs/security.md`, `docs/mcp.md`, `README.md`.
 - [x] **T12.8.4** (AX-8.4) · all · T12.8.3 · Write `docs/engineering/AX_FINAL_REPORT.md` and run final `scripts/run-all-tests.sh` verification.
 
+## Phase Aanya: Hardening, WebDriver, Email, Rename & 30+6 Benchmark Validation (completed on `feat/aanya-rust-migration`)
+- [x] **T13.1** · Audit baseline (`docs/audit/{BASELINE,REPOSITORY_INVENTORY,DEPENDENCY_MAP,KNOWN_ISSUES}.md`).
+- [x] **T13.2** · Security & confinement fixes (safe argv allowlist, removed default `$HOME` root, MCP/PGID cancellation, `parse_in_root`, `fs_undo`).
+- [x] **T13.3** · Ollama `think` isolation, UTC `JsonlTracer` + secret redaction, CLI flags (`-q`, `-v`, `--debug`, `--no-log`, positional prompt, `completions`).
+- [x] **T13.4** · `thirtyfour` WebDriver 10-tool automation + `aanya-tools-email` fixture & IMAP/SMTP adapter + interactive Tier 2–4 approval pipeline.
+- [x] **T13.5** · Workspace rename `fam` -> `aanya` + `fam` compat shim + non-root `scripts/install.sh` + `FAM_OCCURRENCE_AUDIT.md`.
+- [x] **T13.6** · 30 primary (`30/30`, 100/100) + 6 untouched holdout (`6/6`, 100/100) benchmark validation + full docs rewrite (`README.md`, `CHANGELOG.md`, `docs/{architecture,security,user-guide,development,benchmarks}`).
+
 ## Backlog (not scheduled)
 Voice I/O (whisper.cpp, TTS), a web UI, sampling/elicitation support, OCR, multi-profile configs, plugin marketplace.

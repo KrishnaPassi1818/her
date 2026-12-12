@@ -1,57 +1,55 @@
-# `fam` — Local-First Rust AI Agent Harness
+# Aanya (`aanya`) — Local-First Rust AI Agent Harness
 
-`fam` is a single-binary Rust AI coding and automation harness designed for local Ollama/Qwen models with strict sandboxing, capability-confined filesystem access, tiered permissions, and deterministic evaluation.
+Aanya (`aanya`) is a single-binary Rust coding and local automation agent harness designed around local Ollama models (such as `qwen3.5:4b`), capability-confined workspace access, 5-tier policy enforcement, native WebDriver browser automation (`thirtyfour`), email workflow tooling, and deterministic evaluation.
 
-## Quickstart
+> Note: A legacy `fam` executable compatibility shim is temporarily built alongside `aanya` and forwards arguments directly to `aanya`.
+
+## Quick Start
 
 ```bash
-# Build the release binary (target/release/fam)
-cargo build --release -p fam-cli
+# Install to ~/.local/bin (builds locked release binaries + SHA-256 check + shell completions)
+./scripts/install.sh
 
-# Inspect local environment (OS, Ollama, git, LibreOffice, bubblewrap)
-./target/release/fam doctor
+# Or build directly with Cargo
+CARGO_BUILD_JOBS=2 cargo build --release --locked --bin aanya --bin fam --bin aanya-tui
 
-# Run headless prompt against local Ollama
-./target/release/fam -p "Summarize the workspace" --output-format text
+# Inspect host capabilities (Ollama, Chrome/Chromium/Brave WebDriver, bwrap, config, fixture site)
+aanya doctor
 
-# Inspect effective merged configuration
-./target/release/fam config show --effective
+# Run one-shot headless prompt (positional or -p/--print)
+aanya "Summarize this workspace" --verbose
+aanya -p "List Rust crates" --output-format json
 
-# Run layered test suite (L0..L4 deterministic, L5 live Ollama, L6 injection)
-./target/release/fam test --layer all
+# Inspect registered tools and their risk tiers
+aanya tools list
 
-# Run live AX benchmark suite against deterministic local fixture server
-./target/release/fam bench-ax --split dev --k 3
-
-# Run full workspace CI checks
+# Run full workspace CI checks and test layers
 cargo xtask ci
+./scripts/run-all-tests.sh --layer all
+
+# Run the 30-task + 6-holdout Aanya benchmark against local Ollama
+aanya bench run --suite aanya --split all
 ```
 
-## Benchmarks (Rust Release vs Legacy TypeScript)
+## Capabilities & Platform Support
 
-Measured on `AMD Ryzen 7 7435HS`, `23.1 GB RAM`, `Omarchy Linux` ([docs/perf.md](docs/perf.md)):
+- **Runtime:** Pure Rust (`aanya`, `aanya-tui`, 28 workspace library crates, 3 in-process/stdio MCP server crates: `aanya-fs`, `aanya-sandbox`, `aanya-desktop`). Zero Node.js or Python runtime required to start `aanya`.
+- **LLM Provider:** Local Ollama streaming HTTP client (`aanya-provider`) with `think` control, thinking-tag isolation, schema-guided argument repair, and `cloud-providers` disabled by default.
+- **Filesystem & Sandbox:** `cap-std` capability-confined `WorkspaceRoot` (`aanya-sandbox-core`), `SafePath::parse_in_root` blocking traversals and symlink escapes, process-group `SIGTERM -> SIGKILL` cancellation, env scrubbing, 256 KB output cap, optional Bubblewrap (`bwrap --unshare-net`) isolation, and turn-based `CheckpointManager` + `fs.undo`.
+- **Browser Automation:** 10 native `thirtyfour` WebDriver tools (`browser.detect` .. `browser.download`) managing ephemeral `chromedriver` sessions and isolated `TempDir` profiles; supports Chrome, Chromium, and Brave. Optional legacy ANARC bridge remains configured cleanly if `anarc-ctl` is installed (not required).
+- **Email Workflows:** `email.list`, `email.get`, `email.summarize`, `email.create_draft`, and approval-gated Tier-3 `email.send` backed by either deterministic local `FixtureMailboxBackend` or async TCP/`rustls` IMAP/SMTP (`aanya-tools-email`).
+- **Desktop Automation:** 19 `desktop.*` tools (`aanya-desktop-core`) supporting Linux Hyprland (`hyprctl`) and X11 (`xdotool`/`wmctrl`/`import`), tested via fixtures and headless X11 (`xvfb-run`/ci-desktop). Non-Linux backends compile as structured platform stubs.
 
-| Metric | Legacy TS | Rust Release (`fam`) | Improvement |
-|---|---:|---:|---|
-| Cold start (`fam --version`) | 262.95 ms | **1.81 ms p50** | **145× faster** |
-| Idle RSS | 128.8 MB | **14.20 MB** | **89.0% lower** |
-| Distribution size | 310 MB `node_modules` + 6 MB `dist` | **8.8 MB** single binary | **97% smaller** |
+## Documentation Map
 
-## Workspace Crate Map
+- Architecture: [OVERVIEW.md](docs/architecture/OVERVIEW.md), [TOOL_CONTRACTS.md](docs/architecture/TOOL_CONTRACTS.md), [ORCHESTRATION.md](docs/architecture/ORCHESTRATION.md)
+- Security: [THREAT_MODEL.md](docs/security/THREAT_MODEL.md), [PERMISSIONS.md](docs/security/PERMISSIONS.md)
+- User Guide: [INSTALL.md](docs/user-guide/INSTALL.md), [CONFIGURATION.md](docs/user-guide/CONFIGURATION.md), [CLI.md](docs/user-guide/CLI.md), [TOOLS.md](docs/user-guide/TOOLS.md), [BROWSER_AUTOMATION.md](docs/user-guide/BROWSER_AUTOMATION.md), [EMAIL_WORKFLOW.md](docs/user-guide/EMAIL_WORKFLOW.md), [VERBOSE_MODE.md](docs/user-guide/VERBOSE_MODE.md)
+- Development & Benchmarks: [BUILD_AND_TEST.md](docs/development/BUILD_AND_TEST.md), [ADDING_A_TOOL.md](docs/development/ADDING_A_TOOL.md), [RELEASING.md](docs/development/RELEASING.md), [METHODOLOGY.md](docs/benchmarks/METHODOLOGY.md), [TASK_CATALOG.md](docs/benchmarks/TASK_CATALOG.md), [RESULTS.md](docs/benchmarks/RESULTS.md)
+- Audits & Records: [BASELINE.md](docs/audit/BASELINE.md), [KNOWN_ISSUES.md](docs/audit/KNOWN_ISSUES.md), [FAM_OCCURRENCE_AUDIT.md](docs/audit/FAM_OCCURRENCE_AUDIT.md)
 
-- `crates/fam-types`: Domain IDs, `Message`, `ToolSpec`, `AgentEvent`, `SessionCommand`, `FamError`, JSON Schemas (`schemas/`)
-- `crates/fam-config`: Layered TOML configuration (`defaults -> ~/.fam -> ./.fam -> env -> CLI`)
-- `crates/fam-trace`: `tracing` + secret-redacted JSONL trace writer/reader
-- `crates/fam-sys`: Sole `unsafe`-permitted FFI/syscall boundary (currently 0 `unsafe` blocks)
-- `crates/fam-provider`: `Provider` trait, `OllamaProvider`, tool-call repair, `ModelScheduler` (`cloud-providers` feature off by default)
-- `crates/fam-context`: Append-only `HistoryStore`, token budgeting, `BlobStore`, deterministic handoff
-- `crates/fam-memory`: SQLite WAL memory store, `TodoManager`, `Scratchpad`, `fam migrate`
-- `crates/fam-policy`: 5-tier `PermissionGate`, `PrivacyGate`, taint tracking, `SecretValue` (`secrecy`/`zeroize`)
-- `crates/fam-sandbox`: `WorkspaceRoot` (`cap-std`), `SafePath`, `run_sandboxed` (process-group kill on timeout, env scrubbing, 256 KB output cap, optional `bwrap --unshare-net` isolation with honest `sandbox_mode` reporting)
-- `crates/fam-tools`: `Tool` trait, `ToolRegistry`, panic-isolated execution pipeline
-- `crates/fam-tools-{fs,search,shell,git,code,web,db,office}`: In-process native domain tools
-- `crates/fam-mcp`, `crates/fam-browser`, `crates/fam-desktop`, `crates/fam-admin`: MCP stdio host, CDP browser + G5 guard, desktop + G4 guard, privileged helper with SHA-256 hash-chained audit
-- `crates/fam-agent`, `crates/fam-session`: Explicit state-machine loop, `Session` API, subagents, hooks, fix-loop, turn checkpoints, `SessionJournal`
-- `crates/fam-tui`, `crates/fam-cli`: Ratatui TUI & `fam` CLI binary
-- `crates/fam-eval`, `crates/fam-improve`: 72-task eval loader, `axum` fixture server, self-improvement loop
-- `xtask`: Build, CI, schema, and language-gate runner (`cargo xtask ci`)
+## Known Limitations
+
+- `cargo-machete`, `cargo-deny`, `cargo-audit`, and `cargo-llvm-cov` are optional external tools (not pre-installed in the reference host environment).
+- `anarc-ctl` and `ydotool` are optional external binaries; `aanya doctor` reports `[WARN]` when absent while keeping native `thirtyfour` WebDriver and `MockBackend` tests green.
+- Windows and macOS `aanya-platform` adapters are non-Linux stubs; production desktop execution targets Linux Wayland (Hyprland) and X11.
