@@ -1,10 +1,10 @@
 # Tool Contracts
 
-All in-process tools implement `aanya_tools::Tool` (`crates/her-tools/src/lib.rs`) and follow one shared validation, policy, timeout, and cancellation pipeline.
+All in-process tools implement `her_tools::Tool` (`crates/her-tools/src/lib.rs`) and follow one shared validation, policy, timeout, and cancellation pipeline.
 
 ## `ToolSpec` Structure
 
-Every tool publishes a static `aanya_types::ToolSpec`:
+Every tool publishes a static `her_types::ToolSpec`:
 - `name`: canonical dotted identifier (`fs.read_file`, `browser.navigate`, `email.send`)
 - `alias`: model-facing function identifier (`fs_read_file`, `browser_navigate`, `email_send`)
 - `input_schema`: strict JSON Schema validated with `jsonschema::validate` prior to execution

@@ -31,7 +31,9 @@ fn expand_path(p_str: &str) -> PathBuf {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let mut workspace = env::var("AANYA_FS_ROOT")
+    let mut workspace = env::var("HER_FS_ROOT")
+        .or_else(|_| env::var("HER_WORKSPACE"))
+        .or_else(|_| env::var("AANYA_FS_ROOT"))
         .or_else(|_| env::var("AANYA_WORKSPACE"))
         .or_else(|_| env::var("FAM_FS_ROOT"))
         .or_else(|_| env::var("FAM_WORKSPACE"))

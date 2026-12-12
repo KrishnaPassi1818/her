@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "Low-level FFI and syscall boundary for aanya (the only crate permitted to contain unsafe)"
+description = "Low-level FFI and syscall boundary for HER (the only crate permitted to contain unsafe)"
 
 [dependencies]
 

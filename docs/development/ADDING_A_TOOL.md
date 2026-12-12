@@ -2,7 +2,7 @@
 
 Follow this checklist whenever adding a new tool so policy coverage, retrieval, and validation stay consistent:
 
-1. **Implement `aanya_tools::Tool`** in the domain crate (`crates/her-tools-*`):
+1. **Implement `her_tools::Tool`** in the domain crate (`crates/her-tools-*`):
    - Define static `ToolSpec` with canonical dotted `name` (e.g. `my_domain.action`) and model alias (`my_domain_action`).
    - Provide an accurate JSON Schema (`input_schema`) with explicit `properties` and `required` fields.
    - Confine any workspace path argument using `SafePath::parse_in_root(self.root.root_path(), raw)` rather than raw `PathBuf::join`.
