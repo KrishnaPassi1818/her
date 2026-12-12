@@ -89,3 +89,54 @@ fn cli_clean_env_no_node_dependency() {
         }
     }
 }
+
+#[tokio::test]
+async fn cli_positional_prompt_verbose_quiet_and_tools_list() {
+    let tools_out = Command::new(fam_bin())
+        .args(["tools", "list", "--json"])
+        .output();
+    assert!(tools_out.is_ok());
+    if let Ok(o) = tools_out {
+        assert!(o.status.success());
+        let stdout = String::from_utf8_lossy(&o.stdout);
+        assert!(stdout.contains("fs_read_file"));
+        assert!(stdout.contains("fs_undo"));
+    }
+
+    let Ok(srv) = MockOllamaServer::start("Positional Rust OK").await else {
+        return;
+    };
+    let tmp_home = tempfile::tempdir().ok();
+    assert!(tmp_home.is_some());
+    if let Some(home) = tmp_home {
+        let out = tokio::process::Command::new(fam_bin())
+            .env("HOME", home.path())
+            .args([
+                "say hi cleanly",
+                "--verbose",
+                "--no-log",
+                "--ollama-url",
+                &srv.base_url(),
+            ])
+            .output()
+            .await;
+        assert!(out.is_ok());
+        if let Ok(o) = out {
+            assert!(o.status.success());
+            let stdout = String::from_utf8_lossy(&o.stdout);
+            assert!(stdout.contains("Goal: say hi cleanly"));
+            assert!(stdout.contains("Positional Rust OK"));
+        }
+        assert!(
+            !home.path().join(".fam/traces").exists()
+                || std::fs::read_dir(home.path().join(".fam/traces"))
+                    .map(
+                        |mut d| d.all(|e| e.ok().is_none_or(|x| std::fs::read_dir(x.path())
+                            .map(|mut c| c.next().is_none())
+                            .unwrap_or(true)))
+                    )
+                    .unwrap_or(true),
+            "--no-log should suppress general prompt/session trace files"
+        );
+    }
+}

@@ -25,9 +25,10 @@ use fam_tools_office::DocxReadTool;
 use fam_tools_search::GrepTool;
 use fam_tools_shell::RunCommandTool;
 use fam_tools_web::HttpRequestTool;
-use fam_trace::read_trace;
-use fam_types::{AgentEvent, SessionCommand};
+use fam_trace::{JsonlTracer, TraceDetails, TraceEventType, read_trace, redact_secrets};
+use fam_types::{AgentEvent, RunId, SessionCommand, SessionId};
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -58,6 +59,14 @@ impl From<CliApprovalMode> for ApprovalMode {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Verbosity {
+    Quiet,
+    Normal,
+    Verbose,
+    Debug,
+}
+
 #[derive(Parser)]
 #[command(
     name = "fam",
@@ -65,6 +74,10 @@ impl From<CliApprovalMode> for ApprovalMode {
     about = "fam: local-first Rust AI agent harness"
 )]
 struct Cli {
+    /// Optional positional prompt for one-shot headless execution
+    #[arg(value_name = "PROMPT")]
+    prompt: Option<String>,
+
     /// Headless one-shot prompt mode
     #[arg(short = 'p', long = "print")]
     print_prompt: Option<String>,
@@ -72,6 +85,22 @@ struct Cli {
     /// Output format for headless mode
     #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
     output_format: OutputFormat,
+
+    /// Quiet output: final answer and critical errors only
+    #[arg(short = 'q', long, conflicts_with_all = ["verbose", "debug"])]
+    quiet: bool,
+
+    /// Verbose output: detailed tool selection, redacted args, timing, and verification
+    #[arg(short = 'v', long)]
+    verbose: bool,
+
+    /// Debug output: developer diagnostics, internal event IDs, and sanitized protocol details
+    #[arg(long)]
+    debug: bool,
+
+    /// Suppress non-security trace logging for sensitive sessions
+    #[arg(long)]
+    no_log: bool,
 
     /// Model reference override (e.g. ollama:qwen3.5:4b)
     #[arg(long)]
@@ -135,6 +164,16 @@ enum SubCmd {
         #[command(subcommand)]
         action: MemoryAction,
     },
+    /// Inspect registered tools and their risk tiers
+    Tools {
+        #[command(subcommand)]
+        action: ToolsAction,
+    },
+    /// Run benchmark suites
+    Bench {
+        #[command(subcommand)]
+        action: BenchAction,
+    },
     /// Run AX live local-model evaluations against the deterministic fixture suite
     BenchAx(bench_ax::BenchAxArgs),
     /// Run layered test suites (wraps scripts/run-all-tests.sh)
@@ -146,6 +185,19 @@ enum SubCmd {
         #[arg(long)]
         live_anarc: bool,
     },
+}
+
+#[derive(Subcommand)]
+enum ToolsAction {
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum BenchAction {
+    Run(bench_ax::BenchAxArgs),
 }
 
 #[derive(Subcommand)]
@@ -516,9 +568,12 @@ fn default_panic_lock_path() -> PathBuf {
     PathBuf::from(home).join(".fam/panic.lock")
 }
 
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 async fn run_headless(
     prompt: String,
     fmt: OutputFormat,
+    verbosity: Verbosity,
+    no_log: bool,
     model: Option<String>,
     role: Option<String>,
     ollama_url: Option<String>,
@@ -575,6 +630,37 @@ async fn run_headless(
 
     let mut registry = build_tool_registry(&cwd, Some(&loaded_cfg), Some(checkpoints))?;
     mcp_bridge::attach_mcp_servers(&loaded_cfg, &mut registry).await;
+
+    let run_stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
+    let session_id = SessionId::from(format!("sess_{run_stamp}"));
+    let run_id = RunId::from(format!("run_{run_stamp}"));
+    let trace_dir = default_global_config_dir()
+        .unwrap_or_else(|| cwd.join(".fam"))
+        .join("traces");
+    let mut tracer = JsonlTracer::with_options(&trace_dir, session_id, run_id.clone(), no_log).ok();
+    if let Some(t) = tracer.as_mut() {
+        let mut d = BTreeMap::new();
+        d.insert(
+            "prompt".to_owned(),
+            serde_json::json!(redact_secrets(&prompt)),
+        );
+        let _ = t.emit_detailed(
+            TraceEventType::SessionStart,
+            TraceDetails {
+                correlation_id: Some(run_id.as_str().to_owned()),
+                status: Some("started".to_owned()),
+                ..Default::default()
+            },
+            d,
+        );
+    }
+
+    if fmt == OutputFormat::Text && verbosity != Verbosity::Quiet {
+        println!("Goal: {}", redact_secrets(&prompt));
+    }
+
     let mut session = Session::spawn_with_policy(
         Arc::new(provider),
         Arc::new(registry),
@@ -586,7 +672,27 @@ async fn run_headless(
         .send(SessionCommand::UserInput { text: prompt })
         .await?;
 
-    while let Some(ev) = session.next_event().await {
+    let mut step_idx: u64 = 0;
+    let mut tool_names_by_id: BTreeMap<String, String> = BTreeMap::new();
+    let mut had_tool_activity = false;
+    let mut interrupted = false;
+
+    loop {
+        let ev_opt = tokio::select! {
+            _ = tokio::signal::ctrl_c(), if !interrupted => {
+                interrupted = true;
+                if fmt == OutputFormat::Text {
+                    eprintln!("[cancel] Interrupt received; cancelling active step...");
+                }
+                let _ = session.send(SessionCommand::Interrupt).await;
+                continue;
+            }
+            ev = session.next_event() => ev,
+        };
+        let Some(ev) = ev_opt else {
+            break;
+        };
+
         match fmt {
             OutputFormat::StreamJson => println!("{}", serde_json::to_string(&ev)?),
             OutputFormat::Json => {
@@ -603,14 +709,176 @@ async fn run_headless(
                         }))?
                     );
                     break;
-                }
-            }
-            OutputFormat::Text => {
-                if let AgentEvent::Finish { response, .. } = &ev {
-                    println!("{response}");
+                } else if let AgentEvent::Error { message } = &ev {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "error": redact_secrets(message)
+                        }))?
+                    );
                     break;
                 }
             }
+            OutputFormat::Text => match &ev {
+                AgentEvent::Init { model, role, .. } => {
+                    if verbosity == Verbosity::Debug {
+                        eprintln!(
+                            "[debug] init model={model} role={role} run={}",
+                            run_id.as_str()
+                        );
+                    }
+                }
+                AgentEvent::ToolCall { id, name, args } => {
+                    step_idx += 1;
+                    had_tool_activity = true;
+                    tool_names_by_id.insert(id.as_str().to_owned(), name.clone());
+                    if let Some(t) = tracer.as_mut() {
+                        let mut d = BTreeMap::new();
+                        d.insert("args".to_owned(), serde_json::json!(args));
+                        let _ = t.emit_detailed(
+                            TraceEventType::ToolCall,
+                            TraceDetails {
+                                step_id: Some(step_idx),
+                                tool_name: Some(name.clone()),
+                                status: Some("started".to_owned()),
+                                correlation_id: Some(id.as_str().to_owned()),
+                                ..Default::default()
+                            },
+                            d,
+                        );
+                    }
+                    match verbosity {
+                        Verbosity::Quiet => {}
+                        Verbosity::Normal => println!("[tool] {name}"),
+                        Verbosity::Verbose => {
+                            let safe_args = redact_secrets(&serde_json::to_string(args)?);
+                            println!("[tool] {name} args={safe_args}");
+                        }
+                        Verbosity::Debug => {
+                            let safe_args = redact_secrets(&serde_json::to_string(args)?);
+                            println!(
+                                "[debug][step={step_idx} id={}] [tool] {name} args={safe_args}",
+                                id.as_str()
+                            );
+                        }
+                    }
+                }
+                AgentEvent::ToolResult {
+                    call_id,
+                    is_error,
+                    content,
+                    duration_ms,
+                } => {
+                    let tname = tool_names_by_id
+                        .get(call_id.as_str())
+                        .cloned()
+                        .unwrap_or_else(|| "tool".to_owned());
+                    let status_str = if *is_error { "error" } else { "ok" };
+                    if let Some(t) = tracer.as_mut() {
+                        let ev_kind = if content.contains("PermissionDenied") {
+                            TraceEventType::Permission
+                        } else {
+                            TraceEventType::ToolResult
+                        };
+                        let mut d = BTreeMap::new();
+                        d.insert(
+                            "preview".to_owned(),
+                            serde_json::json!(redact_secrets(
+                                content.chars().take(240).collect::<String>().as_str()
+                            )),
+                        );
+                        let _ = t.emit_detailed(
+                            ev_kind,
+                            TraceDetails {
+                                step_id: Some(step_idx),
+                                tool_name: Some(tname.clone()),
+                                duration_ms: *duration_ms,
+                                status: Some(status_str.to_owned()),
+                                correlation_id: Some(call_id.as_str().to_owned()),
+                                ..Default::default()
+                            },
+                            d,
+                        );
+                    }
+                    let preview = redact_secrets(
+                        &content
+                            .lines()
+                            .next()
+                            .unwrap_or("")
+                            .chars()
+                            .take(160)
+                            .collect::<String>(),
+                    );
+                    match verbosity {
+                        Verbosity::Quiet => {}
+                        Verbosity::Normal => println!("[result] {tname} ({status_str}): {preview}"),
+                        Verbosity::Verbose => println!(
+                            "[result] {tname} ({status_str}, {}ms): {preview}",
+                            duration_ms.unwrap_or(0)
+                        ),
+                        Verbosity::Debug => println!(
+                            "[debug][id={}] [result] {tname} ({status_str}, {}ms): {preview}",
+                            call_id.as_str(),
+                            duration_ms.unwrap_or(0)
+                        ),
+                    }
+                }
+                AgentEvent::Finish {
+                    response,
+                    total_tokens,
+                } => {
+                    if let Some(t) = tracer.as_mut() {
+                        let mut d = BTreeMap::new();
+                        d.insert("totalTokens".to_owned(), serde_json::json!(total_tokens));
+                        let _ = t.emit_detailed(
+                            TraceEventType::SessionEnd,
+                            TraceDetails {
+                                status: Some("done".to_owned()),
+                                correlation_id: Some(run_id.as_str().to_owned()),
+                                ..Default::default()
+                            },
+                            d,
+                        );
+                    }
+                    if verbosity == Verbosity::Quiet || !had_tool_activity {
+                        println!("{response}");
+                    } else if verbosity == Verbosity::Debug {
+                        println!("[done][tokens={total_tokens}] {response}");
+                    } else {
+                        println!("[done] {response}");
+                    }
+                    break;
+                }
+                AgentEvent::Error { message } => {
+                    let safe_msg = redact_secrets(message);
+                    if let Some(t) = tracer.as_mut() {
+                        let mut d = BTreeMap::new();
+                        d.insert("error".to_owned(), serde_json::json!(safe_msg));
+                        let _ = t.emit_detailed(
+                            TraceEventType::Error,
+                            TraceDetails {
+                                status: Some("error".to_owned()),
+                                correlation_id: Some(run_id.as_str().to_owned()),
+                                ..Default::default()
+                            },
+                            d,
+                        );
+                    }
+                    eprintln!("[error] {safe_msg}");
+                    break;
+                }
+                AgentEvent::Warning { message } => {
+                    if verbosity != Verbosity::Quiet {
+                        eprintln!("[warn] {}", redact_secrets(message));
+                    }
+                }
+                AgentEvent::Chunk { .. }
+                | AgentEvent::ApprovalRequest { .. }
+                | AgentEvent::Message { .. }
+                | AgentEvent::Status { .. }
+                | AgentEvent::Clear
+                | AgentEvent::Exit => {}
+            },
         }
         if matches!(
             ev,
@@ -623,14 +891,37 @@ async fn run_headless(
     Ok(())
 }
 
+fn find_sibling_binary(name: &str) -> Option<PathBuf> {
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        let sibling = dir.join(name);
+        if sibling.is_file() {
+            return Some(sibling);
+        }
+    }
+    None
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
+    let verbosity = if cli.debug {
+        Verbosity::Debug
+    } else if cli.verbose {
+        Verbosity::Verbose
+    } else if cli.quiet {
+        Verbosity::Quiet
+    } else {
+        Verbosity::Normal
+    };
 
-    if let Some(prompt) = cli.print_prompt {
+    if let Some(prompt) = cli.print_prompt.or(cli.prompt) {
         return run_headless(
             prompt,
             cli.output_format,
+            verbosity,
+            cli.no_log,
             cli.model,
             cli.role,
             cli.ollama_url,
@@ -641,6 +932,40 @@ async fn main() -> Result<()> {
 
     match cli.cmd {
         Some(SubCmd::Doctor { json }) => run_doctor(json, cli.ollama_url).await?,
+        Some(SubCmd::Tools {
+            action: ToolsAction::List { json },
+        }) => {
+            let loaded_cfg = load_effective_config(cli.model, cli.role)?;
+            let cwd = std::env::current_dir()?;
+            let mut reg = build_tool_registry(
+                &cwd,
+                Some(&loaded_cfg),
+                Some(Arc::new(std::sync::Mutex::new(CheckpointManager::new()))),
+            )?;
+            mcp_bridge::attach_mcp_servers(&loaded_cfg, &mut reg).await;
+            let mut specs = reg.specs();
+            specs.sort_by(|a, b| a.name.cmp(&b.name));
+            if json {
+                println!("{}", serde_json::to_string_pretty(&specs)?);
+            } else {
+                for s in specs {
+                    println!(
+                        "{:<24} {:<24} T{}  {}",
+                        s.name,
+                        s.alias,
+                        u8::from(s.tier),
+                        s.description
+                    );
+                }
+            }
+        }
+        Some(SubCmd::Bench {
+            action: BenchAction::Run(args),
+        })
+        | Some(SubCmd::BenchAx(args)) => {
+            let cfg = load_effective_config(cli.model, cli.role)?;
+            bench_ax::run_bench_ax(args, cfg).await?;
+        }
         Some(SubCmd::Config {
             action: ConfigAction::Show { effective: _ },
         }) => {
@@ -690,10 +1015,6 @@ async fn main() -> Result<()> {
                 );
             }
         },
-        Some(SubCmd::BenchAx(args)) => {
-            let cfg = load_effective_config(cli.model, cli.role)?;
-            bench_ax::run_bench_ax(args, cfg).await?;
-        }
         Some(SubCmd::Test {
             layer,
             live_desktop,
@@ -715,9 +1036,23 @@ async fn main() -> Result<()> {
             }
         }
         None => {
-            println!(
-                "fam interactive TUI: pass -p '<prompt>' for headless mode or --help for subcommands."
-            );
+            if let Some(tui_bin) = find_sibling_binary("fam-tui") {
+                let mut cmd = Command::new(tui_bin);
+                if let Some(m) = cli.model {
+                    cmd.arg("--model").arg(m);
+                }
+                if let Some(r) = cli.role {
+                    cmd.arg("--role").arg(r);
+                }
+                let status = cmd.status()?;
+                if !status.success() {
+                    std::process::exit(status.code().unwrap_or(1));
+                }
+            } else {
+                println!(
+                    "fam interactive TUI: pass '<prompt>' or -p '<prompt>' for headless mode, or --help for subcommands."
+                );
+            }
         }
     }
 

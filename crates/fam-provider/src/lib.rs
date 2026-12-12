@@ -70,6 +70,7 @@ pub struct ChatRequest {
     pub keep_alive: Option<String>,
     pub temperature: Option<f64>,
     pub json_schema: Option<serde_json::Value>,
+    pub think: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default)]

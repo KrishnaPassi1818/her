@@ -47,12 +47,55 @@ impl OllamaProvider {
             })?;
         Ok(Self { client, cfg })
     }
+
+    /// Queries `/api/show` for model metadata (parameter count, family, context window).
+    pub async fn inspect_model(&self, model: &str) -> Result<serde_json::Value, ProviderError> {
+        let url = format!("{}/api/show", self.cfg.base_url.trim_end_matches('/'));
+        let resp = self
+            .client
+            .post(&url)
+            .json(&serde_json::json!({ "name": model }))
+            .send()
+            .await
+            .map_err(|e| {
+                ProviderError::new(
+                    ProviderErrorCode::Network,
+                    ProviderId::Ollama,
+                    e.to_string(),
+                )
+            })?;
+        if !resp.status().is_success() {
+            return Err(ProviderError::new(
+                ProviderErrorCode::Server,
+                ProviderId::Ollama,
+                format!("HTTP {} from /api/show", resp.status()),
+            ));
+        }
+        resp.json().await.map_err(|e| {
+            ProviderError::new(ProviderErrorCode::Server, ProviderId::Ollama, e.to_string())
+        })
+    }
 }
 
 #[derive(Serialize)]
 struct OllamaMessage<'a> {
     role: &'a str,
     content: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tool_calls: Option<Vec<OllamaMsgToolCall<'a>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tool_name: Option<&'a str>,
+}
+
+#[derive(Serialize)]
+struct OllamaMsgToolCall<'a> {
+    function: OllamaMsgToolFn<'a>,
+}
+
+#[derive(Serialize)]
+struct OllamaMsgToolFn<'a> {
+    name: &'a str,
+    arguments: &'a BTreeMap<String, serde_json::Value>,
 }
 
 #[derive(Serialize)]
@@ -90,6 +133,8 @@ struct OllamaChatPayload<'a> {
     keep_alive: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     format: Option<&'a serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    think: Option<bool>,
     options: OllamaOptions,
 }
 
@@ -111,6 +156,11 @@ struct OllamaStreamLine {
 struct OllamaRespMessage {
     #[serde(default)]
     content: String,
+    /// Ollama thinking models emit reasoning here; kept isolated from `ChatChunk.delta`
+    /// so private chain-of-thought is never surfaced as user output.
+    #[serde(default)]
+    #[allow(dead_code)]
+    thinking: String,
     #[serde(default)]
     tool_calls: Vec<OllamaRespToolCall>,
 }
@@ -149,18 +199,39 @@ fn map_messages(msgs: &[Message]) -> Vec<OllamaMessage<'_>> {
             Message::System { content } => OllamaMessage {
                 role: "system",
                 content,
+                tool_calls: None,
+                tool_name: None,
             },
             Message::User { content, .. } => OllamaMessage {
                 role: "user",
                 content,
+                tool_calls: None,
+                tool_name: None,
             },
-            Message::Assistant { content, .. } => OllamaMessage {
+            Message::Assistant {
+                content,
+                tool_calls,
+            } => OllamaMessage {
                 role: "assistant",
                 content,
+                tool_calls: tool_calls.as_ref().filter(|v| !v.is_empty()).map(|calls| {
+                    calls
+                        .iter()
+                        .map(|tc| OllamaMsgToolCall {
+                            function: OllamaMsgToolFn {
+                                name: &tc.name,
+                                arguments: &tc.args,
+                            },
+                        })
+                        .collect()
+                }),
+                tool_name: None,
             },
-            Message::Tool { content, .. } => OllamaMessage {
+            Message::Tool { content, name, .. } => OllamaMessage {
                 role: "tool",
                 content,
+                tool_calls: None,
+                tool_name: Some(name.as_str()),
             },
         })
         .collect()
@@ -265,6 +336,7 @@ impl Provider for OllamaProvider {
                 tools: map_tools(&req.tools),
                 keep_alive: req.keep_alive.as_deref(),
                 format: req.json_schema.as_ref(),
+                think: req.think,
                 options: OllamaOptions {
                     num_ctx: req.num_ctx,
                     num_gpu: req.num_gpu,
@@ -435,6 +507,76 @@ mod tests {
                 let first = s.next().await;
                 assert!(matches!(first, Some(Ok(ref c)) if c.delta == "hello from mock ollama"));
             }
+        }
+    }
+
+    #[test]
+    fn thinking_field_never_leaks_into_delta_and_history_serializes_tool_calls() {
+        let line = br#"{"message":{"role":"assistant","content":"Final answer","thinking":"private cot"},"done":false}"#;
+        let mut seq = 0;
+        let parsed = parse_ndjson_line(line, &mut seq);
+        assert!(
+            matches!(parsed, Ok(Some(ref c)) if c.delta == "Final answer" && !c.delta.contains("private cot"))
+        );
+
+        let mut args = BTreeMap::new();
+        args.insert("path".to_owned(), serde_json::json!("README.md"));
+        let msgs = vec![
+            Message::Assistant {
+                content: String::new(),
+                tool_calls: Some(vec![ToolCall {
+                    id: ToolCallId::from("1"),
+                    name: "fs_read_file".to_owned(),
+                    args,
+                }]),
+            },
+            Message::Tool {
+                call_id: ToolCallId::from("1"),
+                name: "fs_read_file".to_owned(),
+                content: "ok".to_owned(),
+                is_error: Some(false),
+            },
+        ];
+        let payload = OllamaChatPayload {
+            model: "qwen3.5:4b",
+            messages: map_messages(&msgs),
+            stream: true,
+            tools: Vec::new(),
+            keep_alive: None,
+            format: None,
+            think: Some(true),
+            options: OllamaOptions {
+                num_ctx: Some(8192),
+                num_gpu: None,
+                temperature: Some(0.15),
+            },
+        };
+        if let Ok(encoded) = serde_json::to_value(&payload) {
+            assert_eq!(
+                encoded.get("think").and_then(serde_json::Value::as_bool),
+                Some(true)
+            );
+            assert_eq!(
+                encoded
+                    .get("messages")
+                    .and_then(|m| m.get(0))
+                    .and_then(|m| m.get("tool_calls"))
+                    .and_then(|tc| tc.get(0))
+                    .and_then(|tc| tc.get("function"))
+                    .and_then(|f| f.get("name"))
+                    .and_then(serde_json::Value::as_str),
+                Some("fs_read_file")
+            );
+            assert_eq!(
+                encoded
+                    .get("messages")
+                    .and_then(|m| m.get(1))
+                    .and_then(|m| m.get("tool_name"))
+                    .and_then(serde_json::Value::as_str),
+                Some("fs_read_file")
+            );
+        } else {
+            unreachable!("payload serialization failed");
         }
     }
 }
