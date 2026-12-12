@@ -2,40 +2,40 @@
 resolver = "2"
 members = [
   "xtask",
-  "crates/aanya-types",
-  "crates/aanya-config",
-  "crates/aanya-trace",
-  "crates/aanya-sys",
-  "crates/aanya-testkit",
-  "crates/aanya-provider",
-  "crates/aanya-context",
-  "crates/aanya-memory",
-  "crates/aanya-policy",
-  "crates/aanya-sandbox",
-  "crates/aanya-tools",
-  "crates/aanya-session",
-  "crates/aanya-tools-fs",
-  "crates/aanya-tools-search",
-  "crates/aanya-tools-shell",
-  "crates/aanya-tools-git",
-  "crates/aanya-tools-code",
-  "crates/aanya-tools-web",
-  "crates/aanya-tools-db",
-  "crates/aanya-tools-email",
-  "crates/aanya-tools-office",
-  "crates/aanya-mcp",
-  "crates/aanya-browser",
-  "crates/aanya-desktop",
-  "crates/aanya-admin",
-  "crates/aanya-agent",
-  "crates/aanya-cli",
-  "crates/aanya-eval",
-  "crates/aanya-improve",
+  "crates/her-types",
+  "crates/her-config",
+  "crates/her-trace",
+  "crates/her-sys",
+  "crates/her-testkit",
+  "crates/her-provider",
+  "crates/her-context",
+  "crates/her-memory",
+  "crates/her-policy",
+  "crates/her-sandbox",
+  "crates/her-tools",
+  "crates/her-session",
+  "crates/her-tools-fs",
+  "crates/her-tools-search",
+  "crates/her-tools-shell",
+  "crates/her-tools-git",
+  "crates/her-tools-code",
+  "crates/her-tools-web",
+  "crates/her-tools-db",
+  "crates/her-tools-email",
+  "crates/her-tools-office",
+  "crates/her-mcp",
+  "crates/her-browser",
+  "crates/her-desktop",
+  "crates/her-admin",
+  "crates/her-agent",
+  "crates/her-cli",
+  "crates/her-eval",
+  "crates/her-improve",
   "servers/fs",
   "servers/sandbox",
   "servers/desktop",
-  "crates/aanya-tui",
-  "crates/aanya-platform",
+  "crates/her-tui",
+  "crates/her-platform",
 ]
 
 [workspace.package]
@@ -43,7 +43,7 @@ version = "0.1.0"
 edition = "2024"
 authors = ["Krishna"]
 license = "MIT"
-repository = "https://github.com/KrishnaPassi1818/aanya"
+repository = "https://github.com/KrishnaPassi1818/her"
 
 [workspace.dependencies]
 anyhow = "1.0"
@@ -76,31 +76,31 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"]
 zeroize = "1.8"
 zip = { version = "2.2", default-features = false, features = ["deflate"] }
 
-aanya-types = { path = "crates/aanya-types" }
-aanya-config = { path = "crates/aanya-config" }
-aanya-trace = { path = "crates/aanya-trace" }
-aanya-testkit = { path = "crates/aanya-testkit" }
-aanya-provider = { path = "crates/aanya-provider" }
-aanya-context = { path = "crates/aanya-context" }
-aanya-memory = { path = "crates/aanya-memory" }
-aanya-policy = { path = "crates/aanya-policy" }
-aanya-sandbox-core = { path = "crates/aanya-sandbox" }
-aanya-tools = { path = "crates/aanya-tools" }
-aanya-session = { path = "crates/aanya-session" }
-aanya-tools-fs = { path = "crates/aanya-tools-fs" }
-aanya-tools-search = { path = "crates/aanya-tools-search" }
-aanya-tools-shell = { path = "crates/aanya-tools-shell" }
-aanya-tools-git = { path = "crates/aanya-tools-git" }
-aanya-tools-code = { path = "crates/aanya-tools-code" }
-aanya-tools-web = { path = "crates/aanya-tools-web" }
-aanya-tools-db = { path = "crates/aanya-tools-db" }
-aanya-tools-email = { path = "crates/aanya-tools-email" }
-aanya-tools-office = { path = "crates/aanya-tools-office" }
-aanya-mcp = { path = "crates/aanya-mcp" }
-aanya-browser = { path = "crates/aanya-browser" }
-aanya-desktop-core = { path = "crates/aanya-desktop" }
-aanya-agent = { path = "crates/aanya-agent" }
-aanya-eval = { path = "crates/aanya-eval" }
+her-types = { path = "crates/her-types" }
+her-config = { path = "crates/her-config" }
+her-trace = { path = "crates/her-trace" }
+her-testkit = { path = "crates/her-testkit" }
+her-provider = { path = "crates/her-provider" }
+her-context = { path = "crates/her-context" }
+her-memory = { path = "crates/her-memory" }
+her-policy = { path = "crates/her-policy" }
+her-sandbox-core = { path = "crates/her-sandbox" }
+her-tools = { path = "crates/her-tools" }
+her-session = { path = "crates/her-session" }
+her-tools-fs = { path = "crates/her-tools-fs" }
+her-tools-search = { path = "crates/her-tools-search" }
+her-tools-shell = { path = "crates/her-tools-shell" }
+her-tools-git = { path = "crates/her-tools-git" }
+her-tools-code = { path = "crates/her-tools-code" }
+her-tools-web = { path = "crates/her-tools-web" }
+her-tools-db = { path = "crates/her-tools-db" }
+her-tools-email = { path = "crates/her-tools-email" }
+her-tools-office = { path = "crates/her-tools-office" }
+her-mcp = { path = "crates/her-mcp" }
+her-browser = { path = "crates/her-browser" }
+her-desktop-core = { path = "crates/her-desktop" }
+her-agent = { path = "crates/her-agent" }
+her-eval = { path = "crates/her-eval" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

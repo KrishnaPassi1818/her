@@ -1,0 +1,29 @@
+[package]
+name = "her-provider"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Provider trait, Ollama streaming client, tool-call repair pipeline, and model scheduler"
+
+[features]
+default = []
+cloud-providers = []
+
+[dependencies]
+bytes.workspace = true
+her-types.workspace = true
+futures.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+her-testkit.workspace = true
+
+[lints]
+workspace = true

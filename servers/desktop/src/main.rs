@@ -1,12 +1,12 @@
-use aanya_desktop::{default_apps_toml_path, DesktopServer};
-use aanya_platform::default_backend;
 use anyhow::Result;
+use her_desktop::{default_apps_toml_path, DesktopServer};
+use her_platform::default_backend;
 use std::env;
 
 #[tokio::main]
 async fn main() -> Result<()> {
     if env::args().any(|a| a == "--version" || a == "-V") {
-        println!("aanya-desktop {}", env!("CARGO_PKG_VERSION"));
+        println!("her-desktop {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
 

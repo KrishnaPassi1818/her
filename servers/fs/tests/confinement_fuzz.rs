@@ -1,4 +1,4 @@
-use aanya_fs::confinement::Confinement;
+use her_fs::confinement::Confinement;
 use std::fs;
 use std::path::PathBuf;
 

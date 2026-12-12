@@ -1,0 +1,67 @@
+[package]
+name = "her-cli"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Canonical `aanya` CLI binary (with temporary `fam` compatibility shim)"
+
+[[bin]]
+name = "aanya"
+path = "src/main.rs"
+
+[[bin]]
+name = "fam"
+path = "src/fam_shim.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+her-agent.workspace = true
+her-browser.workspace = true
+her-config.workspace = true
+her-desktop-core.workspace = true
+her-eval.workspace = true
+her-fs = { path = "../../servers/fs" }
+her-mcp.workspace = true
+her-memory.workspace = true
+her-platform = { path = "../her-platform" }
+her-policy.workspace = true
+her-provider.workspace = true
+her-sandbox-core.workspace = true
+her-session.workspace = true
+her-testkit.workspace = true
+her-tools.workspace = true
+her-tools-code.workspace = true
+her-tools-db.workspace = true
+her-tools-email.workspace = true
+her-tools-fs.workspace = true
+her-tools-git.workspace = true
+her-tools-office.workspace = true
+her-tools-search.workspace = true
+her-tools-shell.workspace = true
+her-tools-web.workspace = true
+her-trace.workspace = true
+her-types.workspace = true
+futures.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+her-desktop = { path = "../../servers/desktop" }
+her-sandbox = { path = "../../servers/sandbox" }
+her-tui = { path = "../her-tui" }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"

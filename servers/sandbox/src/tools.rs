@@ -1,5 +1,5 @@
 use crate::protocol::{ToolAnnotation, ToolCallResult, ToolDefinition};
-use aanya_sandbox_core::{
+use her_sandbox_core::{
     run_sandboxed, validate_cwd, SandboxError, SandboxProfile, DEFAULT_MAX_OUTPUT_BYTES,
 };
 use serde_json::{json, Value};
@@ -574,7 +574,7 @@ pub async fn execute_get_environment() -> ToolCallResult {
         "arch": arch,
         "current_directory": cur_dir,
         "home": home,
-        "bwrap_usable": aanya_sandbox_core::bwrap_usable(),
+        "bwrap_usable": her_sandbox_core::bwrap_usable(),
         "toolchains": {
             "python": python_ver,
             "node": node_ver,

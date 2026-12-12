@@ -13,7 +13,7 @@
       "type": "string"
     }
   },
-  "description": "Events emitted from `aanya-agent` / `Session` to frontends (and `--output-format stream-json`).",
+  "description": "Events emitted from `her-agent` / `Session` to frontends (and `--output-format stream-json`).",
   "oneOf": [
     {
       "properties": {

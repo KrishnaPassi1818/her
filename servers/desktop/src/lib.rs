@@ -9,8 +9,8 @@ pub use server::DesktopServer;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aanya_platform::mock::MockBackend;
-    use aanya_platform::{AppEntry, AppId, AppSource, Window, WindowId};
+    use her_platform::mock::MockBackend;
+    use her_platform::{AppEntry, AppId, AppSource, Window, WindowId};
     use serde_json::json;
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -20,7 +20,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        std::env::temp_dir().join(format!("aanya-desktop-test-{nanos}.toml"))
+        std::env::temp_dir().join(format!("her-desktop-test-{nanos}.toml"))
     }
 
     use std::sync::Mutex;
@@ -72,7 +72,7 @@ mod tests {
 
         let init = server.handle_request("initialize", None, json!(1));
         assert!(init.error.is_none());
-        assert_eq!(init.result.unwrap()["serverInfo"]["name"], "aanya-desktop");
+        assert_eq!(init.result.unwrap()["serverInfo"]["name"], "her-desktop");
 
         let list = server.handle_request("tools/list", None, json!(2));
         let tools = list.result.unwrap()["tools"].as_array().unwrap().clone();
@@ -195,7 +195,7 @@ mod tests {
         let backend = sample_backend();
         {
             let mut procs = backend.processes.lock().unwrap();
-            procs.push(aanya_platform::ProcessInfo {
+            procs.push(her_platform::ProcessInfo {
                 pid: 4242,
                 ppid: 1,
                 name: "code".into(),

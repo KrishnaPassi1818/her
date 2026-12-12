@@ -36,7 +36,7 @@ enum Cmd {
     FuzzSmoke,
     /// Run coverage report via cargo-llvm-cov if installed
     Coverage,
-    /// Generate JSON schemas from aanya-types into schemas/ (or verify with --check)
+    /// Generate JSON schemas from her-types into schemas/ (or verify with --check)
     GenSchemas {
         #[arg(long)]
         check: bool,
@@ -74,7 +74,7 @@ fn gen_schemas(check: bool) -> Result<()> {
     let schemas_dir = repo_root().join("schemas");
     std::fs::create_dir_all(&schemas_dir)?;
 
-    for (filename, value) in aanya_types::all_schemas() {
+    for (filename, value) in her_types::all_schemas() {
         let rendered = serde_json::to_string_pretty(&value)? + "\n";
         let path = schemas_dir.join(filename);
         if check {
@@ -104,18 +104,17 @@ fn gen_schemas(check: bool) -> Result<()> {
 
 fn check_deps() -> Result<()> {
     // Enforce §4.1 dependency boundary rules across crates/*.
-    // Specifically: aanya-types must not depend on any other fam-* crate.
-    let aanya_types_toml =
-        std::fs::read_to_string(repo_root().join("crates/aanya-types/Cargo.toml"))?;
+    // Specifically: her-types must not depend on any other fam-* crate.
+    let her_types_toml = std::fs::read_to_string(repo_root().join("crates/her-types/Cargo.toml"))?;
     for forbidden in [
-        "aanya-config",
-        "aanya-trace",
-        "aanya-sys",
-        "aanya-testkit",
-        "aanya-agent",
+        "her-config",
+        "her-trace",
+        "her-sys",
+        "her-testkit",
+        "her-agent",
     ] {
-        if aanya_types_toml.contains(forbidden) {
-            bail!("aanya-types must not depend on {forbidden}");
+        if her_types_toml.contains(forbidden) {
+            bail!("her-types must not depend on {forbidden}");
         }
     }
     println!("check-deps: boundary edges valid");

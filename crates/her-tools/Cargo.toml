@@ -1,0 +1,26 @@
+[package]
+name = "her-tools"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Tool trait, registry, JSON-Schema validation, execution pipeline, and BM25/core retrieval"
+
+[dependencies]
+her-context.workspace = true
+her-policy.workspace = true
+her-provider.workspace = true
+her-types.workspace = true
+futures.workspace = true
+jsonschema.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

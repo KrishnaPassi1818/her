@@ -180,7 +180,7 @@ impl Confinement {
         if let Some(stripped) = p_str.strip_prefix("workspace/") {
             return self.resolve(stripped);
         }
-        if let Some(stripped) = p_str.strip_prefix("aanya-evaluation/workspace/") {
+        if let Some(stripped) = p_str.strip_prefix("her-evaluation/workspace/") {
             return self.resolve(stripped);
         }
         if let Some(stripped) = p_str.strip_prefix("/home/user/workspace/") {

@@ -3,526 +3,6 @@
 version = 4
 
 [[package]]
-name = "aanya-admin"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "aanya-agent"
-version = "0.1.0"
-dependencies = [
- "aanya-config",
- "aanya-context",
- "aanya-policy",
- "aanya-provider",
- "aanya-sandbox-core",
- "aanya-session",
- "aanya-testkit",
- "aanya-tools",
- "aanya-types",
- "futures",
- "globset",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-browser"
-version = "0.1.0"
-dependencies = [
- "aanya-sandbox-core",
- "aanya-tools",
- "aanya-types",
- "axum",
- "futures",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "tempfile",
- "thirtyfour",
- "thiserror 2.0.21",
- "tokio",
- "tokio-tungstenite",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-cli"
-version = "0.1.0"
-dependencies = [
- "aanya-agent",
- "aanya-browser",
- "aanya-config",
- "aanya-desktop",
- "aanya-desktop-core",
- "aanya-eval",
- "aanya-fs",
- "aanya-mcp",
- "aanya-memory",
- "aanya-platform",
- "aanya-policy",
- "aanya-provider",
- "aanya-sandbox",
- "aanya-sandbox-core",
- "aanya-session",
- "aanya-testkit",
- "aanya-tools",
- "aanya-tools-code",
- "aanya-tools-db",
- "aanya-tools-email",
- "aanya-tools-fs",
- "aanya-tools-git",
- "aanya-tools-office",
- "aanya-tools-search",
- "aanya-tools-shell",
- "aanya-tools-web",
- "aanya-trace",
- "aanya-tui",
- "aanya-types",
- "anyhow",
- "clap",
- "futures",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-config"
-version = "0.1.0"
-dependencies = [
- "aanya-types",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "toml",
-]
-
-[[package]]
-name = "aanya-context"
-version = "0.1.0"
-dependencies = [
- "aanya-types",
- "regex",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "aanya-desktop"
-version = "0.1.0"
-dependencies = [
- "aanya-platform",
- "anyhow",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "aanya-desktop-core"
-version = "0.1.0"
-dependencies = [
- "aanya-desktop",
- "aanya-platform",
- "aanya-tools",
- "aanya-types",
- "futures",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "aanya-eval"
-version = "0.1.0"
-dependencies = [
- "axum",
- "bytes",
- "regex",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "aanya-fs"
-version = "0.1.0"
-dependencies = [
- "aanya-testkit",
- "anyhow",
- "base64 0.22.1",
- "glob",
- "ignore",
- "regex",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "trash",
- "tree-sitter",
- "tree-sitter-python",
- "tree-sitter-rust",
- "tree-sitter-typescript",
- "walkdir",
-]
-
-[[package]]
-name = "aanya-improve"
-version = "0.1.0"
-dependencies = [
- "globset",
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "aanya-mcp"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-memory"
-version = "0.1.0"
-dependencies = [
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "aanya-platform"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "aanya-policy"
-version = "0.1.0"
-dependencies = [
- "aanya-types",
- "globset",
- "regex",
- "secrecy",
- "serde",
- "thiserror 2.0.21",
- "tracing",
- "zeroize",
-]
-
-[[package]]
-name = "aanya-provider"
-version = "0.1.0"
-dependencies = [
- "aanya-testkit",
- "aanya-types",
- "bytes",
- "futures",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
-name = "aanya-sandbox"
-version = "0.1.0"
-dependencies = [
- "aanya-sandbox-core",
- "anyhow",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "aanya-sandbox-core"
-version = "0.1.0"
-dependencies = [
- "cap-std",
- "serde",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-session"
-version = "0.1.0"
-dependencies = [
- "aanya-types",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "aanya-sys"
-version = "0.1.0"
-
-[[package]]
-name = "aanya-testkit"
-version = "0.1.0"
-dependencies = [
- "aanya-types",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "aanya-tools"
-version = "0.1.0"
-dependencies = [
- "aanya-context",
- "aanya-policy",
- "aanya-provider",
- "aanya-types",
- "futures",
- "jsonschema",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-tools-code"
-version = "0.1.0"
-dependencies = [
- "aanya-sandbox-core",
- "aanya-tools",
- "aanya-types",
- "futures",
- "regex",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-tools-db"
-version = "0.1.0"
-dependencies = [
- "aanya-sandbox-core",
- "aanya-tools",
- "aanya-types",
- "futures",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-tools-email"
-version = "0.1.0"
-dependencies = [
- "aanya-policy",
- "aanya-tools",
- "aanya-types",
- "base64 0.22.1",
- "futures",
- "rustls",
- "secrecy",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-rustls",
- "tokio-util",
- "webpki-roots",
-]
-
-[[package]]
-name = "aanya-tools-fs"
-version = "0.1.0"
-dependencies = [
- "aanya-policy",
- "aanya-sandbox-core",
- "aanya-session",
- "aanya-tools",
- "aanya-types",
- "futures",
- "globset",
- "ignore",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-tools-git"
-version = "0.1.0"
-dependencies = [
- "aanya-sandbox-core",
- "aanya-tools",
- "aanya-types",
- "futures",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-tools-office"
-version = "0.1.0"
-dependencies = [
- "aanya-sandbox-core",
- "aanya-tools",
- "aanya-types",
- "futures",
- "quick-xml",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "zip",
-]
-
-[[package]]
-name = "aanya-tools-search"
-version = "0.1.0"
-dependencies = [
- "aanya-sandbox-core",
- "aanya-tools",
- "aanya-types",
- "futures",
- "ignore",
- "regex",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-tools-shell"
-version = "0.1.0"
-dependencies = [
- "aanya-policy",
- "aanya-sandbox-core",
- "aanya-tools",
- "aanya-types",
- "futures",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-tools-web"
-version = "0.1.0"
-dependencies = [
- "aanya-tools",
- "aanya-types",
- "futures",
- "regex",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "aanya-trace"
-version = "0.1.0"
-dependencies = [
- "aanya-types",
- "regex",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "aanya-tui"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "crossterm",
- "ratatui",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "aanya-types"
-version = "0.1.0"
-dependencies = [
- "schemars",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1648,6 +1128,526 @@ name = "heck"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
+
+[[package]]
+name = "her-admin"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "her-agent"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "globset",
+ "her-config",
+ "her-context",
+ "her-policy",
+ "her-provider",
+ "her-sandbox-core",
+ "her-session",
+ "her-testkit",
+ "her-tools",
+ "her-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-browser"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "futures",
+ "her-sandbox-core",
+ "her-tools",
+ "her-types",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thirtyfour",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-tungstenite",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "futures",
+ "her-agent",
+ "her-browser",
+ "her-config",
+ "her-desktop",
+ "her-desktop-core",
+ "her-eval",
+ "her-fs",
+ "her-mcp",
+ "her-memory",
+ "her-platform",
+ "her-policy",
+ "her-provider",
+ "her-sandbox",
+ "her-sandbox-core",
+ "her-session",
+ "her-testkit",
+ "her-tools",
+ "her-tools-code",
+ "her-tools-db",
+ "her-tools-email",
+ "her-tools-fs",
+ "her-tools-git",
+ "her-tools-office",
+ "her-tools-search",
+ "her-tools-shell",
+ "her-tools-web",
+ "her-trace",
+ "her-tui",
+ "her-types",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-config"
+version = "0.1.0"
+dependencies = [
+ "her-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
+name = "her-context"
+version = "0.1.0"
+dependencies = [
+ "her-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "her-desktop"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "her-platform",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "her-desktop-core"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "her-desktop",
+ "her-platform",
+ "her-tools",
+ "her-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "her-eval"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "regex",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "her-fs"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "glob",
+ "her-testkit",
+ "ignore",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "trash",
+ "tree-sitter",
+ "tree-sitter-python",
+ "tree-sitter-rust",
+ "tree-sitter-typescript",
+ "walkdir",
+]
+
+[[package]]
+name = "her-improve"
+version = "0.1.0"
+dependencies = [
+ "globset",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "her-mcp"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-memory"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "her-platform"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "her-policy"
+version = "0.1.0"
+dependencies = [
+ "globset",
+ "her-types",
+ "regex",
+ "secrecy",
+ "serde",
+ "thiserror 2.0.21",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
+name = "her-provider"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "futures",
+ "her-testkit",
+ "her-types",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "her-sandbox"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "her-sandbox-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "her-sandbox-core"
+version = "0.1.0"
+dependencies = [
+ "cap-std",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-session"
+version = "0.1.0"
+dependencies = [
+ "her-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "her-sys"
+version = "0.1.0"
+
+[[package]]
+name = "her-testkit"
+version = "0.1.0"
+dependencies = [
+ "her-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "her-tools"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "her-context",
+ "her-policy",
+ "her-provider",
+ "her-types",
+ "jsonschema",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-tools-code"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "her-sandbox-core",
+ "her-tools",
+ "her-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-tools-db"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "her-sandbox-core",
+ "her-tools",
+ "her-types",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-tools-email"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "futures",
+ "her-policy",
+ "her-tools",
+ "her-types",
+ "rustls",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "webpki-roots",
+]
+
+[[package]]
+name = "her-tools-fs"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "globset",
+ "her-policy",
+ "her-sandbox-core",
+ "her-session",
+ "her-tools",
+ "her-types",
+ "ignore",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-tools-git"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "her-sandbox-core",
+ "her-tools",
+ "her-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-tools-office"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "her-sandbox-core",
+ "her-tools",
+ "her-types",
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "zip",
+]
+
+[[package]]
+name = "her-tools-search"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "her-sandbox-core",
+ "her-tools",
+ "her-types",
+ "ignore",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-tools-shell"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "her-policy",
+ "her-sandbox-core",
+ "her-tools",
+ "her-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-tools-web"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "her-tools",
+ "her-types",
+ "regex",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "her-trace"
+version = "0.1.0"
+dependencies = [
+ "her-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "her-tui"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "crossterm",
+ "ratatui",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "her-types"
+version = "0.1.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "hex"
@@ -4893,9 +4893,9 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 name = "xtask"
 version = "0.1.0"
 dependencies = [
- "aanya-types",
  "anyhow",
  "clap",
+ "her-types",
  "serde_json",
 ]
 

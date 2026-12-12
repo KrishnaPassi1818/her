@@ -3,10 +3,10 @@ use std::path::{Component, Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use aanya_platform::safety::{
+use her_platform::safety::{
     validate_key_chord, validate_text_cap, DesktopSafetyState, MAX_SCREENSHOT_PIXELS,
 };
-use aanya_platform::{
+use her_platform::{
     AppId, InputEvent, Pid, PlatformBackend, PlatformError, Target, Window, WindowId,
 };
 use serde_json::{json, Value};
