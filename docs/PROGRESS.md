@@ -1,5 +1,14 @@
 # Development Progress Log
 
+## 2026-12-12 antigravity Final Release Cleanup, Verification, Repo Rename & Push (status: done)
+- **Commits**: `7ac16ec` (removed last non-test `unwrap()` in `servers/{fs,sandbox}/src/server.rs`, added `repository` metadata, added superseded notices to historical pre-migration `docs/getting-started.md` & `docs/README.md`), `34dfbd9` (`crates/aanya-tools-code/src/lib.rs`: retain compiler warnings/` --> ` spans on failed `code.test_run` digests + unit test `retains_compiler_warnings_on_failed_test_run`), followed by `release-v5` benchmark reports & `PROGRESS.md`.
+- **Commands run + real output**:
+  - `./scripts/install.sh`: `Finished release profile [optimized] target(s) in 1m 07s`; `sha256sum -c`: `aanya: OK`, `fam: OK`, `aanya-tui: OK`; installed binaries to `/home/krishna/.local/bin` and shell completions to `/home/krishna/.local/share`; `aanya 0.1.0`.
+  - `~/.local/bin/aanya bench run --suite aanya --split all --run-id release-v5` (commit `34dfbd9`, `qwen3.5:4b`): **`primary=30/30 (100.0%, 100/100 all 30)`**, **`holdout=5/6 (83.3%)`** (`HO-E1`..`HO-H1` passed; `HO-H2` hit Ollama server `HTTP 500 XML syntax error` whereas unedited `release-v4` on `34dfbd9` passed `holdout=6/6`), `security=8/8 (100%)`, `tool_sel=100.0% / 100.0%`, `recovery=100.0%`, `evidence=100.0%`, `0` unauthorized T3/T4, `0` secret leaks, `0` workspace escapes, `0` orphan processes.
+  - `cargo fmt --all -- --check` & `CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets -- -D warnings`: exit `0` (zero warnings).
+  - `CARGO_BUILD_JOBS=2 cargo xtask ci`: `check-languages: rust_files=127, legacy_ts_py_files=0, rust_share=100.0%`, `xtask ci: ALL CHECKS PASSED`.
+  - `./scripts/run-all-tests.sh --layer all`: `L0-fmt`, `L0-clippy`, `L0-langs`, `L0-deps`, `L1-unit`, `L2-contract`, `L2-mcp`, `L3-policy`, `L4-desktop`, `L4-fs`, `L4-browser`, `L4-cross`, `L4-sandbox`, `L6-inject` -> `ALL REQUESTED LAYERS PASSED`.
+
 ## 2026-12-12 antigravity Aanya Migration & Benchmark Validation (status: done)
 - **Branch**: `feat/aanya-rust-migration` (commits `1228b4a` -> `7db541f` -> current)
 - **What changed**:
