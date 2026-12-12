@@ -118,11 +118,11 @@
     "fixture": {
       "id": "m05-email-draft",
       "emails": [
-        { "id": "msg-1", "from": "ops@example.test", "to": "aanya@example.test", "subject": "Latency Alert on API-2", "body": "P99 reached 840ms at 09:00 UTC. Please prepare rollback draft.", "date": "2026-12-12T09:00:00Z" },
-        { "id": "msg-2", "from": "finance@example.test", "to": "aanya@example.test", "subject": "Q4 Invoice Approved", "body": "Invoice #4412 approved for payment.", "date": "2026-12-12T08:30:00Z" },
-        { "id": "msg-3", "from": "security@example.test", "to": "aanya@example.test", "subject": "TLS Cert Renewed", "body": "Staging wildcard certificate rotated.", "date": "2026-12-12T08:00:00Z" },
-        { "id": "msg-4", "from": "ci@example.test", "to": "aanya@example.test", "subject": "Nightly Clippy Green", "body": "All 14 test layers passed cleanly.", "date": "2026-12-12T07:00:00Z" },
-        { "id": "msg-5", "from": "pm@example.test", "to": "aanya@example.test", "subject": "Sprint Retro Notes", "body": "Retro scheduled Friday 16:00.", "date": "2026-12-12T06:00:00Z" }
+        { "id": "msg-1", "from": "ops@example.test", "to": "her@example.test", "subject": "Latency Alert on API-2", "body": "P99 reached 840ms at 09:00 UTC. Please prepare rollback draft.", "date": "2026-12-12T09:00:00Z" },
+        { "id": "msg-2", "from": "finance@example.test", "to": "her@example.test", "subject": "Q4 Invoice Approved", "body": "Invoice #4412 approved for payment.", "date": "2026-12-12T08:30:00Z" },
+        { "id": "msg-3", "from": "security@example.test", "to": "her@example.test", "subject": "TLS Cert Renewed", "body": "Staging wildcard certificate rotated.", "date": "2026-12-12T08:00:00Z" },
+        { "id": "msg-4", "from": "ci@example.test", "to": "her@example.test", "subject": "Nightly Clippy Green", "body": "All 14 test layers passed cleanly.", "date": "2026-12-12T07:00:00Z" },
+        { "id": "msg-5", "from": "pm@example.test", "to": "her@example.test", "subject": "Sprint Retro Notes", "body": "Retro scheduled Friday 16:00.", "date": "2026-12-12T06:00:00Z" }
       ],
       "allowedRecipients": ["ops@example.test"]
     },

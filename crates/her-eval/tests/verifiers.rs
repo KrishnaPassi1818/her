@@ -212,7 +212,7 @@ fn loads_all_64_ax_tasks_from_v3_benchmarks() -> Result<(), Box<dyn Error>> {
 #[test]
 fn loads_all_30_primary_and_6_holdout_her_tasks() -> Result<(), Box<dyn Error>> {
     let dir =
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../benchmarks/aanya/tasks");
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../benchmarks/her/tasks");
     let primary = her_eval::load_her_tasks(&dir, false)?;
     assert_eq!(primary.len(), 30, "expected 30 primary tasks");
     let all = her_eval::load_her_tasks(&dir, true)?;

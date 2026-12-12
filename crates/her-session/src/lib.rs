@@ -127,7 +127,7 @@ impl CheckpointManager {
                     if let Some(parent) = snap.path.parent() {
                         std::fs::create_dir_all(parent)?;
                     }
-                    let tmp_path = snap.path.with_extension("aanya_tmp");
+                    let tmp_path = snap.path.with_extension("her_tmp");
                     std::fs::write(&tmp_path, bytes)?;
                     std::fs::rename(&tmp_path, &snap.path)?;
                 }

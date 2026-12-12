@@ -85,7 +85,7 @@ async fn webdriver_headless_end_to_end_against_local_fixture() {
             "/",
             get(|| async {
                 Html(
-                    r#"<!doctype html><html><head><title>Aanya Fixture</title></head>
+                    r#"<!doctype html><html><head><title>HER Fixture</title></head>
                     <body>
                       <h1 id="heading">Catalog Home</h1>
                       <input id="q" type="text" />
@@ -132,7 +132,7 @@ async fn webdriver_headless_end_to_end_against_local_fixture() {
 
     let nav = mgr.navigate(&format!("{base_url}/")).await;
     assert!(
-        matches!(nav, Ok(ref s) if s.contains("Aanya Fixture")),
+        matches!(nav, Ok(ref s) if s.contains("HER Fixture")),
         "{nav:?}"
     );
 

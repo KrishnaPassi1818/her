@@ -298,7 +298,7 @@ impl EmailBackend for FixtureMailboxBackend {
             st.sent.push(EmailMessage {
                 id: sent_id.clone(),
                 folder: "Sent".to_owned(),
-                from: "aanya-test@local.test".to_owned(),
+                from: "her-test@local.test".to_owned(),
                 to: final_to.clone(),
                 subject: final_subject.clone(),
                 date: "2026-12-12T12:00:00Z".to_owned(),

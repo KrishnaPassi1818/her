@@ -1,4 +1,4 @@
-//! Aanya 30-task + 6-holdout benchmark specification, 100-pt scorecard, and report generators (`§13`, `§14`).
+//! HER 30-task + 6-holdout benchmark specification, 100-pt scorecard, and report generators (`§13`, `§14`).
 
 use crate::EvalError;
 use crate::verifiers::{VerificationContext, VerifierOutcome, VerifierSpec, evaluate_verifier};
@@ -1019,7 +1019,7 @@ fn render_results_md(report: &HerSuiteReport) -> String {
     let mut results_md = String::new();
     let _ = writeln!(
         results_md,
-        "# Aanya Benchmark Results (`{}`)\n",
+        "# HER Benchmark Results (`{}`)\n",
         report.run_id
     );
     let _ = writeln!(results_md, "- **Model:** `{}`", report.model);

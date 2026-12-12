@@ -134,7 +134,7 @@ pub async fn smtp_send_message(
         ));
     }
 
-    wr.write_all(b"EHLO aanya.local\r\n")
+    wr.write_all(b"EHLO her.local\r\n")
         .await
         .map_err(|e| format!("SMTP EHLO write error: {e}"))?;
     wr.flush()

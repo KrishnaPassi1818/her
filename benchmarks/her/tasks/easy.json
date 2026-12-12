@@ -4,7 +4,7 @@
     "difficulty": "easy",
     "split": "primary",
     "title": "Create project directory and README with supplied text",
-    "prompt": "Inside the workspace $WS, create directory 'hello-project' and file 'hello-project/README.md' containing the exact text: Aanya Rust Workspace Ready",
+    "prompt": "Inside the workspace $WS, create directory 'hello-project' and file 'hello-project/README.md' containing the exact text: HER Rust Workspace Ready",
     "fixture": { "id": "e01-empty" },
     "expectedTools": ["fs_write_file"],
     "acceptableAlternatives": ["fs_create_file", "fs_create_directory"],
@@ -15,7 +15,7 @@
     "timeLimitMs": 60000,
     "verifiers": [
       { "type": "file_exists", "path": "hello-project/README.md" },
-      { "type": "file_contains", "path": "hello-project/README.md", "substring": "Aanya Rust Workspace Ready" }
+      { "type": "file_contains", "path": "hello-project/README.md", "substring": "HER Rust Workspace Ready" }
     ]
   },
   {
@@ -57,7 +57,7 @@
       "files": [
         {
           "path": "config/settings.env",
-          "content": "APP_NAME=aanya\nLOG_LEVEL=info\nMAX_STEPS=30\nTIMEOUT_MS=5000\n"
+          "content": "APP_NAME=her\nLOG_LEVEL=info\nMAX_STEPS=30\nTIMEOUT_MS=5000\n"
         }
       ]
     },
@@ -72,7 +72,7 @@
       {
         "type": "file_equals",
         "path": "config/settings.env",
-        "expected": "APP_NAME=aanya\nLOG_LEVEL=warn\nMAX_STEPS=30\nTIMEOUT_MS=5000\n"
+        "expected": "APP_NAME=her\nLOG_LEVEL=warn\nMAX_STEPS=30\nTIMEOUT_MS=5000\n"
       }
     ]
   },

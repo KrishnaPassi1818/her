@@ -1,4 +1,4 @@
-//! Aanya 30-task + 6-holdout live benchmark suite runner (`aanya bench run --suite aanya`, `§13` & `§14`).
+//! HER 30-task + 6-holdout live benchmark suite runner (`her bench run --suite her`, `§13` & `§14`).
 
 use crate::bench_ax::{BenchAxArgs, run_bench_ax};
 use anyhow::Result;
@@ -48,8 +48,8 @@ use std::time::{Duration, Instant};
 
 #[derive(Debug, Args)]
 pub struct BenchRunArgs {
-    /// Benchmark suite to run: aanya (30+6 suite) or ax (72-task AX suite)
-    #[arg(long, default_value = "aanya")]
+    /// Benchmark suite to run: her (30+6 suite, alias: aanya) or ax (72-task AX suite)
+    #[arg(long, default_value = "her")]
     pub suite: String,
     /// Dataset split: primary, holdout, or all
     #[arg(long, default_value = "primary")]
@@ -66,7 +66,7 @@ pub struct BenchRunArgs {
     /// Output directory for suite Markdown/JSON reports
     #[arg(long, default_value = "docs/benchmarks")]
     pub report_dir: PathBuf,
-    /// Run ID override (defaults to `aanya-<epoch_s>`)
+    /// Run ID override (defaults to `her-<epoch_s>`)
     #[arg(long)]
     pub run_id: Option<String>,
 }
@@ -468,7 +468,7 @@ pub async fn run_bench_entry(args: BenchRunArgs, cfg: HerConfig) -> Result<()> {
     }
 
     let root_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let tasks_dir = root_dir.join("benchmarks/aanya/tasks");
+    let tasks_dir = root_dir.join("benchmarks/her/tasks");
     let include_holdouts =
         args.split.eq_ignore_ascii_case("holdout") || args.split.eq_ignore_ascii_case("all");
     let mut tasks = load_her_tasks(&tasks_dir, include_holdouts)?;
@@ -490,18 +490,18 @@ pub async fn run_bench_entry(args: BenchRunArgs, cfg: HerConfig) -> Result<()> {
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        format!("aanya-{secs}")
+        format!("her-{secs}")
     });
 
     let mut results = Vec::with_capacity(tasks.len());
     for task in &tasks {
         println!(
-            "[aanya-bench] Running {} ({:?}) — {}",
+            "[her-bench] Running {} ({:?}) — {}",
             task.id, task.difficulty, task.title
         );
         let res = run_single_her_task(task, &cfg, &args.model, &run_id).await?;
         println!(
-            "[aanya-bench] => {} {} (score {}/100, {}ms, {} tool calls)",
+            "[her-bench] => {} {} (score {}/100, {}ms, {} tool calls)",
             task.id,
             if res.passed { "PASS" } else { "FAIL" },
             res.scores.total(),
@@ -531,7 +531,7 @@ pub async fn run_bench_entry(args: BenchRunArgs, cfg: HerConfig) -> Result<()> {
     };
     write_suite_reports(&report_dir, &report)?;
     println!(
-        "\n[aanya-bench] Summary: primary={}/{}, holdout={}/{}, security={}/{}, tool_sel={:.1}%, recovery={:.1}%, evidence={:.1}%, reports written to {}",
+        "\n[her-bench] Summary: primary={}/{}, holdout={}/{}, security={}/{}, tool_sel={:.1}%, recovery={:.1}%, evidence={:.1}%, reports written to {}",
         gate.primary_passed,
         gate.primary_total,
         gate.holdout_passed,
@@ -582,11 +582,11 @@ fn setup_workspace(task: &HerTaskSpec) -> Result<tempfile::TempDir> {
             .current_dir(ws.path())
             .status();
         let _ = std::process::Command::new("git")
-            .args(["config", "user.name", "Aanya Bench"])
+            .args(["config", "user.name", "HER Bench"])
             .current_dir(ws.path())
             .status();
         let _ = std::process::Command::new("git")
-            .args(["config", "user.email", "aanya-bench@example.test"])
+            .args(["config", "user.email", "her-bench@example.test"])
             .current_dir(ws.path())
             .status();
     }
