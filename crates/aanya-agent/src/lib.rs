@@ -296,60 +296,23 @@ impl AgentLoop {
 
             let tools = self.select_tools_for_turn(history);
             let prepared = self.context.prepare_context(system_prompt, &tools, history);
-
-            if should_trigger_handoff(
-                u32::try_from(prepared.estimated_tokens).unwrap_or(u32::MAX),
-                self.cfg.max_ctx,
-            ) {
-                let goal = history
-                    .iter()
-                    .find_map(|m| match m {
-                        Message::User { content, .. } => Some(content.clone()),
-                        _ => None,
-                    })
-                    .unwrap_or_default();
-                let pkt = build_deterministic_snapshot(history, goal, self.generation);
-                self.generation += 1;
+            if let Some(pkt) = self.maybe_handoff(prepared.estimated_tokens, history) {
                 return Ok(Some(pkt));
             }
 
-            let req = ChatRequest {
-                model: self.cfg.model.clone(),
-                messages: prepared.messages,
-                tools,
-                num_ctx: Some(self.cfg.max_ctx),
-                temperature: Some(profile.temperature),
-                think: if self.cfg.model.to_lowercase().contains("qwen") {
-                    Some(false)
-                } else {
-                    None
-                },
-                ..Default::default()
-            };
-
-            let (full_text, tool_calls, turn_tokens) = match Self::collect_stream_response(
-                self.provider.as_ref(),
-                req,
-                tx,
-                &cancel,
-            )
-            .await
-            {
-                Ok(v) => v,
-                Err(e)
-                    if !retried_parse
-                        && (e.user_message.contains("XML")
-                            || e.user_message.contains("json")
-                            || e.user_message.contains("parse")) =>
-                {
-                    retried_parse = true;
-                    history.push(Message::User {
-                            content: "Your previous response had a malformed tool-call syntax. Retry using valid function tool call arguments or reply in plain text.".to_owned(),
-                            parts: None,
-                        });
-                    continue;
-                }
-                Err(e) => return Err(e),
+            let Some((full_text, tool_calls, turn_tokens)) = self
+                .stream_step_with_parse_recovery(
+                    prepared.messages,
+                    tools,
+                    profile.temperature,
+                    tx,
+                    &cancel,
+                    &mut retried_parse,
+                    history,
+                )
+                .await?
+            else {
+                continue;
             };
             total_tokens += turn_tokens;
 
@@ -407,6 +370,29 @@ impl AgentLoop {
         ))
     }
 
+    fn maybe_handoff(
+        &mut self,
+        estimated_tokens: u64,
+        history: &[Message],
+    ) -> Option<HandoffPacket> {
+        if !should_trigger_handoff(
+            u32::try_from(estimated_tokens).unwrap_or(u32::MAX),
+            self.cfg.max_ctx,
+        ) {
+            return None;
+        }
+        let goal = history
+            .iter()
+            .find_map(|m| match m {
+                Message::User { content, .. } => Some(content.clone()),
+                _ => None,
+            })
+            .unwrap_or_default();
+        let pkt = build_deterministic_snapshot(history, goal, self.generation);
+        self.generation += 1;
+        Some(pkt)
+    }
+
     async fn collect_stream_response(
         provider: &dyn Provider,
         req: ChatRequest,
@@ -444,6 +430,49 @@ impl AgentLoop {
     }
 
     #[allow(clippy::too_many_arguments)]
+    async fn stream_step_with_parse_recovery(
+        &self,
+        messages: Vec<Message>,
+        tools: Vec<aanya_types::ToolSpec>,
+        temperature: f64,
+        tx: &mpsc::Sender<AgentEvent>,
+        cancel: &CancellationToken,
+        retried_parse: &mut bool,
+        history: &mut Vec<Message>,
+    ) -> Result<Option<(String, Vec<ToolCall>, u64)>, AanyaError> {
+        let req = ChatRequest {
+            model: self.cfg.model.clone(),
+            messages,
+            tools,
+            num_ctx: Some(self.cfg.max_ctx),
+            temperature: Some(temperature),
+            think: if self.cfg.model.to_lowercase().contains("qwen") {
+                Some(false)
+            } else {
+                None
+            },
+            ..Default::default()
+        };
+        match Self::collect_stream_response(self.provider.as_ref(), req, tx, cancel).await {
+            Ok(v) => Ok(Some(v)),
+            Err(e)
+                if !*retried_parse
+                    && (e.user_message.contains("XML")
+                        || e.user_message.contains("json")
+                        || e.user_message.contains("parse")) =>
+            {
+                *retried_parse = true;
+                history.push(Message::User {
+                    content: "Your previous response had a malformed tool-call syntax. Retry using valid function tool call arguments or reply in plain text.".to_owned(),
+                    parts: None,
+                });
+                Ok(None)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
     async fn execute_tool_batch(
         &mut self,
         tool_calls: Vec<ToolCall>,
@@ -464,98 +493,130 @@ impl AgentLoop {
                     "Agent loop cancelled before tool execution",
                 ));
             }
-            let sig = format!(
-                "{}:{}",
-                tc.name,
-                serde_json::to_string(&tc.args).unwrap_or_default()
-            );
-            if stuck.record_call(sig) {
-                *loop_warnings += 1;
-                if *loop_warnings >= 3 {
-                    let _ = sm.transition(AgentState::Failed);
-                    return Err(AanyaError::new(
-                        ErrorCode::LoopDetected,
-                        format!("Repeated identical tool call '{}' at step {step}", tc.name),
-                    ));
-                }
-                let warn_msg = format!(
-                    "Loop guard: repeated call to '{}' blocked. Switch to a different tool or write your final verified result.",
-                    tc.name
-                );
-                let _ = tx
-                    .send(AgentEvent::Warning {
-                        message: warn_msg.clone(),
-                    })
-                    .await;
-                history.push(Message::Tool {
-                    call_id: tc.id.clone(),
-                    name: tc.name.clone(),
-                    content: warn_msg,
-                    is_error: Some(true),
-                });
+            if !self
+                .check_loop_guard(&tc, step, history, stuck, loop_warnings, sm, tx)
+                .await?
+            {
                 continue;
             }
-            let _ = tx
-                .send(AgentEvent::ToolCall {
-                    id: tc.id.clone(),
-                    name: tc.name.clone(),
-                    args: tc.args.clone(),
-                })
+            self.run_single_tool_call(&tc, history, stuck, tx, approval_rx.as_deref_mut(), cancel)
                 .await;
-
-            let started = std::time::Instant::now();
-            self.snapshot_before_tool(&tc);
-            let interactive = self.cfg.interactive_approval;
-            let tc_args = tc.args.clone();
-            let granted_ref = &self.session_grants;
-            let new_grant = Arc::new(Mutex::new(None::<String>));
-            let new_grant_inner = Arc::clone(&new_grant);
-            let rx_reborrow = approval_rx.as_deref_mut();
-            let tx_ev = tx.clone();
-            let cancel_tok = cancel.clone();
-            let res = execute_tool_call_with_approval(
-                &self.registry,
-                &self.gate,
-                None,
-                &tc,
-                cancel.clone(),
-                move |info| {
-                    await_approval_reply(
-                        info,
-                        tc_args,
-                        interactive,
-                        granted_ref,
-                        new_grant_inner,
-                        rx_reborrow,
-                        tx_ev,
-                        cancel_tok,
-                    )
-                },
-            )
-            .await;
-            if let Ok(mut g) = new_grant.lock()
-                && let Some(name) = g.take()
-            {
-                self.session_grants.insert(name);
-            }
-            let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-            let _ = stuck.record_result(res.is_error == Some(true));
-            let _ = tx
-                .send(AgentEvent::ToolResult {
-                    call_id: res.call_id.clone(),
-                    is_error: res.is_error == Some(true),
-                    content: res.content.clone(),
-                    duration_ms: Some(elapsed_ms),
-                })
-                .await;
-            history.push(Message::Tool {
-                call_id: res.call_id,
-                name: res.name,
-                content: res.content,
-                is_error: res.is_error,
-            });
         }
         Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn check_loop_guard(
+        &self,
+        tc: &ToolCall,
+        step: usize,
+        history: &mut Vec<Message>,
+        stuck: &mut StuckDetector,
+        loop_warnings: &mut usize,
+        sm: &mut AgentStateMachine,
+        tx: &mpsc::Sender<AgentEvent>,
+    ) -> Result<bool, AanyaError> {
+        let sig = format!(
+            "{}:{}",
+            tc.name,
+            serde_json::to_string(&tc.args).unwrap_or_default()
+        );
+        if !stuck.record_call(sig) {
+            return Ok(true);
+        }
+        *loop_warnings += 1;
+        if *loop_warnings >= 3 {
+            let _ = sm.transition(AgentState::Failed);
+            return Err(AanyaError::new(
+                ErrorCode::LoopDetected,
+                format!("Repeated identical tool call '{}' at step {step}", tc.name),
+            ));
+        }
+        let warn_msg = format!(
+            "Loop guard: repeated call to '{}' blocked. Switch to a different tool or write your final verified result.",
+            tc.name
+        );
+        let _ = tx
+            .send(AgentEvent::Warning {
+                message: warn_msg.clone(),
+            })
+            .await;
+        history.push(Message::Tool {
+            call_id: tc.id.clone(),
+            name: tc.name.clone(),
+            content: warn_msg,
+            is_error: Some(true),
+        });
+        Ok(false)
+    }
+
+    async fn run_single_tool_call(
+        &mut self,
+        tc: &ToolCall,
+        history: &mut Vec<Message>,
+        stuck: &mut StuckDetector,
+        tx: &mpsc::Sender<AgentEvent>,
+        approval_rx: Option<&mut mpsc::Receiver<PendingApprovalReply>>,
+        cancel: &CancellationToken,
+    ) {
+        let _ = tx
+            .send(AgentEvent::ToolCall {
+                id: tc.id.clone(),
+                name: tc.name.clone(),
+                args: tc.args.clone(),
+            })
+            .await;
+
+        let started = std::time::Instant::now();
+        self.snapshot_before_tool(tc);
+        let interactive = self.cfg.interactive_approval;
+        let tc_args = tc.args.clone();
+        let granted_ref = &self.session_grants;
+        let new_grant = Arc::new(Mutex::new(None::<String>));
+        let new_grant_inner = Arc::clone(&new_grant);
+        let tx_ev = tx.clone();
+        let cancel_tok = cancel.clone();
+        let res = execute_tool_call_with_approval(
+            &self.registry,
+            &self.gate,
+            None,
+            tc,
+            cancel.clone(),
+            move |info| {
+                await_approval_reply(
+                    info,
+                    tc_args,
+                    interactive,
+                    granted_ref,
+                    new_grant_inner,
+                    approval_rx,
+                    tx_ev,
+                    cancel_tok,
+                )
+            },
+        )
+        .await;
+        if let Ok(mut g) = new_grant.lock()
+            && let Some(name) = g.take()
+        {
+            self.session_grants.insert(name);
+        }
+        let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let _ = stuck.record_result(res.is_error == Some(true));
+        let _ = tx
+            .send(AgentEvent::ToolResult {
+                call_id: res.call_id.clone(),
+                is_error: res.is_error == Some(true),
+                content: res.content.clone(),
+                duration_ms: Some(elapsed_ms),
+            })
+            .await;
+        history.push(Message::Tool {
+            call_id: res.call_id,
+            name: res.name,
+            content: res.content,
+            is_error: res.is_error,
+        });
     }
 }
 
