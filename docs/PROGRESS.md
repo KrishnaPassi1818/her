@@ -1,5 +1,22 @@
 # Development Progress Log
 
+## 2026-12-12 antigravity Project Rename: Aanya (`aanya`) -> HER (`her`) & GitHub Publication (status: done)
+- **Branch**: `chore/rename-aanya-to-her` (`16808f6`..`4560dbe` + report commit), published to `https://github.com/KrishnaPassi1818/her` (renamed from `KrishnaPassi1818/aanya`; 301 redirect verified).
+- **What changed**:
+  - Renamed all 31 crates (`crates/aanya-*` -> `crates/her-*`), schemas (`schemas/her-error.schema.json`), `.aanya/` -> `.her/`, `benchmarks/aanya/` -> `benchmarks/her/`, and server/core identities (`her-fs`, `her-sandbox`, `her-desktop`, `HerError`, `HerConfig`).
+  - Renamed canonical binaries to `her` and `her-tui`, added optional `aanya` forwarding compatibility shim (`crates/her-cli/src/aanya_shim.rs`), and updated TUI prompts (`her > `) and Bash/Zsh/Fish completions (`her`).
+  - Implemented non-destructive, idempotent, validated migration (`her migrate` and startup auto-migration) for `~/.aanya`/`~/.fam` -> `~/.her` and XDG `aanya` -> `her` dirs (`~/.config/her`, `~/.local/share/her`, `~/.cache/her`) with `HER_*` env precedence.
+  - Updated `.github/workflows/{ci,rust-ci}.yml`, `scripts/{install,ci-desktop,run-all-tests}.sh`, active docs, `README.md`, `CHANGELOG.md`, and created `docs/reports/HER_RENAME_REPORT.md`.
+- **Commands run + real output**:
+  - `cargo fmt --all -- --check`: exit `0`.
+  - `CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets --all-features -- -D warnings`: exit `0`.
+  - `CARGO_BUILD_JOBS=2 cargo test --workspace --all-features`: exit `0`.
+  - `CARGO_BUILD_JOBS=2 cargo build --workspace --release`: exit `0` (`1m 45s`).
+  - `CARGO_BUILD_JOBS=2 cargo xtask ci`: `check-deps: boundary edges valid`, `check-languages: rust_files=127, legacy_ts_py_files=0, rust_share=100.0%`, `schemas: verified`, `xtask ci: ALL CHECKS PASSED`.
+  - `./scripts/run-all-tests.sh --layer all`: all 14 layers (`L0-*`, `L1-unit`, `L2-*`, `L3-policy`, `L4-*`, `L6-inject`) -> `ALL REQUESTED LAYERS PASSED`.
+  - `./scripts/install.sh`: `her: OK`, `aanya: OK`, `her-tui: OK`, installed to `/home/krishna/.local/bin`, `her 0.1.0`.
+  - Clean-env CLI checks (`env -i PATH="$HOME/.local/bin:/usr/bin:/bin"`): `her --version` (`her 0.1.0`), `aanya --version` (`her 0.1.0`), `her-tui --version` (`her-tui 0.1.0`), `her doctor`, `her tools list`, `her --verbose --no-log "Reply with the single word: READY"` (`READY`), `her bench run --suite her --split primary --filter E01` (`E01 PASS`, `100/100`).
+
 ## 2026-12-12 antigravity Final Release Cleanup, Verification, Repo Rename & Push (status: done)
 - **Commits**: `7ac16ec` (removed last non-test `unwrap()` in `servers/{fs,sandbox}/src/server.rs`, added `repository` metadata, added superseded notices to historical pre-migration `docs/getting-started.md` & `docs/README.md`), `34dfbd9` (`crates/aanya-tools-code/src/lib.rs`: retain compiler warnings/` --> ` spans on failed `code.test_run` digests + unit test `retains_compiler_warnings_on_failed_test_run`), followed by `release-v5` benchmark reports & `PROGRESS.md`.
 - **Commands run + real output**:
