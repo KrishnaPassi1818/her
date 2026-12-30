@@ -1,4 +1,14 @@
-# HER (`her`) — Local-First Rust AI Agent Harness
+<p align="center">
+  <img src="assets/her_logo.png" alt="HER Logo" width="260" />
+</p>
+
+<h1 align="center">HER (<code>her</code>)</h1>
+
+<p align="center">
+  <strong>Local-First Rust AI Agent Harness</strong>
+</p>
+
+---
 
 HER (`her`) is a single-binary Rust coding and local automation agent harness designed around local Ollama models (such as `qwen3.5:4b`), capability-confined workspace access, 5-tier policy enforcement, native WebDriver browser automation (`thirtyfour`), email workflow tooling, and deterministic evaluation.
 
